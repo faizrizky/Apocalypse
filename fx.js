@@ -1,0 +1,187 @@
+// Partikel debu/air (dianimasikan di GPU) dan pass sinar matahari.
+import * as THREE from 'three';
+import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { FOG_GLSL, SUN_DIR, SKY } from './atmosphere.js';
+
+function puffTexture() {
+  const S = 128, noise = new ImprovedNoise(), data = new Uint8Array(S * S * 4);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const r = Math.hypot(x - S / 2, y - S / 2) / (S / 2);
+    // beberapa oktaf noise supaya gumpalannya bergelombang, bukan bulatan halus
+    const n = noise.noise(x / 26, y / 26, 0.3) * 0.8 + noise.noise(x / 11, y / 11, 4.2) * 0.5 + noise.noise(x / 5, y / 5, 8.7) * 0.25;
+    const a = THREE.MathUtils.clamp((1 - r) * 1.2 + n * 0.9, 0, 1) * THREE.MathUtils.smoothstep(1 - r, 0, 0.4);
+    data.set([255, 255, 255, a * 255], (y * S + x) * 4);
+  }
+  const tex = new THREE.DataTexture(data, S, S);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+export const puff = puffTexture();
+
+export function makeParticles({ max, color, gravity = 0, drag = 1, grow = 0, swirl = 0, fire = false }) {
+  const geo = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1));
+  geo.instanceCount = max;
+  const attr = size => new THREE.InstancedBufferAttribute(new Float32Array(max * size), size).setUsage(THREE.DynamicDrawUsage);
+  const a = { start: attr(3), vel: attr(3), info: attr(4), misc: attr(3) }; // info: lahir, umur, ukuran, alpha · misc: tanah, acak, -
+  for (const k in a) geo.setAttribute(k, a[k]);
+
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    blending: fire ? THREE.AdditiveBlending : THREE.NormalBlending,
+    defines: fire ? { FIRE: '' } : {},
+    uniforms: {
+      time: { value: 0 }, map: { value: puff }, color: { value: new THREE.Color(color) }, sunDir: { value: SUN_DIR }, day: SKY.day, doom: SKY.doom, storm: SKY.storm,
+      gravity: { value: gravity }, drag: { value: drag }, grow: { value: grow }, swirl: { value: swirl }
+    },
+    vertexShader: `
+      attribute vec3 start, vel, misc; attribute vec4 info;
+      uniform float time, gravity, drag, grow, swirl; uniform vec3 sunDir;
+      varying vec2 vUv, vLight; varying float vAlpha, vHeight, vSun, vAge; varying vec3 vRel;
+      void main(){
+        float t = time - info.x, k = t / info.y;
+        if (info.y <= 0. || k < 0. || k > 1.) { gl_Position = vec4(2.,2.,2.,1.); return; }
+        vec3 c = start + vel * (1. - exp(-drag * t)) / drag;
+        c.y += .5 * gravity * t * t;
+        // turbulensi: gumpalan bergolak makin kuat seiring umur
+        c += swirl * k * vec3(sin(t * 2.3 + misc.y * 5.), sin(t * 1.7 + misc.y * 9.) * .5, cos(t * 1.9 + misc.y * 7.));
+        float size = info.z * (1. + grow * sqrt(k)), r = misc.y + t * (misc.y - 3.14) * .12;
+        mat2 rot = mat2(cos(r), sin(r), -sin(r), cos(r));
+        vec2 q = rot * position.xy * size;
+        vec4 mv = viewMatrix * vec4(c, 1.); mv.xy += q;
+        vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        vec3 world = c + right * q.x + up * q.y;
+        vHeight = world.y - misc.x;
+        vRel = world - cameraPosition;
+        vSun = pow(max(dot(normalize(c - cameraPosition), sunDir), 0.), 4.);
+        // arah matahari di ruang UV sprite, untuk sisi terang dan sisi gelap
+        vec2 s = (viewMatrix * vec4(sunDir, 0.)).xy + vec2(0., .6);
+        vLight = normalize(s) * rot * .09;
+        vAlpha = info.w * smoothstep(0., .06, k) * pow(1. - k, 1.6) * smoothstep(1.5, 7., -mv.z);
+        vUv = uv;
+        vAge = k;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform sampler2D map; uniform vec3 color; uniform float day, doom, storm;
+      varying vec2 vUv, vLight; varying float vAlpha, vHeight, vSun, vAge; varying vec3 vRel;
+      ${FOG_GLSL}
+      void main(){
+        float d = texture2D(map, vUv).a;
+        // memudar mendekati tanah supaya sprite tidak terpotong tajam
+        float alpha = d * vAlpha * smoothstep(-.1, .9, vHeight);
+        if (alpha < .004) discard;
+        #ifdef FIRE
+          // putih-kuning -> jingga -> merah gelap; nilai > 1 supaya ditangkap bloom
+          vec3 hot = mix(vec3(6., 4.2, 1.8), vec3(3.2, .9, .1), smoothstep(0., .35, vAge));
+          gl_FragColor = vec4(mix(hot, vec3(.5, .05, .01), smoothstep(.35, 1., vAge)) * color, alpha);
+          return;
+        #endif
+        float shade = clamp((d - texture2D(map, vUv + vLight).a) * 1.6 + .5, 0., 1.);
+        vec3 c = color * mix(vec3(.38, .30, .36), vec3(1.25, 1.1, .95), shade);
+        c += vec3(1., .5, .18) * vSun * (1. - d * .6) * .55 * day;   // tepi tipis menyala saat melawan matahari
+        gl_FragColor = vec4(applyAtmosphere(c * mix(.1, 1., day), vRel, .004, vec3(day, doom, storm)), alpha);
+      }`
+  });
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.frustumCulled = false;
+  mesh.layers.set(1); // tidak ikut dipantulkan air
+
+  let n = 0, dirty = false;
+  const emit = (p, v, life, size, alpha, ground) => {
+    const i = n++ % max;
+    a.start.setXYZ(i, p.x, p.y, p.z);
+    a.vel.setXYZ(i, v.x, v.y, v.z);
+    a.info.setXYZW(i, material.uniforms.time.value, life, size, alpha);
+    a.misc.setXYZ(i, ground, Math.random() * 6.28, 0);
+    dirty = true;
+  };
+  const update = time => {
+    material.uniforms.time.value = time;
+    if (dirty) for (const k in a) a[k].needsUpdate = true;
+    dirty = false;
+  };
+  return { mesh, emit, update };
+}
+
+const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+
+// sinar tembus dihitung di seperempat resolusi (jauh lebih ringan), lalu dijumlahkan ke gambar
+export class SunPass extends Pass {
+  constructor() {
+    super();
+    this.uniforms = { tDiffuse: { value: null }, tRays: { value: null }, sun: { value: new THREE.Vector2() }, visible: { value: 0 }, aspect: { value: 1 } };
+    this.small = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+    this.rays = new THREE.ShaderMaterial({
+      uniforms: this.uniforms, vertexShader: VERT,
+      fragmentShader: `
+        uniform sampler2D tDiffuse; uniform vec2 sun; uniform float aspect; varying vec2 vUv;
+        void main(){
+          vec2 delta = (sun - vUv) / 40.;
+          // acak titik awal tiap piksel supaya tidak bergaris-garis
+          vec2 p = vUv + delta * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+          float sum = 0., w = 1.;
+          for (int i = 0; i < 40; i++) {
+            p += delta;
+            float lum = dot(texture2D(tDiffuse, p).rgb, vec3(.3, .6, .1));
+            float near = exp(-length((p - sun) * vec2(aspect, 1.)) * 3.);
+            sum += clamp(lum - 1.15, 0., 3.) * near * w;
+            w *= .965;
+          }
+          gl_FragColor = vec4(vec3(sum / 40.), 1.);
+        }`
+    });
+    this.mix = new THREE.ShaderMaterial({
+      uniforms: this.uniforms, vertexShader: VERT,
+      fragmentShader: `
+        uniform sampler2D tDiffuse, tRays; uniform vec2 sun; uniform float visible, aspect; varying vec2 vUv;
+        float disc(vec2 c, float r){ return smoothstep(r, r * .6, length((vUv - c) * vec2(aspect, 1.))); }
+        void main(){
+          vec3 col = texture2D(tDiffuse, vUv).rgb;
+          if (visible > 0.) {
+            col += vec3(1., .62, .28) * texture2D(tRays, vUv).r * .6 * visible;
+            float open = clamp(dot(texture2D(tDiffuse, clamp(sun, 0., 1.)).rgb, vec3(.3,.6,.1)) - 1.1, 0., 1.) * visible;
+            vec2 axis = vec2(.5) - sun;
+            col += vec3(1., .5, .2) * disc(sun + axis * .7, .05) * .08 * open;
+            col += vec3(.3, .7, 1.) * disc(sun + axis * 1.4, .09) * .05 * open;
+            col += vec3(1., .3, .5) * disc(sun + axis * 1.9, .03) * .12 * open;
+            col += vec3(1., .65, .35) * exp(-abs(vUv.y - sun.y) * 180.) * exp(-abs(vUv.x - sun.x) * 4.) * .3 * open;
+          }
+          gl_FragColor = vec4(col, 1.);
+        }`
+    });
+    this.quad = new FullScreenQuad();
+  }
+  setSize(w, h) { this.small.setSize(Math.ceil(w / 4), Math.ceil(h / 4)); }
+  render(renderer, writeBuffer, readBuffer) {
+    this.uniforms.tDiffuse.value = readBuffer.texture;
+    if (this.uniforms.visible.value > 0) {
+      this.quad.material = this.rays;
+      renderer.setRenderTarget(this.small);
+      this.quad.render(renderer);
+    }
+    this.uniforms.tRays.value = this.small.texture;
+    this.quad.material = this.mix;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    this.quad.render(renderer);
+  }
+}
+
+// semburan api NOS: kerucut aditif, bloom yang membuatnya menyala
+export function makeFlame(length = 2.2) {
+  const geo = new THREE.ConeGeometry(0.22, length, 16, 1, true).translate(0, length / 2, 0);
+  const colors = [], pos = geo.attributes.position, c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const t = pos.getY(i) / length; // pangkal biru terang, ujung jingga lalu hilang
+    c.setRGB(0.5, 1.2, 4).lerp(new THREE.Color(2.5, 0.6, 0.1), Math.min(1, t * 1.6)).multiplyScalar(1 - t);
+    colors.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  mesh.visible = false;
+  return mesh;
+}

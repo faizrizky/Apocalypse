@@ -1,0 +1,320 @@
+// Suara disintesis dengan Web Audio, dilapis rekaman CC0 dari opengameart.org (assets/sfx).
+import { engineRpm, TOP } from './drive.js';
+
+const BASE_RPM = 1000;
+const SAMPLES = { rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav' };
+
+// V8 diesel: 8 ledakan per 2 putaran, tiap silinder sedikit beda supaya "bergelombang"
+export function engineSamples(rate) {
+  const cycle = 120 / BASE_RPM, cycles = 8, out = new Float32Array(Math.round(rate * cycle * cycles));
+  const cylinder = [1, 0.62, 0.85, 0.55, 0.95, 0.7, 0.78, 0.6];
+  for (let n = 0; n < cycles * 8; n++) {
+    const start = Math.round((n + (Math.random() - 0.5) * 0.12) * cycle / 8 * rate);
+    const amp = cylinder[n % 8] * (0.85 + Math.random() * 0.3), tone = 52 + (n % 8) * 3;
+    for (let i = 0; i < rate * 0.09; i++) {
+      const t = i / rate;
+      const thump = Math.sin(2 * Math.PI * tone * t) * Math.exp(-t * 45);          // dentuman knalpot
+      const clatter = (Math.random() * 2 - 1) * Math.exp(-t * 420) * 0.55;          // ketukan diesel
+      const body = Math.sin(2 * Math.PI * 240 * t) * Math.exp(-t * 110) * 0.3;      // getar blok mesin
+      out[(start + i + out.length) % out.length] += amp * (thump + clatter + body);  // melingkar: loop tanpa klik
+    }
+  }
+  const peak = out.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  return out.map(v => v / peak * 0.95);
+}
+
+export function makeAudio() {
+  const ctx = new AudioContext();
+  const master = ctx.createGain();
+  master.gain.value = 0.5;
+  master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
+
+  const gain = (value, to = master) => {
+    const g = ctx.createGain();
+    g.gain.value = value;
+    g.connect(to);
+    return g;
+  };
+  const quiet = gain(0.15);
+  const filter = (type, frequency, q, to) => {
+    const f = ctx.createBiquadFilter();
+    Object.assign(f, { type });
+    f.frequency.value = frequency;
+    f.Q.value = q;
+    f.connect(to);
+    return f;
+  };
+  const osc = (type, frequency, to) => {
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.value = frequency;
+    o.connect(to);
+    o.start();
+    return o;
+  };
+
+  const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const samples = noise.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  const hiss = to => {
+    const s = ctx.createBufferSource();
+    s.buffer = noise;
+    s.loop = true;
+    s.connect(to);
+    s.start(0, Math.random() * 2);
+  };
+
+  // mesin: loop denyut -> distorsi lembut -> penguat bass -> lowpass
+  const engineOut = gain(0.6);
+  const engineFilter = filter('lowpass', 900, 0.7, engineOut);
+  const bass = filter('lowshelf', 120, 1, engineFilter);
+  bass.gain.value = 9;
+  const drive = ctx.createWaveShaper();
+  drive.curve = Float32Array.from({ length: 1024 }, (_, i) => Math.tanh((i / 511.5 - 1) * 2.2));
+  drive.connect(bass);
+  const wave = engineSamples(ctx.sampleRate);
+  const loop = ctx.createBuffer(1, wave.length, ctx.sampleRate);
+  loop.copyToChannel(wave, 0);
+  const engine = ctx.createBufferSource();
+  engine.buffer = loop;
+  engine.loop = true;
+  engine.connect(drive);
+  engine.start();
+  const rumble = gain(0.2);
+  const sub = osc('sine', 40, rumble);
+
+  const turbo = gain(0);
+  const whistle = osc('sine', 1800, turbo);
+  const nos = gain(0);
+  hiss(filter('bandpass', 2600, 0.6, nos));
+  const roar = gain(0);
+  hiss(filter('lowpass', 260, 1, roar));
+
+  const sand = gain(0);
+  hiss(filter('bandpass', 900, 0.7, sand));
+  const wind = gain(0.04);
+  const windFilter = filter('bandpass', 400, 0.8, wind);
+  hiss(windFilter);
+  osc('sine', 0.13, gain(180, windFilter.frequency)); // hembusan naik-turun
+  const water = gain(0);
+  hiss(filter('highpass', 1800, 0.5, water));
+
+  // drone: dua rotor 6 bilah sedikit tidak selaras (berdengung), plus lengking motor dan desau udara
+  const droneOut = gain(0);
+  const droneTone = filter('peaking', 2200, 1, droneOut);
+  droneTone.gain.value = 9;
+  const buzz = gain(0.22, droneTone), whine = gain(0.05, droneTone), wash = gain(0.35, droneTone);
+  const blades = [osc('sawtooth', 210, buzz), osc('sawtooth', 217, buzz), osc('square', 420, gain(0.25, buzz))];
+  const motors = [osc('triangle', 2500, whine), osc('triangle', 2570, whine)];
+  hiss(filter('bandpass', 1300, 0.5, wash));
+  const truckBus = [engineOut, rumble, turbo, nos, roar, sand, water];
+  const gale = gain(0);
+  hiss(filter('lowpass', 520, 1.2, gale));
+  const howlGain = gain(0), howl = filter('bandpass', 400, 7, howlGain);
+  hiss(howl);
+  const drops = gain(0);
+  hiss(filter('highpass', 2400, 0.4, drops));
+  const quakeBed = gain(0);
+  hiss(filter('lowpass', 110, 2, quakeBed));
+  const quakeTone = gain(0), deep = osc('sawtooth', 32, filter('lowpass', 90, 1, quakeTone));
+  const set = (param, value) => param.setTargetAtTime(value, ctx.currentTime, 0.08);
+
+  // gema raksasa: impuls buatan (noise yang meredup 4 detik)
+  const hall = ctx.createConvolver(), impulse = ctx.createBuffer(2, ctx.sampleRate * 4, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = impulse.getChannelData(c);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+  }
+  hall.buffer = impulse;
+  hall.connect(gain(0.35));
+
+  const buffers = {}, reversed = {};
+  for (const [name, file] of Object.entries(SAMPLES))
+    fetch(`./assets/sfx/${file}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(data => ctx.decodeAudioData(data)).then(buffer => { buffers[name] = buffer; })
+      .catch(e => console.warn('suara gagal dimuat', file, e));
+  const backwards = name => reversed[name] ??= (() => {
+    const from = buffers[name], to = ctx.createBuffer(from.numberOfChannels, from.length, from.sampleRate);
+    for (let c = 0; c < from.numberOfChannels; c++) to.getChannelData(c).set(from.getChannelData(c).slice().reverse());
+    return to;
+  })();
+  const playing = new Set();
+  // putar rekaman; rate < 1 = lebih berat dan lambat, wet = porsi gema
+  const play = (name, { volume = 1, rate = 1, delay = 0, wet = 0, length, loop = false, reverse = false } = {}) => {
+    if (!buffers[name]) return;
+    const source = ctx.createBufferSource(), g = gain(volume), start = ctx.currentTime + delay;
+    source.buffer = reverse ? backwards(name) : buffers[name];
+    source.playbackRate.value = rate;
+    source.loop = loop;
+    source.connect(g);
+    const send = ctx.createGain();
+    send.gain.value = wet;
+    g.connect(send).connect(hall);
+    source.start(start);
+    if (length) { g.gain.setValueAtTime(volume, start + length * 0.7); g.gain.linearRampToValueAtTime(0, start + length); source.stop(start + length); }
+    playing.add(source);
+    source.onended = () => { playing.delete(source); g.disconnect(); send.disconnect(); };
+  };
+  return {
+    play,
+    stopAll() { for (const source of playing) source.stop(); },
+    update(speed, gas, boost, airborne, inWater) {
+      const rpm = engineRpm(speed) + (boost ? 600 : 0), v = Math.abs(speed), load = gas || boost;
+      set(engine.playbackRate, rpm / BASE_RPM);
+      set(sub.frequency, rpm / 15);
+      set(engineFilter.frequency, 450 + rpm * 0.35 + (load ? 900 : 0));
+      set(engineOut.gain, load ? 0.75 : 0.45);
+      set(rumble.gain, load ? 0.28 : 0.16);
+      set(whistle.frequency, 900 + rpm * 1.3);
+      set(turbo.gain, load ? Math.min(v / TOP, 1) * 0.018 : 0);
+      set(nos.gain, boost ? 0.3 : 0);
+      set(roar.gain, boost ? (airborne ? 0.9 : 0.6) : 0);
+      set(sand.gain, inWater || airborne ? 0 : Math.min(v / TOP, 1) * 0.3);
+      set(water.gain, inWater ? Math.min(v / 10, 1) * 0.35 : 0);
+      set(wind.gain, 0.04 + v * 0.004);
+    },
+    // power 0..1 = putaran rotor; distance = jarak ke kamera
+    drone(power, distance) {
+      const volume = power > 0 ? Math.min(0.9, (0.35 + power * 0.55) * 8 / (8 + distance * 0.6)) : 0;
+      set(droneOut.gain, volume);
+      const base = 150 + power * 190;
+      [1, 1.032, 2.01].forEach((ratio, i) => set(blades[i].frequency, base * ratio));
+      motors.forEach((m, i) => set(m.frequency, base * (11.8 + i * 0.35)));
+    },
+    // saat menerbangkan drone, truk yang parkir terdengar pelan
+    duck(on) { truckBus.forEach(g => g.disconnect()); truckBus.forEach(g => g.connect(on ? quiet : master)); },
+    // ledakan: dentum sub turun nada + letupan noise yang meredup; makin jauh makin teredam
+    boom(distance) {
+      const near = 25 / (25 + distance), now = ctx.currentTime;
+      const g = gain(0), low = filter('lowpass', 300 + 2500 * near, 0.7, g);
+      g.gain.setValueAtTime(1.6 * near + 0.15, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+      const source = ctx.createBufferSource();
+      source.buffer = noise;
+      source.connect(low);
+      source.start(now);
+      source.stop(now + 1.8);
+      const sub = ctx.createOscillator();
+      sub.frequency.setValueAtTime(90, now);
+      sub.frequency.exponentialRampToValueAtTime(28, now + 0.9);
+      sub.connect(g);
+      sub.start(now);
+      sub.stop(now + 1.8);
+      source.onended = () => g.disconnect();
+    },
+    launch() {
+      const now = ctx.currentTime, g = gain(0), band = filter('bandpass', 1400, 1.2, g);
+      g.gain.setValueAtTime(0.5, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      band.frequency.exponentialRampToValueAtTime(300, now + 0.35);
+      const source = ctx.createBufferSource();
+      source.buffer = noise;
+      source.connect(band);
+      source.start(now);
+      source.stop(now + 0.35);
+      source.onended = () => g.disconnect();
+    },
+    // gemuruh panjang: dentum sangat rendah, noise bergulung, lalu gema susulan
+    nuke() {
+      const now = ctx.currentTime;
+      const layer = (start, peak, length, from, to) => {
+        const g = gain(0), low = filter('lowpass', from, 0.7, g);
+        g.gain.setValueAtTime(0.001, now + start);
+        g.gain.exponentialRampToValueAtTime(peak, now + start + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, now + start + length);
+        low.frequency.setValueAtTime(from, now + start);
+        low.frequency.exponentialRampToValueAtTime(to, now + start + length);
+        const source = ctx.createBufferSource();
+        source.buffer = noise;
+        source.loop = true;
+        source.connect(low);
+        source.start(now + start);
+        source.stop(now + start + length);
+        source.onended = () => g.disconnect();
+      };
+      layer(0, 3.5, 4, 6000, 150);     // hantaman
+      layer(0.1, 3, 24, 240, 45);      // gemuruh panjang
+      layer(1.5, 1.6, 12, 700, 70);    // gema susulan
+      layer(5, 1.2, 18, 380, 50);
+      layer(2.5, 0.5, 26, 900, 250);   // badai api
+      const g = gain(0), sub = ctx.createOscillator();
+      g.gain.setValueAtTime(3, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 14);
+      sub.frequency.setValueAtTime(80, now);
+      sub.frequency.exponentialRampToValueAtTime(22, now + 9);
+      sub.connect(g);
+      sub.start(now);
+      sub.stop(now + 14);
+      sub.onended = () => g.disconnect();
+    },
+    // matahari menyusun diri: dengung naik perlahan lalu dilepas saat menyala
+    rebirth(length) {
+      const now = ctx.currentTime, g = gain(0), low = filter('lowpass', 200, 3, g);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.exponentialRampToValueAtTime(0.5, now + length * 0.9);
+      g.gain.exponentialRampToValueAtTime(0.001, now + length + 1.5);
+      low.frequency.exponentialRampToValueAtTime(3000, now + length * 0.9);
+      const voices = [55, 82.5, 110.6].map(hz => {
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(hz / 2, now);
+        o.frequency.exponentialRampToValueAtTime(hz * 2, now + length * 0.9);
+        o.connect(low);
+        o.start(now);
+        o.stop(now + length + 1.5);
+        return o;
+      });
+      voices[0].onended = () => g.disconnect();
+    },
+    // suasana bencana, 0..1: angin badai, derasnya hujan, gemuruh tanah
+    ambience(windiness, rain, rumbling) {
+      set(gale.gain, windiness * 0.9);
+      set(howl.frequency, 260 + windiness * 420 + Math.random() * 90);
+      set(howlGain.gain, windiness * 0.5);
+      set(drops.gain, rain * 0.3);
+      set(quakeBed.gain, rumbling * 1.3);
+      set(quakeTone.gain, rumbling * 0.7);
+      set(deep.frequency, 27 + Math.random() * 14);
+    },
+    // guntur: letupan tajam (kalau dekat) lalu gemuruh bergulung; tertunda sesuai jarak
+    thunder(distance) {
+      const start = ctx.currentTime + Math.min(2.5, distance / 160), near = 40 / (40 + distance);
+      const layer = (offset, peak, length, type, from, to) => {
+        const g = gain(0), band = filter(type, from, 0.8, g);
+        g.gain.setValueAtTime(0.001, start + offset);
+        g.gain.exponentialRampToValueAtTime(peak, start + offset + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, start + offset + length);
+        band.frequency.setValueAtTime(from, start + offset);
+        band.frequency.exponentialRampToValueAtTime(to, start + offset + length);
+        const source = ctx.createBufferSource();
+        source.buffer = noise;
+        source.loop = true;
+        source.connect(band);
+        source.start(start + offset);
+        source.stop(start + offset + length);
+        source.onended = () => g.disconnect();
+      };
+      layer(0, 0.2 + 2.2 * near, 0.35, 'highpass', 1800, 900);
+      layer(0.05, 0.6 + 2 * near, 2.5, 'lowpass', 900, 80);
+      layer(0.4, 0.5 + near, 4.5, 'lowpass', 200, 45);
+    },
+    thud(strength) {
+      const g = gain(0), low = filter('lowpass', 180, 1, g);
+      g.gain.setValueAtTime(Math.min(1.5, strength / 10), ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+      const source = ctx.createBufferSource();
+      source.buffer = noise;
+      source.connect(low);
+      source.start();
+      source.stop(ctx.currentTime + 0.5);
+      source.onended = () => g.disconnect();
+    },
+    toggle() {
+      const muted = master.gain.value > 0;
+      master.gain.value = muted ? 0 : 0.5;
+      return muted;
+    },
+    resume: () => ctx.resume(),
+    state: () => ctx.state
+  };
+}

@@ -1,0 +1,37 @@
+// Kabut ketinggian + hamburan cahaya matahari (cara Inigo Quilez: https://iquilezles.org/articles/fog/).
+// Menimpa chunk kabut bawaan Three.js, jadi semua material ikut tanpa render tambahan.
+import * as THREE from 'three';
+
+export const SUN_DIR = new THREE.Vector3(0.45, 0.2, 0.87).normalize();
+
+// uniform bersama: diubah di satu tempat, dipakai langit, partikel, dan awan
+export const SKY = { sunDir: { value: SUN_DIR }, day: { value: 1 }, sunSize: { value: 1 }, ring: { value: 0 }, ember: { value: 0 }, doom: { value: 0 }, time: { value: 0 }, storm: { value: 0 }, bolt: { value: 0 } };
+// gempa: (waktu, amplitudo gelombang, bukaan retakan) dan (asal x, z, arah x, z). Dipakai shader tanah.
+export const QUAKE = { quakeWave: { value: new THREE.Vector3() }, quakeFault: { value: new THREE.Vector4(0, 0, 1, 0) }, quakeReach: { value: 0 }, quakeCrack: { value: 0 }, quakeChaos: { value: 0 } };
+// ledakan terakhir: dipakai tanah dan palem untuk hangus dan roboh
+export const BLAST = { blastOrigin: { value: new THREE.Vector3() }, blastAge: { value: 0 }, ruin: { value: 0 }, ruinBefore: { value: 0 }, char: { value: 1 }, wet: { value: 0 } };
+
+export const FOG_GLSL = `
+vec3 applyAtmosphere(vec3 color, vec3 rel, float density, vec3 air) {  // air = (siang, kiamat, badai)
+  float dist = length(rel);
+  vec3 rd = rel / max(dist, 1e-4);
+  float b = .09, ry = abs(rd.y) < 1e-3 ? 1e-3 : rd.y;
+  float amount = density * (1. + 1.3 * air.y + 1.8 * air.z) * exp(-b * max(cameraPosition.y, -3.)) * (1. - exp(-dist * ry * b)) / (ry * b);
+  float sun = max(dot(rd, vec3(${SUN_DIR.toArray().map(v => v.toFixed(5))})), 0.);
+  vec3 haze = mix(vec3(.50, .17, .11), vec3(.95, .36, .12), pow(sun, 8.));
+  haze = mix(vec3(.012, .014, .035), haze, air.x);
+  haze = mix(haze, vec3(.34, .05, .02) + vec3(.3, .09, .02) * pow(sun, 8.) * air.x, air.y * .85);
+  haze = mix(haze, vec3(.035, .048, .07), air.z);
+  return mix(color, haze, clamp(1. - exp(-amount), 0., 1.));
+}`;
+
+Object.assign(THREE.ShaderChunk, {
+  fog_pars_vertex: '#ifdef USE_FOG\n varying vec3 vFogRel;\n#endif',
+  // vektor kamera->titik dalam ruang dunia; berlaku juga untuk mesh instanced
+  fog_vertex: '#ifdef USE_FOG\n vFogRel = (vec4(mvPosition.xyz, 0.) * viewMatrix).xyz;\n#endif',
+  fog_pars_fragment: `#ifdef USE_FOG
+    uniform vec3 fogColor; uniform float fogDensity; varying vec3 vFogRel;
+    ${FOG_GLSL}
+  #endif`,
+  fog_fragment: '#ifdef USE_FOG\n gl_FragColor.rgb = applyAtmosphere(gl_FragColor.rgb, vFogRel, fogDensity, fogColor.rgb);\n#endif'
+});

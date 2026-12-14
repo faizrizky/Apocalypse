@@ -1,0 +1,13 @@
+# Kredit
+
+Game ini memakai model dan suara dari pihak lain. Semuanya dipakai sesuai lisensinya masing-masing.
+
+## Model 3D
+
+- **URAL-4320 Soviet Army Truck** oleh zhe_kan — [sketchfab.com](https://sketchfab.com/3d-models/ural-4320-soviet-army-truck-e3aadc206ef2413c90f350a3f4e8a5cd) — lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Roda dipisah dan dibuat berputar.
+- **Drone Design** oleh 3DHaupt — [sketchfab.com](https://sketchfab.com/3d-models/drone-design-592c49fb806c42dba309e4d7a31d4a57) — lisensi [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/).
+- **Zeus - god** oleh Brian Trepanier — [sketchfab.com](https://sketchfab.com/3d-models/zeus-god-291eddc9b3ba44ca80896805b1670949) — lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Tulang dan skinning ditambahkan.
+
+## Efek suara (CC0, tanpa kewajiban kredit)
+
+- rain-thunder.ogg, shake.flac, rumble.wav, explosion.wav (Muffled Distant Explosion oleh NenadSimic), roar.wav (monster roar), laugh.ogg (evil laugh), charge.wav, crackle.wav — dari [opengameart.org](https://opengameart.org).
