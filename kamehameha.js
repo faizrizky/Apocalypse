@@ -73,33 +73,36 @@ const BEAM_VERT = `
     vN = normalize(mat3(modelMatrix) * vec3(position.xy, 0.)); vView = cameraPosition - world.xyz; vZ = z; vA = a; vWorld = world.xyz; vR = max(r, .01);
     gl_Position = projectionMatrix * viewMatrix * world;
   }`;
-// warna gaya anime (referensi): pita warna datar bertingkat (putih -> cyan muda -> biru -> biru tua) dengan batas bergerigi
-// seperti lidah api yang melaju ke depan, ditambah goresan pendek searah sinar. Lapisan luar (solid = 0) hanya pendar tambahan.
+// plasma volumetrik ala game AAA: inti putih-panas bernilai HDR (bloom yang membuatnya menyala), gradasi mulus ke biru listrik,
+// turbulensi fbm yang mengalir sepanjang sinar, filamen petir tipis di dalam badan sinar, dan tepi yang lembut (tanpa kontur datar).
 const BEAM_FRAG = `
   uniform float time, power, glow, rad, white, solid; uniform vec3 axis, origin; varying vec3 vN, vView, vWorld; varying float vZ, vA, vR;
   ${NOISE}
+  float fbm(vec2 q){ float v = 0., a = .5; for (int i = 0; i < 4; i++) { v += a * n2(q); q = q * 2.03 + 17.3; a *= .5; } return v; }
   void main(){
-    // dilihat dari belakang (searah sumbu) dinding tabung miring ke kamera: tetap dianggap menghadap, jadi sinar tetap pekat
     float facing = max(abs(dot(normalize(vN), normalize(vView))), pow(abs(dot(normalize(vView), axis)), 2.) * .9), s = vZ / max(rad, .5);
-    float flame = n2(vec2(vA * 1.8 + s * .15, s * .55 - time * 5.)) * .6 + n2(vec2(vA * 5. - time * 2., s * 1.7 - time * 11.)) * .4;
-    if (solid < .5) { // pendar luar
-      gl_FragColor = vec4(vec3(.08, .55, 1.7) * pow(facing, .9) * (.5 + .7 * flame) * power, 1.);
+    float tur = fbm(vec2(vA * 1.7 + s * .12, s * .5 - time * 6.)) * .65 + fbm(vec2(vA * 4.5 - time * 1.5, s * 1.5 - time * 15.)) * .35;
+    if (solid < .5) { // pendar luar: kabut energi lembut
+      float g = pow(facing, 1.4) * (.45 + .8 * tur);
+      gl_FragColor = vec4(vec3(.05, .45, 1.6) * g * power, 1.);
       return;
     }
-    // seberapa dekat garis pandang ke sumbu sinar (1 = tepat di tengah sinar di layar, 0 = tepi), benar dari sudut mana pun
+    // kedekatan garis pandang ke sumbu sinar (1 = tengah, 0 = tepi), benar dari sudut mana pun
     vec3 ray = normalize(vWorld - cameraPosition), n = cross(ray, axis);
     float d = length(n) < 1e-3 ? 0. : abs(dot(origin - cameraPosition, normalize(n)));
-    float e = clamp(1. - d / vR, 0., 1.) * 1.05 + (flame - .5) * .55;
-    vec3 col = vec3(.0, .1, .55);
-    col = mix(col, vec3(.0, .42, 1.05), smoothstep(.26, .29, e));
-    col = mix(col, vec3(.12, .85, 1.25), smoothstep(.5, .53, e));
-    col = mix(col, vec3(.85, 1.35, 1.6), smoothstep(.84, .87, e) * white);
-    // garis tinta biru tua di batas antar pita warna (gaya anime: kontur bergerigi)
-    col *= 1. - .55 * (exp(-pow((e - .28) / .014, 2.)) + exp(-pow((e - .565) / .014, 2.)) * .8);
-    vec2 g = vec2(vA * 14., s * .9 - time * 6.); // goresan pendek
-    float hatch = step(.9, h2(floor(g))) * (1. - smoothstep(0., .12, abs(fract(g.x) - .5))) * smoothstep(.29, .55, e) * (1. - smoothstep(.82, .85, e));
-    col = mix(col, vec3(.04, .42, 1.35), hatch * .8);
-    gl_FragColor = vec4(col * power, smoothstep(.06, .13, e)); // tepi luar bergerigi, bagian dalam pekat
+    float c = clamp(1. - d / vR, 0., 1.);
+    float e = clamp(c + (tur - .5) * .45, 0., 1.);
+    // gelombang tekanan yang melaju di sepanjang sinar
+    float pulse = .88 + .12 * sin(s * 1.6 - time * 34.) * (.5 + .5 * tur);
+    vec3 deep = vec3(.0, .12, .9), mid = vec3(.04, .55, 1.9), hot = vec3(1.5, 2.1, 2.6);
+    vec3 col = mix(deep, mid, smoothstep(.05, .6, e));
+    col = mix(col, hot, smoothstep(.72, .98, e) * mix(.6, 1., white));
+    // filamen listrik tipis berkelok di dalam badan sinar
+    float fil = pow(1. - abs(sin(vA * 5. + tur * 5. + s * .35 - time * 3.)), 18.) + pow(1. - abs(sin(vA * 9. - tur * 4. - s * .6 + time * 5.)), 26.) * .8;
+    col += vec3(.7, 1.5, 2.6) * fil * smoothstep(.1, .6, c) * (1. - c * .5);
+    // pinggiran sedikit lebih terang dan pucat (rim cahaya)
+    col += vec3(.1, .5, 1.2) * pow(1. - c, 3.) * .5;
+    gl_FragColor = vec4(col * power * pulse, smoothstep(.0, .22, e)); // tepi memudar halus, inti pekat
   }`;
 
 export function makeKamehameha(host, world) {
@@ -150,6 +153,8 @@ export function makeKamehameha(host, world) {
   const reachR = new THREE.Vector3(), reachL = new THREE.Vector3(), tmp = pose(), start = pose();
   const keysR = Array.from({ length: 5 }, () => [0, new THREE.Vector3()]), keysL = Array.from({ length: 5 }, () => [0, new THREE.Vector3()]);
   const audio = () => world.audio();
+  const warm = () => Promise.all(['kameVoice', 'kamePower', 'ultra'].map(n => audio()?.preload(n))).catch(() => {});
+  let warmed = false;
   const shout = (volume, rate = 1) => audio()?.play('kameVoice', { offset: CHANT.shout, volume, rate });
 
   // gelombang kejut mode besar: "HA!" lagi, sinar membesar, cincin, kubah, riak layar, debu menyapu
@@ -170,10 +175,15 @@ export function makeKamehameha(host, world) {
       goal.set(host.focus.x + Math.sin(host.heading) * 220, 0, host.focus.z + Math.cos(host.heading) * 220); // sasaran: tanah di depan, dikunci saat mulai
       goal.y = heightAt(goal.x, goal.z);
       camBase.heading = host.heading; skipAim = 0.08; // kamera tetap di arah semula; sasaran lalu mengikuti kursor
-      for (const n of ['kameVoice', 'kamePower', 'ultra']) audio()?.preload(n);
-      snd.chant = audio()?.play('kameVoice', { offset: CHANT.voice, until: CHANT.until, volume: 1.3 }); // hanya "Ka-me-ha-me", HA menunggu tombol dilepas
-      snd.whine = audio()?.play('kamePower', { offset: 1.2, volume: 0.15, length: 22 });
-      snd.music ??= audio()?.play('ultra', { offset: 0, volume: 1, loop: true, loopStart: 9, loopEnd: 140 }); // Ultra Instinct: masuk penuh sekitar "HA"
+      // suara dimuat malas: kalau belum siap saat tombol ditekan, mulai begitu selesai dimuat, disusulkan ke waktu muat (tetap sinkron dengan gerakan)
+      const begin = () => {
+        if (state.phase !== 'charge') return;
+        const lag = t, a = audio();
+        snd.chant = a?.play('kameVoice', { offset: CHANT.voice + lag, until: CHANT.until, volume: 1.3 }); // hanya "Ka-me-ha-me", HA menunggu tombol dilepas
+        snd.whine = a?.play('kamePower', { offset: 1.2 + lag, volume: 0.15, length: 22 });
+        snd.music ??= a?.play('ultra', { offset: lag, volume: 1, loop: true, loopStart: 9, loopEnd: 140 }); // Ultra Instinct: masuk penuh sekitar "HA"
+      };
+      warm().then(begin);
     } else if (state.phase === 'fire') {
       power = 0.7 + 0.7 * charge; fireDur = 1.6 + 2.8 * charge; ext = 0; flashK = 1;
       snd.chant?.stop(0.05); snd.whine?.stop(0.2);
@@ -206,6 +216,7 @@ export function makeKamehameha(host, world) {
   };
   const setKeys = (keys, list) => list.forEach(([time, x, y, z], i) => { keys[i][0] = time; keys[i][1].set(x, y, z); });
   self.pose = (want, dt, time) => {
+    if (!warmed && audio()) { warmed = true; warm(); } // unduh suara di latar begitu Gipsy dipakai, supaya tembakan pertama sudah berbunyi
     const on = state.phase !== 'idle';
     if (state.phase === 'charge' && t < 0.02) start.set(want); // mulai dari pose apa pun karakter sedang berdiri
     enter = approach(enter, on && state.phase !== 'end' ? 1 : 0, on ? 2.6 : 2.4, dt); // masuk pelan, ikut suara
@@ -261,6 +272,7 @@ export function makeKamehameha(host, world) {
     host.rig.palm(host.rig.R, palmR); host.rig.palm(host.rig.L, palmL);
     center.copy(palmR).add(palmL).multiplyScalar(0.5);
     V.copy(goal).sub(center).normalize(); V.y = clamp(V.y, -0.55, 0.45); V.normalize();
+      if (world.sun?.ready() && V.dot(world.sun.dir) > 0.96) V.copy(world.sun.dir); // bidikan dekat matahari "menempel" ke matahari
     dir.lerp(V, 1 - Math.exp(-(state.phase === 'charge' ? 10 : 5) * dt)).normalize(); // sinar menyusul kursor
     if (fireK > 0.3) center.addScaledVector(dir, armM * 0.06 * fireK); // telapak terbuka ke depan: bola sedikit di depannya, tetap di tengah
 
@@ -302,6 +314,7 @@ export function makeKamehameha(host, world) {
       big = approach(big, bigTarget, 1.6, dt);
       if (state.hold) snd.roar?.level?.(0.3 + 0.3 * big);
       else if (t > fireDur) go('timeout');
+      if (t > 0.5 && world.sun?.ready() && dir.dot(world.sun.dir) > 0.985) world.sun.hit(); // sinar mengarah ke matahari: kena
       world.shake(0.5 + 0.6 * big);
     }
     if (state.phase === 'end') { endT += dt; if (endT > 1.1) { go('done'); hideAll(); return; } }
@@ -320,11 +333,11 @@ export function makeKamehameha(host, world) {
       for (const v of [beamU, sheathU]) { v.len.value = Math.max(ext, 0.5); v.start.value = retract; v.time.value = time; }
       beamU.axis.value.copy(dir); beamU.origin.value.copy(center);
       beamU.rad.value = rad; sheathU.rad.value = rad * 1.55;
-      beamU.power.value = 1.1; sheathU.power.value = 0.3;
+      beamU.power.value = 0.95; sheathU.power.value = 0.45;
       if ((swirlDue -= dt) <= 0 && state.phase === 'fire') { swirlDue = 0.08; const r = swirls.find(r => r.age > 0.7) ?? swirls[0]; r.age = 0; r.z = rnd(2, 12); }
       for (const r of swirls) {
         r.age += dt; r.z += dt * 280; r.m.visible = r.age < 0.7 && r.z < ext;
-        if (r.m.visible) { r.m.position.set(0, 0, r.z); r.m.scale.setScalar(rad * (1.4 + 1.6 * r.age)); r.m.material.opacity = (1 - r.age / 0.7) * 0.25; } // cincin tipis saja: gaya anime mengandalkan pita warna, bukan kerangka cahaya
+        if (r.m.visible) { r.m.position.set(0, 0, r.z); r.m.scale.setScalar(rad * (1.4 + 1.6 * r.age)); r.m.material.opacity = (1 - r.age / 0.7) * 0.2; } // riak tekanan tipis di sekeliling sinar
       }
       // pusaran petir berputar mengelilingi sinar
       const out = [];
@@ -333,15 +346,15 @@ export function makeKamehameha(host, world) {
         for (let i = 0; i <= 40; i++) { const z = ext * i / 40, a = z * 0.08 - time * 9 + k * Math.PI; pts.push(V.set(Math.cos(a) * rad * 1.15, Math.sin(a) * rad * 1.15, z).applyQuaternion(beam.quaternion).add(center).add(N.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(rad * 0.12)).clone()); }
         ribbon(pts, rad * 0.05, world.camera, out);
       }
-      coils.set(out); coils.visible = big > 0.3; // petir melilit hanya saat sinar dibesarkan
+      coils.set(out); coils.visible = true;
       billboard(flare, center, armM * (0.5 + 0.6 * big), 7);
-      flareU.power.value = 0.7 * fade;
+      flareU.power.value = 0.8 * fade;
       P.copy(center).addScaledVector(dir, ext);
       tip.visible = tipSpokes.visible = true;
       billboard(tip, P, rad * 3.2 * smoothstep(ext, 6, 40)); tipU.time.value = time; tipU.power.value = 1.1 * fade;
       billboard(tipSpokes, P, rad * 8); tipSpokeU.time.value = time; tipSpokeU.power.value = (onGround ? 1 : 0.4) * fade;
       tipLight.position.copy(P).addScaledVector(dir, -4); tipLight.intensity = 1800 * power * (1 + big) * fade;
-      for (let i = Math.floor(dt * 60 * (1 + big) + Math.random()); i > 0; i--) { P.copy(center).addScaledVector(dir, rnd(0, ext)); mist.emit(P.add(N.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(rad)), N.multiplyScalar(3), rnd(0.4, 0.9), rad * rnd(0.5, 1.1), 0.07, -1e3); }
+      for (let i = Math.floor(dt * 60 * (1 + big) + Math.random()); i > 0; i--) { P.copy(center).addScaledVector(dir, rnd(0, ext)); mist.emit(P.add(N.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(rad)), N.multiplyScalar(3), rnd(0.4, 0.9), rad * rnd(0.5, 1.1), 0.12, -1e3); }
 
       // --- parit U di sepanjang jalur sinar, ledakan dan bongkahan di ujungnya ---
       if (state.phase === 'fire' && scar) {

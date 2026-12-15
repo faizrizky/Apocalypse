@@ -133,7 +133,7 @@ export function makeAudio() {
   hall.buffer = impulse;
   hall.connect(gain(0.35));
 
-  const buffers = {}, reversed = {};
+  const buffers = {}, reversed = {}, loading = {};
   const load = name => fetch(`./assets/sfx/${SAMPLES[name]}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
     .then(data => ctx.decodeAudioData(data)).then(buffer => { buffers[name] = buffer; })
     .catch(e => console.warn('suara gagal dimuat', SAMPLES[name], e));
@@ -171,7 +171,7 @@ export function makeAudio() {
   };
   return {
     play,
-    preload: name => buffers[name] ? Promise.resolve() : load(name),
+    preload: name => buffers[name] ? Promise.resolve() : (loading[name] ??= load(name)), // satu unduhan saja walau dipanggil berulang
     stopAll() { for (const source of playing) source.stop(); },
     update(speed, gas, boost, airborne, inWater) {
       const rpm = engineRpm(speed) + (boost ? 600 : 0), v = Math.abs(speed), load = gas || boost;

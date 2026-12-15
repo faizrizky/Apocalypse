@@ -306,7 +306,8 @@ const screenState = { chroma: 0, vignette: 0, lines: 0, center: new THREE.Vector
 const skillWorld = {
   scene, heightAt, weapons, dust, camera, screen: screenState, audio: () => audio,
   flash: k => { zeusFlash = Math.max(zeusFlash, calm ? k * 0.25 : k); },
-  shake: k => { shock = Math.max(shock, calm ? k * 0.1 : k); }
+  shake: k => { shock = Math.max(shock, calm ? k * 0.1 : k); },
+  sun: { dir: SUN_DIR, ready: () => star.age === null, hit: () => { audio?.play('bassDrop', { volume: 4, wet: 0.25 }); star.hit(); } } // sinar yang mengarah ke matahari mengenainya
 };
 // Gipsy Danger: terbang ala Iron Man (J). Gagal memuat tidak boleh merusak game.
 // di HP model (8,6 MB + tekstur) baru dimuat saat J ditekan pertama kali, supaya awal permainan ringan
@@ -353,9 +354,8 @@ const toggleDisaster = name => {
   if (name === 'nuke') { nukeRequested = true; return; }
   wake();
   const d0 = disasters[name];
-  // 2-6 tidak bisa dibatalkan di tengah jalan (membatalkan dan menekan beruntun membuat adegan kacau); tombol menyala selama berjalan
-  // dan bisa dimainkan lagi setelah selesai. Menekan lagi saat berjalan diabaikan.
-  if (d0.age !== null || d0.pending) return;
+  if (d0.pending) return;
+  if (d0.age !== null) { d0.stop(); return; } // klik lagi saat berjalan = batalkan (stop() meredakan bertahap, aman ditekan berulang)
   const who = jaeger?.active ? jaeger : piloting ? d : car;
   d0.start(who, who.heading);
 };
