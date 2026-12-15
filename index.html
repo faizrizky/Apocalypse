@@ -15,6 +15,8 @@
   #disasters { position: fixed; right: 12px; top: 52px; z-index: 1; display: flex; flex-direction: column; gap: 6px; }
   #disasters button { padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; text-align: left; cursor: pointer; }
   #disasters button[aria-pressed='true'] { background: #b3261a; }
+  #jaeger { position: fixed; right: 250px; top: 12px; z-index: 1; padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; }
+  #jaeger[aria-pressed=true] { background: #c0301f; }
   #mute { position: fixed; right: 12px; top: 12px; z-index: 1; padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; }
   canvas { touch-action: none; cursor: none; }
   .space #aim, .space #hud { display: none; }
@@ -74,6 +76,7 @@
 <div id="flash" aria-hidden="true"></div>
 <div id="rewind" role="status">⏪ Waktu diputar mundur</div>
 <button id="swap" type="button">Drone (V)</button>
+<button id="jaeger" type="button" aria-pressed="false">Gipsy (J)</button>
 <button id="menu" type="button" aria-label="Menu bencana">☰</button>
 <div id="touch">
 <div class="pad stick" id="left" role="group" aria-label="Kemudi: maju, mundur, belok" data-keys="KeyW KeyS KeyA KeyD"><i></i></div>
@@ -91,11 +94,12 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { step, fly, nextRatio, stepDrone, makeDroneState, DRONE, aimPoint, SUN_REBUILD, LIMIT, doomLevel, ruinLevel, PLANET, QUAKE_TIME } from './drive.js';
+import { step, fly, nextRatio, stepDrone, makeDroneState, DRONE, aimPoint, SUN_REBUILD, LIMIT, doomLevel, ruinLevel, PLANET, QUAKE_TIME, ZEUS } from './drive.js';
 import { makeNuke } from './nuke.js';
 import { NukePass } from './nukepass.js';
 import { makeWeapons } from './weapons.js';
 import { loadDrone } from './drone.js';
+import { loadJaeger } from './jaeger.js';
 import { makeAudio } from './audio.js';
 import { SUN_DIR, SKY, BLAST } from './atmosphere.js';
 import { makeTornado } from './tornado.js';
@@ -171,13 +175,13 @@ const weapons = makeWeapons({ scene, heightAt, dust, launchSound: () => audio?.l
   audio?.play('nuclear', { volume: 1.2, wet: 0.3 }); // suara ledakan nuklir ditambah di atas suara yang sudah ada
   detonateNuke(at);
 }, onSun: () => { if (star.age === null) audio?.play('bassDrop', { volume: 4, wet: 0.25 }); star.hit(); } });
-function detonateNuke(at) {
+function detonateNuke(at, quiet = false) { // quiet: tanpa kilat putih penuh, supaya tepukan tetap kelihatan
   // tanpa batas: kalau semua slot terpakai, awan tertua diganti
   const free = nukes.find(n => !n.active) ?? nukes.reduce((a, b) => a.age > b.age ? a : b);
   BLAST.ruinBefore.value = BLAST.ruin.value; // yang sudah roboh tetap roboh
   free.detonate(at.x, at.z); nuke = free;
   // kilat penuh paling cepat tiap 4 detik supaya tidak berkedip-kedip
-  free.bright = time - lastFlash > 4;
+  free.bright = !quiet && time - lastFlash > 4;
   if (free.bright) lastFlash = time;
   BLAST.blastOrigin.value.copy(free.origin);
   apocalypse.ignite(free.origin);
@@ -269,22 +273,39 @@ const abhaya = makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, preloa
   else if (cue === 'burst') { // tangan selesai terbentuk: hantaman raksasa
     for (const [rate, delay, volume] of [[0.6, 0, 2.6], [0.38, 0.1, 2.4], [0.26, 0.4, 2.2], [0.9, 0.7, 1.4]]) audio?.play('blast', { rate, delay, volume, wet: 1 });
     audio?.play('nuclear', { volume: 2.4, wet: 0.4 }); audio?.play('shake', { volume: 2.4, rate: 0.5 });
-    detonateNuke(at);
-    planetFlash = 1.2; shock = calm ? 0.4 : 12; sway.pitchV += 5;
+    detonateNuke(at, true);
+    planetFlash = 0.3; shock = calm ? 0.4 : 12; sway.pitchV += 5;
     const away = Math.hypot(car.x - at.x, car.z - at.z) || 1;
     push.x = (car.x - at.x) / away * 38; push.z = (car.z - at.z) / away * 38;
     if (!car.airborne) { car.airborne = true; car.y = truck.position.y; car.vy = 14; }
     for (const b of weapons.barrels) if (!b.dead && !b.fuse) b.fuse = rnd(0.05, 1.5);
   } else if (cue === 'slam') { // tepukan berikutnya: lebih ringan dari yang pertama, tapi tetap menghantam
     audio?.play('nuclear', { volume: 2.2, rate: 0.85 + Math.random() * 0.3, wet: 0.5 }); audio?.play('blast', { rate: 0.4, volume: 2.6, wet: 1 }); audio?.play('shake', { volume: 1.8, rate: 0.5 });
-    planetFlash = Math.max(planetFlash, calm ? 0.3 : 0.8);
-    if (k % 5 === 0) detonateNuke(at); // tiap lima tepukan: awan jamur nuklir sungguhan
+    planetFlash = Math.max(planetFlash, calm ? 0.1 : 0.12);
+    if (k % 8 === 0) detonateNuke(at, true); // tiap delapan tepukan: awan jamur nuklir sungguhan
     shock = Math.max(shock, calm ? 0.3 : 9); sway.pitchV += 4;
     const away = Math.hypot(car.x - at.x, car.z - at.z) || 1;
     push.x += (car.x - at.x) / away * 14; push.z += (car.z - at.z) / away * 14;
     for (const b of weapons.barrels) if (!b.dead && !b.fuse && Math.hypot(b.x - at.x, b.z - at.z) < 150) b.fuse = rnd(0.05, 0.8);
   } else if (cue === 'sink') { audio?.play('rumble', { volume: 1.5, rate: 0.5, length: 12, wet: 0.6 }); }
 } });
+// Gipsy Danger: terbang ala Iron Man (J). Gagal memuat tidak boleh merusak game.
+const jaeger = await loadJaeger('./assets/gipsy.glb', { scene, heightAt, waterAt, weapons, dust, onCue: (cue, at_) => {
+  const at = jaeger;
+  if (cue === 'prep') audio?.play('charge', { volume: 1.6, rate: 0.8, wet: 0.2 });
+  else if (cue === 'blip') { audio?.play('crackle', { volume: 1.5, rate: 0.7 + Math.random() * 0.5 }); shock = Math.max(shock, calm ? 0.05 : 0.5); }
+  else if (cue === 'launch') {
+    for (const [rate, delay, volume] of [[0.55, 0, 2.4], [0.35, 0.08, 2.2], [0.9, 0.25, 1.4]]) audio?.play('blast', { rate, delay, volume, wet: 1 });
+    audio?.play('nuclear', { volume: 1.5, rate: 0.9, wet: 0.4 }); audio?.play('shake', { volume: 2, rate: 0.6 });
+    shock = calm ? 0.4 : 10; sway.pitchV += 4; planetFlash = Math.max(planetFlash, calm ? 0.2 : 0.6);
+    const away = Math.hypot(car.x - at.x, car.z - at.z) || 1;
+    push.x += (car.x - at.x) / away * 26; push.z += (car.z - at.z) / away * 26;
+  } else if (cue === 'thrust') return audio?.play('rocket', { volume: 1.4, loop: true, loopStart: 3, loopEnd: 17, length: 900, wet: 0.15 }); // suara 1: roket meluncur, bagian tengah diulang
+  else if (cue === 'step') { audio?.play('shake', { volume: 0.5 + 1.3 * at_, rate: 0.7 - 0.2 * at_ }); shock = Math.max(shock, calm ? 0.02 : 0.1 + 0.9 * at_); }
+  else if (cue === 'land') { audio?.play('blast', { rate: 0.5, volume: 1.4, wet: 0.8 }); shock = Math.max(shock, calm ? 0.2 : 3); }
+} }).catch(e => { console.warn('Gipsy Danger tidak dimuat:', e); return null; });
+const jaegerButton = document.getElementById('jaeger');
+if (!jaeger) jaegerButton.hidden = true;
 let theme = null;
 const disasters = { tornado, quake, planet, storm, abhaya };
 let planetFlash = 0;
@@ -405,6 +426,23 @@ addEventListener('keydown', e => {
   if (piloting && e.code === 'KeyR' && !e.metaKey && !e.ctrlKey && !d.landed) d.rth = true;
 });
 
+const toggleJaeger = () => {
+  if (!jaeger) return;
+  wake();
+  if (jaeger.active) { jaeger.leave(); if (jaeger.active) return; }
+  else {
+    if (piloting) swap();
+    const s = Math.sin(car.heading), c = Math.cos(car.heading); // sisi truk yang bukan danau
+    const [x, z] = [[car.x + c * 16, car.z - s * 16], [car.x - c * 16, car.z + s * 16]].find(([x, z]) => waterAt(x, z) === -Infinity) ?? [car.x + c * 16, car.z - s * 16];
+    jaeger.enter(x, z, car.heading);
+  }
+  view.yaw = jaeger.active ? 0 : -0.32; follow = jaeger.active ? jaeger.heading : car.heading; first = true;
+  jaegerButton.setAttribute('aria-pressed', jaeger.active);
+  for (const k in input) input[k] = false;
+};
+jaegerButton.addEventListener('click', e => { toggleJaeger(); e.currentTarget.blur(); });
+addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat) toggleJaeger(); });
+
 const muteButton = document.getElementById('mute');
 if (handheld.matches) { swapButton.textContent = '🛸'; muteButton.textContent = '🔊'; swapButton.setAttribute('aria-label', 'Ganti truk/drone'); muteButton.setAttribute('aria-label', 'Suara'); }
 const toggleSound = () => { wake(); const muted = audio.toggle(); muteButton.setAttribute('aria-pressed', muted); muteButton.textContent = handheld.matches ? (muted ? '🔇' : '🔊') : muted ? 'Suara mati (M)' : 'Suara (M)'; };
@@ -438,7 +476,9 @@ renderer.setAnimationLoop(() => {
   slow = Math.max(0, slow - elapsed); // gerak lambat sesaat saat petir Zeus menghantam
   const pace = slow > 0 ? 0.25 : 1, dt = Math.min(elapsed, 0.05) * pace;
   time += dt;
-  const ctl = piloting || planet.broken ? {} : input; // tanah sudah pecah: tidak bisa menyetir
+  // adegan hujan petir (sampai Zeus selesai melempar) dan Abhaya Mudra: pemain hanya menonton
+  const watching = (storm.age !== null && storm.age < ZEUS.gone + 2) || abhaya.age !== null;
+  const ctl = watching || piloting || jaeger?.active || planet.broken ? {} : input; // tanah sudah pecah: tidak bisa menyetir
   const before = car.speed;
   step(car, ctl, dt);
   car.x = THREE.MathUtils.clamp(car.x + push.x * dt, -LIMIT, LIMIT); // terdorong gelombang kejut
@@ -542,7 +582,8 @@ renderer.setAnimationLoop(() => {
   oasis.water.position.y = WATER_Y - 60 * quake.state.open; // danau tersedot ke jurang
 
   const ground2 = heightAt(d.x, d.z);
-  stepDrone(d, piloting ? input : {}, dt, Math.max(ground2, waterAt(d.x, d.z)), car);
+  jaeger?.update(dt, jaeger.active && !watching ? input : {}, time);
+  stepDrone(d, piloting && !watching ? input : {}, dt, Math.max(ground2, waterAt(d.x, d.z)), car);
   drone.position.set(d.x, d.y, d.z);
   drone.rotation.set(d.pitch, d.heading, d.roll);
   planet.lift(d.x, d.z, W); drone.position.add(W); drone.scale.setScalar(planet.shrink());
@@ -564,9 +605,10 @@ renderer.setAnimationLoop(() => {
   for (const s of systems) s.update(time);
 
   view.yaw += ((input.camRight ? 1 : 0) - (input.camLeft ? 1 : 0)) * 1.8 * dt;
-  const focus = piloting ? drone.position : truck.position;
-  const lookY = focus.y + (piloting ? 0.3 : 2.2), reach = piloting ? 5.5 : 14.4;
-  follow += ((piloting ? d.heading : car.heading) - follow) * (1 - Math.exp(-3.5 * dt));
+  const jag = !!jaeger?.active;
+  const focus = jag ? jaeger.focus : piloting ? drone.position : truck.position;
+  const lookY = focus.y + (jag ? 0 : piloting ? 0.3 : 2.2), reach = jag ? 42 : piloting ? 5.5 : 14.4;
+  follow += ((jag ? jaeger.heading : piloting ? d.heading : car.heading) - follow) * (1 - Math.exp(-3.5 * dt));
   drone.visible = !(piloting && fpv);
   let shake = 0;
   if (piloting && fpv) { // kamera gimbal di hidung drone: tetap rata, miringkan dengan mouse
@@ -579,8 +621,8 @@ renderer.setAnimationLoop(() => {
     want.set(focus.x - Math.sin(angle) * flat, lookY + reach * Math.sin(view.pitch), focus.z - Math.cos(angle) * flat);
         want.y = Math.max(want.y, heightAt(want.x, want.z) + quake.offset(want.x, want.z) + 1.2, waterAt(want.x, want.z) + 1); // jangan tembus bukit atau air
     camera.position.set(want.x, first ? want.y : THREE.MathUtils.lerp(camera.position.y, want.y, 1 - Math.exp(-8 * dt)), want.z);
-    camera.fov += (piloting ? 55 - camera.fov : 52 + speed * 0.4 + (boost ? 8 : 0) - camera.fov) * Math.min(1, 6 * dt);
-    shake = piloting ? 0 : speed * 0.0012 + (boost ? 0.06 : 0);
+    camera.fov += (jag ? 62 + jaeger.power * 8 - camera.fov : piloting ? 55 - camera.fov : 52 + speed * 0.4 + (boost ? 8 : 0) - camera.fov) * Math.min(1, 6 * dt);
+    shake = jag ? jaeger.power * 0.25 : piloting ? 0 : speed * 0.0012 + (boost ? 0.06 : 0);
     camera.lookAt(look.set(focus.x + rnd(-shake, shake), lookY + rnd(-shake, shake), focus.z));
   }
   first = false;
@@ -766,7 +808,9 @@ renderer.setAnimationLoop(() => {
 
   audio?.update(car.speed, !!(ctl.up || ctl.down), boost, !!car.airborne, !car.airborne && heightAt(car.x, car.z) < waterAt(car.x, car.z));
   audio?.drone(rpm, camera.position.distanceTo(drone.position));
-  const text = piloting
+  const text = jag
+    ? `GIPSY DANGER · ${{ stand: 'siap', runup: 'ancang-ancang', launch: 'LEPAS LANDAS', fly: 'terbang', land: 'mendarat' }[jaeger.mode]} · tinggi ${Math.max(0, jaeger.y - heightAt(jaeger.x, jaeger.z)).toFixed(0)} m · ${Math.round(Math.hypot(jaeger.vx, jaeger.vy, jaeger.vz) * 3.6)} km/j\n${jaeger.mode === 'stand' ? 'W/S: jalan · Shift: lari · A/D: belok · Spasi: lepas landas' : 'W/S: maju/mundur · A/D: putar · Spasi/X: naik/turun · Shift: turbo · X dekat tanah: mendarat'} · Q/E/drag: kamera · 1-6: bencana · J: keluar`
+    : piloting
     ? `DRONE · tinggi ${Math.max(0, d.y - ground2 - DRONE.skid).toFixed(0)} m · ${Math.round(Math.hypot(d.vx, d.vz) * 3.6)} km/j · jarak ${Math.hypot(d.x - car.x, d.z - car.z).toFixed(0)} m · baterai ${Math.ceil(d.battery)}%${d.rth ? ' · PULANG OTOMATIS' : d.battery <= DRONE.lowBattery ? ' · BATERAI LEMAH' : ''}\nSpasi/X: naik/turun · W/S: maju/mundur · A/D: putar · Z/C: geser · Shift: sport · R: pulang · F: kamera FPV · Q/E/drag: lihat · Klik: roket · G: nuklir · 1-6: bencana · bidik matahari! · V: truk`
     : `TRUK · ${Math.round(speed * 3.6)} km/j\nWASD: setir · Spasi: rem · Shift: NOS · Shift+Spasi: terbang · Q/E/drag: kamera · Klik: roket · G: nuklir · 1-6: bencana · bidik matahari! · V: drone`;
   const shown = handheld.matches ? text.split('\n')[0] : text; // di HP daftar tombol keyboard tidak perlu

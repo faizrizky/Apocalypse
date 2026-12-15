@@ -3,7 +3,7 @@ import { engineRpm, TOP } from './drive.js';
 
 const BASE_RPM = 1000;
 const LAZY = ['theme']; // 5,8 MB: jangan dimuat di HP kalau Abhaya Mudra tidak dipakai
-const SAMPLES = { rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3' };
+const SAMPLES = { rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3', rocket: 'rocket-launch.mp3' };
 
 // V8 diesel: 8 ledakan per 2 putaran, tiap silinder sedikit beda supaya "bergelombang"
 export function engineSamples(rate) {
@@ -141,12 +141,13 @@ export function makeAudio() {
   })();
   const playing = new Set();
   // putar rekaman; rate < 1 = lebih berat dan lambat, wet = porsi gema
-  const play = (name, { volume = 1, rate = 1, delay = 0, wet = 0, length, loop = false, reverse = false, offset = 0 } = {}) => {
+  const play = (name, { volume = 1, rate = 1, delay = 0, wet = 0, length, loop = false, reverse = false, offset = 0, loopStart, loopEnd } = {}) => {
     if (!buffers[name]) return;
     const source = ctx.createBufferSource(), g = gain(volume), start = ctx.currentTime + delay;
     source.buffer = reverse ? backwards(name) : buffers[name];
     source.playbackRate.value = rate;
     source.loop = loop;
+    if (loop && loopEnd) { source.loopStart = loopStart ?? 0; source.loopEnd = loopEnd; } // ulang hanya bagian tengah yang stabil
     source.connect(g);
     const send = ctx.createGain();
     send.gain.value = wet;

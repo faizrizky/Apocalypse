@@ -144,7 +144,7 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
   // ledakan "nuklir suci" tiap tepukan: bola api emas, kubah gelombang, dan pilar cahaya ke langit
   const gold = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const blasts = [0, 1, 2, 3].map(() => {
-    const fire = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), gold(new THREE.Color(9, 5, 1.4)));
+    const fire = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), gold(new THREE.Color(5, 2.6, 0.7)));
     const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), gold(new THREE.Color(1.6, 1, 0.45)));
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.6, 1, 32, 1, true), gold(new THREE.Color(3.5, 2.6, 1.1)));
     const b = { fire, dome, pillar, t0: -99, x: 0, y: 0, z: 0 };
@@ -309,7 +309,7 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
     for (let n = 0; n < 3; n++) { const a = Math.random() * 6.28, r = rnd(40, 150); weapons.explode(P.set(aim.x + Math.cos(a) * r, 0, aim.z + Math.sin(a) * r).setY(heightAt(aim.x + Math.cos(a) * r, aim.z + Math.sin(a) * r)), rnd(1.5, 2.6)); }
     ringAt[k % 3] = age; ringXZ[k % 3] = [aim.x, aim.z];
     Object.assign(blasts[blastN++ % 4], { t0: age, x: aim.x, y: ground, z: aim.z });
-    flash += 160000;
+    flash += 30000;
     onCue(k === 0 ? 'burst' : 'slam', P.set(aim.x, ground, aim.z), k);
   };
 
@@ -386,9 +386,9 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
       const t = age - b.t0, on = t >= 0 && t < 2.4;
       b.fire.visible = on && t < 1.8; b.dome.visible = on; b.pillar.visible = on && t < 1.5;
       if (!on) continue;
-      b.fire.position.set(b.x, b.y + 35, b.z); b.fire.scale.setScalar(12 + 105 * (1 - Math.exp(-t * 4)) + rnd(-2, 2)); b.fire.material.opacity = Math.max(0, 1 - t / 1.8) ** 1.5;
-      const r = Math.max(1, t * 460); b.dome.position.set(b.x, b.y, b.z); b.dome.scale.setScalar(r); b.dome.material.opacity = 0.3 * Math.max(0, 1 - t / 2.4) ** 1.5;
-      const w = 18 + t * 14; b.pillar.position.set(b.x, b.y + 420, b.z); b.pillar.scale.set(w, 840, w); b.pillar.material.opacity = Math.max(0, 1 - t / 1.5) ** 2 * 0.85;
+      b.fire.position.set(b.x, b.y + 35, b.z); b.fire.scale.setScalar(12 + 70 * (1 - Math.exp(-t * 4)) + rnd(-2, 2)); b.fire.material.opacity = 0.55 * Math.max(0, 1 - t / 1.2) ** 2;
+      const r = Math.max(1, t * 460); b.dome.position.set(b.x, b.y, b.z); b.dome.scale.setScalar(r); b.dome.material.opacity = 0.1 * Math.max(0, 1 - t / 2.4) ** 1.5;
+      const w = 18 + t * 14; b.pillar.position.set(b.x, b.y + 420, b.z); b.pillar.scale.set(w, 840, w); b.pillar.material.opacity = Math.max(0, 1 - t / 1.2) ** 2 * 0.35;
     }
     glowLight.intensity = 5000 * s.forge * (1 + 0.15 * Math.sin(time * 3)) + flash;
     flash *= Math.exp(-dt * 6);
