@@ -82,7 +82,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   for (const m of [fireball, ring, column]) { m.visible = false; m.layers.set(1); m.frustumCulled = false; scene.add(m); }
 
   // ---- keadaan ----
-  const self = { root, active: false, mode: 'hidden', heading: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, power: 0, boost: 0, charge: 0, aim: 0, bank: 0, focus: new THREE.Vector3(), target: new THREE.Vector3() };
+  const self = { root, active: false, mode: 'hidden', heading: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, power: 0, boost: 0, charge: 0, punch: 0, aim: 0, bank: 0, focus: new THREE.Vector3(), target: new THREE.Vector3() };
   let yawRate = 0, phase = 0, walkV = 0, boostK = 0, windup = 0, boom = -9, thrustLoop = null, recoil = 0, aimHold = 0, aimAge = 0, speedWas = 0, surge = 0;
   const queue = [], done = new Set(), steps = [0, 0], want = pose(), tmp = pose(), from = pose(), aimDir = new THREE.Vector3(0, 0, 1);
   const P = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M = new THREE.Matrix4();
@@ -125,14 +125,14 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   const jet = (dt, n, ground) => { // api + percikan + asap dari satu nosel, searah lengan bawah / betisnya
     n.flame.visible = n.power > 0.02;
     if (!n.flame.visible) return;
-    const foot = n.kind === 'foot', len = (foot ? 13 : 7) * n.power * (0.88 + Math.random() * 0.24) * (1 + 0.9 * boostK), wide = (foot ? 3 : 2) * (0.45 + n.power * 0.5);
+    const foot = n.kind === 'foot', len = (foot ? 13 : 7) * n.power * (0.88 + Math.random() * 0.24) * (1 + 2.4 * boostK), wide = (foot ? 3 : 2) * (0.45 + n.power * 0.5) * (1 + 0.7 * boostK);
     n.to.getWorldPosition(P);
     n.dir.copy(P).sub(n.from.getWorldPosition(V)).normalize();
     n.flame.position.copy(P);
     n.flame.quaternion.setFromUnitVectors(UP, n.dir);
     n.flame.scale.set(wide, len / 2.2, wide);
     n.flame.material.color.setRGB(lerp(1, 0.3, boostK), lerp(1, 1.1, boostK), lerp(1, 4.5, boostK)); // turbo: api membiru seperti di video
-    for (let i = Math.floor(dt * (foot ? 120 : 50) * n.power + Math.random()); i > 0; i--) {
+    for (let i = Math.floor(dt * (foot ? 120 : 50) * n.power * (1 + 3 * boostK) + Math.random()); i > 0; i--) {
       V.copy(n.dir).multiplyScalar(rnd(14, 40) * n.power).add(N.set(rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)));
       sparks.emit(P, V, rnd(0.2, 0.7), rnd(0.5, 1.5) * (0.6 + n.power), 0.8, -1e3);
     }
@@ -182,41 +182,55 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
         gl_FragColor = vec4(vec3(1.1, 2., 3.4) * a, a);
       }`
   });
+  const coneGeo = new THREE.ConeGeometry(1, 1, 48, 1, true).translate(0, -0.5, 0).rotateX(Math.PI / 2); // ujung di depan, alas di belakang
   const bursts = [0, 1].map(() => {
-    const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(1, 0.016, 8, 96), additive(new THREE.Color(1.2, 3, 7))), inner = new THREE.Mesh(ringMesh.geometry, additive(new THREE.Color(1.4, 2, 3)));
+    const rings = [0, 1, 2, 3].map(i => new THREE.Mesh(new THREE.TorusGeometry(1, 0.012 + 0.006 * i, 8, 96), additive(new THREE.Color(1.2 + i * 0.3, 3, 7))));
     const crack = new THREE.Mesh(new THREE.CircleGeometry(1, 64), crackMaterial());
-    const shards = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 3), additive(new THREE.Color(0.9, 1.7, 2.8)), 90), group = new THREE.Group();
-    group.add(ringMesh, inner, crack, shards);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), additive(new THREE.Color(0.5, 1.1, 2.4)));
+    const cone = new THREE.Mesh(coneGeo, additive(new THREE.Color(1, 2, 4)));
+    const shards = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 3), additive(new THREE.Color(0.9, 1.7, 2.8)), 160), group = new THREE.Group();
+    group.add(...rings, crack, dome, cone, shards);
     for (const m of group.children) { m.layers.set(1); m.frustumCulled = false; }
     group.visible = false; scene.add(group);
-    return { group, ringMesh, inner, crack, shards, bits: [], t0: -9 };
+    return { group, rings, crack, dome, cone, shards, bits: [], t0: -9 };
   });
-  const vapor = makeParticles({ max: 420, color: 0xe6eef6, drag: 2.2, grow: 3.5, gravity: 0.5, swirl: 0.6 });
+  const vapor = makeParticles({ max: 900, color: 0xe6eef6, drag: 2.2, grow: 3.5, gravity: 0.5, swirl: 0.6 });
   scene.add(vapor.mesh);
-  let burstN = 0;
+  let burstN = 0, shockLight = -9;
   const boostRing = time => {
     const b = bursts[burstN++ % 2];
     V.set(self.vx, self.vy, self.vz).normalize();
     b.group.quaternion.setFromUnitVectors(Z_AXIS, V);
     pelvisBone.getWorldPosition(b.group.position).addScaledVector(V, -2);
-    b.t0 = time; b.crack.material.uniforms.seed.value = Math.random() * 9;
-    b.bits = Array.from({ length: 90 }, () => { const a = Math.random() * 6.28, r = 1.5 + Math.sqrt(Math.random()) * 11; return { x: Math.cos(a) * r, y: Math.sin(a) * r, out: rnd(10, 46), back: rnd(-34, 12), size: rnd(0.25, 1.5), spin: rnd(-9, 9), turn: rnd(0, 6), late: 0.1 + r * 0.012 }; });
-    for (let i = 0; i < 130; i++) { // kerah uap: kabut putih yang terlempar melebar
-      const a = Math.random() * 6.28, sp = rnd(22, 60);
+    b.t0 = time; b.crack.material.uniforms.seed.value = Math.random() * 9; shockLight = time; self.punch = 1;
+    b.bits = Array.from({ length: 160 }, () => { const a = Math.random() * 6.28, r = 1.5 + Math.sqrt(Math.random()) * 16; return { x: Math.cos(a) * r, y: Math.sin(a) * r, out: rnd(18, 80), back: rnd(-60, 20), size: rnd(0.3, 2.2), spin: rnd(-11, 11), turn: rnd(0, 6), late: 0.05 + r * 0.01 }; });
+    for (let i = 0; i < 320; i++) { // kerah uap: kabut putih terlempar melebar, ditarik ke belakang membentuk kerucut
+      const a = Math.random() * 6.28, sp = rnd(30, 95);
       N.set(Math.cos(a), Math.sin(a), 0).applyQuaternion(b.group.quaternion);
-      vapor.emit(P.copy(b.group.position).addScaledVector(N, rnd(2, 5)), A.copy(N).multiplyScalar(sp).addScaledVector(V, rnd(-16, 4)), rnd(0.35, 0.9), rnd(1.6, 3.6), 0.13, -1e3);
+      vapor.emit(P.copy(b.group.position).addScaledVector(N, rnd(2, 6)), A.copy(N).multiplyScalar(sp).addScaledVector(V, rnd(-70, -10)), rnd(0.5, 1.3), rnd(2, 5), 0.16, -1e3);
     }
+    const g = floorAt(self.x, self.z), low = self.y - g;
+    if (low < 80) for (let i = 0; i < 260; i++) { // dekat tanah: gelombang kejut menyapu pasir ke segala arah
+      const a = Math.random() * 6.28, sp = rnd(40, 130) * (1 - low / 100);
+      dust.emit(N.set(self.x + Math.cos(a) * 3, g + 0.4, self.z + Math.sin(a) * 3), A.set(Math.cos(a) * sp, rnd(2, 22), Math.sin(a) * sp), rnd(2, 5), rnd(8, 22), 0.5, g);
+    }
+    for (let i = 0; i < 140; i++) sparks.emit(P.copy(b.group.position), A.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(30, 130)), rnd(0.3, 0.9), rnd(0.6, 1.8), 1, -1e3);
   };
   const bitM = new THREE.Object3D();
   const updateBursts = time => {
     for (const b of bursts) {
-      const t = time - b.t0, k = t / 1.15;
+      const t = time - b.t0, k = t / 1.5;
       b.group.visible = k >= 0 && k < 1;
       if (!b.group.visible) continue;
-      const ease = 1 - (1 - k) ** 3;
-      b.ringMesh.scale.setScalar(3 + 34 * ease); b.ringMesh.material.opacity = (1 - k) ** 1.6;
-      b.inner.scale.setScalar(2 + 19 * ease); b.inner.material.opacity = 0.6 * (1 - k) ** 2.5;
-      b.crack.scale.setScalar(15 + 5 * ease); b.crack.material.uniforms.k.value = k;
+      b.rings.forEach((r, i) => { // empat cincin susul-menyusul, makin lambat makin besar
+        const u = clamp((t - i * 0.07) / (1.0 + i * 0.12), 0, 1), e = 1 - (1 - u) ** 3;
+        r.visible = u > 0 && u < 1; r.scale.setScalar(3 + (62 + i * 26) * e); r.material.opacity = (1 - u) ** (1.4 + i * 0.3) * (1 - i * 0.12);
+      });
+      const d = clamp(t / 0.7, 0, 1);
+      b.dome.visible = d < 1; b.dome.scale.setScalar(2 + 70 * (1 - (1 - d) ** 2.4)); b.dome.material.opacity = 0.32 * (1 - d) ** 2;
+      const c = clamp(t / 1.1, 0, 1);
+      b.cone.visible = c < 1; b.cone.scale.set(8 + 26 * c, 8 + 26 * c, 20 + 150 * (1 - (1 - c) ** 2)); b.cone.material.opacity = 0.34 * (1 - c) ** 1.6; // kerucut ledakan sonik
+      b.crack.scale.setScalar(20 + 8 * (1 - (1 - k) ** 3)); b.crack.material.uniforms.k.value = k;
       b.bits.forEach((q, i) => {
         const u = Math.max(0, t - q.late), go = (1 - Math.exp(-2.2 * u)) / 2.2, r = Math.hypot(q.x, q.y);
         bitM.position.set(q.x * (1 + q.out * go / r), q.y * (1 + q.out * go / r), q.back * go);
@@ -361,7 +375,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     const canMove = self.mode === 'stand';
     let yawIn = (input.left ? 1 : 0) - (input.right ? 1 : 0);
     // di tepi gurun sambil terbang ke luar: menikung sendiri kembali ke tengah, bukan berhenti menabrak batas
-    if (self.mode === 'fly' && Math.max(Math.abs(self.x), Math.abs(self.z)) > LIMIT - 75 && self.x * self.vx + self.z * self.vz > 0 && Math.hypot(self.vx, self.vz) > 12) yawIn = Math.sign(turnTo(Math.atan2(-self.x, -self.z) - self.heading)) || 1;
+    if (self.mode === 'fly' && Math.max(Math.abs(self.x), Math.abs(self.z)) > LIMIT - (Math.hypot(self.vx, self.vz) > 100 ? 145 : 75) && self.x * self.vx + self.z * self.vz > 0 && Math.hypot(self.vx, self.vz) > 12) yawIn = Math.sign(turnTo(Math.atan2(-self.x, -self.z) - self.heading)) || 1;
     yawRate = approach(yawRate, self.mode === 'fly' || self.mode === 'launch' || canMove ? yawIn * (canMove ? 1.5 : 1.8) : 0, 4, dt);
 
     // bidikan: tahan posisi membidik sebentar setelah tembakan terakhir
@@ -420,9 +434,9 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     } else if (self.mode === 'fly') {
       const fwd = (input.up ? 1 : 0) - (input.down ? 0.45 : 0), lift = (input.brake ? 1 : 0) - (input.descend ? 1 : 0), press = !!(input.boost && input.up), turbo = press && windup >= WINDUP, charging = press && !turbo;
       if (!press) windup = 0;
-      const top = turbo ? 95 : charging ? 20 : 42, climb = turbo ? 34 : 22;
+      const top = turbo ? 175 : charging ? 20 : 42, climb = turbo ? 46 : 22;
       self.heading += yawRate * dt * (turbo ? 0.75 : 1);
-      const s = Math.sin(self.heading), c = Math.cos(self.heading), ease = 1 - Math.exp(-(turbo ? 1.5 : charging ? 2.2 : 1.15) * dt);
+      const s = Math.sin(self.heading), c = Math.cos(self.heading), ease = 1 - Math.exp(-(turbo ? 2.6 : charging ? 2.2 : 1.15) * dt);
       self.vx += (s * fwd * top - self.vx) * ease; self.vz += (c * fwd * top - self.vz) * ease;
       self.vy = approach(self.vy, lift * climb, 2, dt);
       boostK = approach(boostK, turbo ? 1 : 0, turbo ? 3.4 : 2, dt);
@@ -431,7 +445,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
         if (windup === 0) onCue('charge');
         windup += dt;
         if (windup >= WINDUP) { // lepas: badan terlontar lurus, udara pecah
-          self.vx += s * 48; self.vz += c * 48;
+          self.vx += s * 95; self.vz += c * 95; self.vy += 6;
           onCue('boost'); boostRing(time); springs.kick({ sp: -5, bp: 2.5, uzR: -9, uzL: -9 });
         }
       }
@@ -488,7 +502,12 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       if (self.t > GETUP) to('stand');
     } else if (self.mode !== 'rag') rig.offset.slerp(Q.identity(), 1 - Math.exp(-5 * dt));
     if (self.mode !== 'fly') { boostK = approach(boostK, 0, 3, dt); self.charge = approach(self.charge, 0, 8, dt); windup = 0; }
-    self.boost = boostK;
+    self.boost = boostK; self.punch = approach(self.punch, 0, 3.2, dt);
+    if (boostK > 0.2) { // selama turbo: garis kecepatan melesat melewati badan, uap menarik di belakang
+      V.set(self.vx, self.vy, self.vz); const sp = V.length() || 1; V.divideScalar(sp);
+      for (let i = Math.floor(dt * 320 * boostK + Math.random()); i > 0; i--) { const a = Math.random() * 6.28, r = rnd(3, 16); A.set(Math.cos(a), Math.sin(a), 0).applyQuaternion(Q2.setFromUnitVectors(Z_AXIS, V)); sparks.emit(N.copy(self.focus).addScaledVector(A, r).addScaledVector(V, rnd(-6, 18)), B.copy(V).multiplyScalar(-rnd(120, 260)), rnd(0.25, 0.6), rnd(0.25, 0.6), 0.8, -1e3); }
+      for (let i = Math.floor(dt * 70 * boostK + Math.random()); i > 0; i--) vapor.emit(N.copy(self.focus).addScaledVector(V, -3), B.copy(V).multiplyScalar(-rnd(10, 30)).add(A.set(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6))), rnd(0.6, 1.2), rnd(2, 4), 0.14, -1e3);
+    }
 
     if (airborne()) {
       self.x = clamp(self.x + self.vx * dt, -LIMIT, LIMIT); self.z = clamp(self.z + self.vz * dt, -LIMIT, LIMIT);
@@ -518,7 +537,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     self.power = Math.max(nozzles[0].power, nozzles[2].power);
     muzzle = approach(muzzle, 0, 12, dt);
     if (muzzle > 0.05) light.position.copy(flashAt); else light.position.set(self.x, self.y + 4, self.z);
-    light.intensity = (1500 * self.power * (self.mode === 'brace' ? 0.35 : 1) + 1500 * muzzle + 5000 * Math.max(0, 1 - (time - boom) / 0.6)) * (0.9 + Math.random() * 0.2);
+    light.intensity = (1500 * self.power * (self.mode === 'brace' ? 0.35 : 1) + 1500 * muzzle + 5000 * Math.max(0, 1 - (time - boom) / 0.6) + 70000 * Math.max(0, 1 - (time - shockLight) / 0.35)) * (0.9 + Math.random() * 0.2);
 
     // ledakan lepas landas: bola api, cincin kejut, tiang debu
     const b = time - boom, on = b >= 0 && b < 2.4;

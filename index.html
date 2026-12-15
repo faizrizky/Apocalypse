@@ -307,7 +307,14 @@ const jaeger = await loadJaeger('./assets/gipsy.glb', { scene, heightAt, waterAt
     push.x += (car.x - at.x) / away * 26; push.z += (car.z - at.z) / away * 26;
   } else if (cue === 'thrust') return audio?.play('rocket', { volume: 1.4, loop: true, loopStart: 3, loopEnd: 17, length: 900, wet: 0.15 }); // suara 1: roket meluncur, bagian tengah diulang
   else if (cue === 'charge') audio?.play('charge', { volume: 1.2, rate: 1.5, wet: 0.2 });
-  else if (cue === 'boost') { audio?.play('blast', { rate: 1.15, volume: 1.6, wet: 0.9 }); audio?.play('crackle', { volume: 1.6, rate: 1.4 }); audio?.play('massive', { volume: 0.9, rate: 1.2, wet: 0.6 }); shock = Math.max(shock, calm ? 0.1 : 2.4); }
+  else if (cue === 'boost') { // ledakan sonik: empat lapis ledakan + nuklir + dentuman rendah
+    for (const [rate, delay, volume] of [[1.1, 0, 3], [0.6, 0.05, 3.2], [0.35, 0.18, 2.6], [1.6, 0.3, 1.6]]) audio?.play('blast', { rate, delay, volume, wet: 1 });
+    audio?.play('nuclear', { volume: 2.2, rate: 1.15, wet: 0.5 }); audio?.play('massive', { volume: 1.5, rate: 0.9, wet: 0.7 }); audio?.play('bassDrop', { volume: 2.2, wet: 0.3 });
+    audio?.play('crackle', { volume: 2.4, rate: 1.5 }); audio?.play('shake', { volume: 2.4, rate: 0.55 });
+    planetFlash = Math.max(planetFlash, calm ? 0.12 : 0.5); sway.pitchV += 3;
+    shock = Math.max(shock, calm ? 0.2 : 9);
+    for (const b of weapons.barrels) if (!b.dead && !b.fuse && Math.hypot(b.x - at.x, b.z - at.z) < 120) b.fuse = rnd(0.05, 0.5);
+  }
   else if (cue === 'step') { audio?.play('shake', { volume: 0.5 + 1.3 * at_, rate: 0.7 - 0.2 * at_ }); shock = Math.max(shock, calm ? 0.02 : 0.1 + 0.9 * at_); }
   else if (cue === 'land') { audio?.play('blast', { rate: 0.5, volume: 1.4, wet: 0.8 }); shock = Math.max(shock, calm ? 0.2 : 3); }
 } }).catch(e => { console.warn('Gipsy Danger tidak dimuat:', e); return null; });
@@ -657,7 +664,7 @@ renderer.setAnimationLoop(() => {
 
   view.yaw += ((input.camRight ? 1 : 0) - (input.camLeft ? 1 : 0)) * 1.8 * dt;
   const focus = jag ? jaeger.focus : piloting ? drone.position : truck.position;
-  jagReach += ((jag ? 30 + 9 * jaeger.boost - 5 * jaeger.charge + (jaeger.mode === 'rag' ? 8 : 0) : 30) - jagReach) * (1 - Math.exp(-2.6 * dt));
+  jagReach += ((jag ? 30 + 10 * jaeger.boost + 14 * jaeger.punch - 5 * jaeger.charge + (jaeger.mode === 'rag' ? 8 : 0) : 30) - jagReach) * (1 - Math.exp(-2.6 * dt));
   const lookY = focus.y + (jag ? 1 : piloting ? 0.3 : 2.2), reach = jag ? jagReach : piloting ? 5.5 : 14.4;
   const followed = follow;
   follow += ((jag ? jaeger.heading : piloting ? d.heading : car.heading) - follow) * (1 - Math.exp(-3.5 * dt));
@@ -678,8 +685,8 @@ renderer.setAnimationLoop(() => {
     want.set(focus.x - Math.sin(angle) * flat, lookY + reach * Math.sin(view.pitch), focus.z - Math.cos(angle) * flat);
         want.y = Math.max(want.y, heightAt(want.x, want.z) + quake.offset(want.x, want.z) + 1.2, waterAt(want.x, want.z) + 1); // jangan tembus bukit atau air
     camera.position.set(want.x, first ? want.y : THREE.MathUtils.lerp(camera.position.y, want.y, 1 - Math.exp(-8 * dt)), want.z);
-    camera.fov += (jag ? 62 + jaeger.power * 8 + jaeger.boost * 18 - jaeger.charge * 8 - camera.fov : piloting ? 55 - camera.fov : 52 + speed * 0.4 + (boost ? 8 : 0) - camera.fov) * Math.min(1, 6 * dt);
-    shake = jag ? jaeger.boost * 0.07 + (jaeger.mode === 'brace' ? jaeger.power * 0.12 : 0) : piloting ? 0 : speed * 0.0012 + (boost ? 0.06 : 0);
+    camera.fov += (jag ? 62 + jaeger.power * 8 + jaeger.boost * 22 + jaeger.punch * 38 - jaeger.charge * 8 - camera.fov : piloting ? 55 - camera.fov : 52 + speed * 0.4 + (boost ? 8 : 0) - camera.fov) * Math.min(1, 6 * dt);
+    shake = jag ? jaeger.boost * 0.1 + jaeger.punch * 0.9 + (jaeger.mode === 'brace' ? jaeger.power * 0.12 : 0) : piloting ? 0 : speed * 0.0012 + (boost ? 0.06 : 0);
     camera.lookAt(look.set(focus.x + rnd(-shake, shake), lookY + rnd(-shake, shake), focus.z));
     if (jag && jaeger.mode === 'fly') camera.rotateZ(-jaeger.bank * 0.32); // cakrawala ikut miring saat menikung
   }
