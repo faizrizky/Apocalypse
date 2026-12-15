@@ -150,7 +150,7 @@ export function makeAudio() {
   // putar rekaman; rate < 1 = lebih berat dan lambat, wet = porsi gema
   const play = (name, { volume = 1, rate = 1, delay = 0, wet = 0, length, loop = false, reverse = false, offset = 0, loopStart, loopEnd, until } = {}) => {
     if (!buffers[name]) return;
-    const k = KAME.has(name) ? 2.2 : name === 'sunSong' ? 1 : duck;
+    const k = name === 'theme' ? 3.2 : KAME.has(name) ? 2.4 : name === 'sunSong' ? 1 : duck; // musik Abhaya dan Ultra Instinct paling besar
     volume *= k;
     const source = ctx.createBufferSource(), g = gain(volume), start = ctx.currentTime + delay;
     source.buffer = reverse ? backwards(name) : buffers[name];
