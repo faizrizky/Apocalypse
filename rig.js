@@ -15,8 +15,9 @@ const NAMES = [...BODY, ...LIMB.map(k => k + 'R'), ...LIMB.map(k => k + 'L')];
 export const C = Object.fromEntries(NAMES.map((k, i) => [k, i]));
 
 const STAND = {
-  hx: 0, hy: -1.2, hz: 0, bp: 0, by: 0, br: 0, sp: 0.06, sy: 0, sr: 0, np: 0, ny: 0, air: 0,
-  cu: 0, cf: 0, u: [0.3, -0.95, -0.06], f: [0.12, -0.96, 0.26], curl: 0.5, hp: 0, a: [6.4, ANKLE, 1], tp: 0, ty: 0.14, kn: 0.1
+  hx: 0, hy: -0.15, hz: 0, bp: 0, by: 0, br: 0, sp: 0.02, // lutut hampir lurus: turun 1 satuan saja sudah terlihat jongkok
+  sy: 0, sr: 0, np: 0, ny: 0, air: 0,
+  cu: 0, cf: 0, u: [0.3, -0.95, -0.06], f: [0.12, -0.96, 0.26], curl: 0.5, hp: 0, a: [6, ANKLE, 1.1], tp: 0, ty: 0.14, kn: 0.1
 };
 // pose({ ...kedua sisi, R: { hanya kanan }, L: { hanya kiri } })
 export function pose(spec = {}) {
@@ -127,7 +128,7 @@ export function makeRig(model) {
     rig.leanQ.copy(rig.offset).multiply(q1.setFromEuler(e.set(g('bp'), g('by'), g('br'), 'ZXY')));
     lean.quaternion.copy(rig.leanQ); // ZXY: miring berputar di sumbu terbang, juga saat badan sudah mendatar
     const low = drop ? Math.min(0, drop(R.sign, g('axR') * R.sign, g('azR')), drop(L.sign, g('axL'), g('azL'))) * (1 - air) : 0;
-    lean.position.set(g('hx'), HIP + g('hy') + low * 0.85, g('hz'));
+    lean.position.set(g('hx'), HIP + g('hy') + low, g('hz'));
 
     // punggung melengkung dibagi rata ke empat ruas, kepala dibagi dua
     q4.setFromEuler(e.set(g('sp') / 4, g('sy') / 4, g('sr') / 4, 'YXZ'));

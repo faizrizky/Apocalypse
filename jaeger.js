@@ -12,7 +12,7 @@ import { LIMIT } from './drive.js';
 const rnd = THREE.MathUtils.randFloat;
 const { smoothstep, lerp, clamp } = THREE.MathUtils;
 const S = 0.2;                       // skala: tinggi ±13,5 m
-const BRACE = 3.1, GETUP = 3.3;      // detik: mengumpulkan tenaga sebelum melesat, bangkit setelah terpental
+const BRACE = 3.1, GETUP = 3.3, WINDUP = 0.65;      // detik: mengumpulkan tenaga sebelum melesat, bangkit setelah terpental
 const UP = new THREE.Vector3(0, 1, 0), Z_AXIS = new THREE.Vector3(0, 0, 1);
 const approach = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
 const turnTo = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -32,6 +32,8 @@ const SOAR = pose({ air: 1, bp: 1.15, sp: -0.24, np: -0.7, u: [0.8, -0.5, -0.36]
 const HOVER = pose({ air: 1, bp: 0.06, sp: 0.1, np: 0.05, cu: 0.12, u: [0.56, -0.8, 0.12], f: [0.42, -0.8, 0.42], curl: 0.08, hp: 0.95, R: { a: [5.8, 8, 1], tp: 0.6, kn: 0.15 }, L: { a: [5.4, 12, -5], tp: 0.9, kn: 0.15 } });
 const CRUISE = pose({ air: 1, sp: -0.26, np: -0.78, cu: 0.1, u: [0.88, -0.4, -0.24], f: [0.74, -0.64, -0.2], curl: 0.08, hp: 0.45, R: { a: [4, 5.2, -2.5], tp: 1.15 }, L: { a: [3.6, 6.4, -4], tp: 1.2 } });
 const DART = pose({ air: 1, sp: -0.16, np: -0.92, cu: -0.1, cf: -0.2, u: [0.36, -0.9, -0.24], f: [0.24, -0.95, -0.2], curl: 0.1, hp: 0.15, a: [2.9, 4.6, -1.5], tp: 1.25 });
+// mengeden di udara sebelum turbo: badan meringkuk, lutut ditarik, siku melebar, tangan mengepal
+const CHARGE = pose({ air: 1, hy: -2, bp: 0.72, sp: 0.6, np: -0.75, cu: 0.6, u: [0.86, -0.46, -0.1], f: [0.06, -0.62, 0.78], curl: 1.35, hp: 0, R: { a: [6, 21, 5], tp: 0.7, kn: 0.35 }, L: { a: [6, 17, -7], tp: 1.1, kn: 0.3 } });
 const FLARE = pose({ air: 0.9, bp: -0.16, sp: 0.2, np: 0.35, cu: 0.15, u: [0.8, -0.5, 0.2], f: [0.6, -0.6, 0.5], curl: 0.05, hp: 0.9, R: { a: [6.5, 11, 8], tp: 0.1, kn: 0.2 }, L: { a: [6.5, 9, 2], tp: 0.5, kn: 0.2 } });
 // mendarat satu lutut, tinju ke tanah
 const SLAM = pose({ hy: -23, hz: -2, bp: 0.5, sp: 0.62, np: -0.25, R: { a: [8, ANKLE, 11], kn: 0.35, u: [0.2, -0.75, 0.62], f: [-0.05, -0.95, 0.3], curl: 1.3 }, L: { a: [8, 8.5, -13], tp: 1, kn: 0.2, u: [0.78, -0.3, -0.55], f: [0.6, -0.1, -0.8], curl: 0.2 } });
@@ -80,8 +82,8 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   for (const m of [fireball, ring, column]) { m.visible = false; m.layers.set(1); m.frustumCulled = false; scene.add(m); }
 
   // ---- keadaan ----
-  const self = { root, active: false, mode: 'hidden', heading: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, power: 0, boost: 0, aim: 0, bank: 0, focus: new THREE.Vector3(), target: new THREE.Vector3() };
-  let yawRate = 0, phase = 0, walkV = 0, boostK = 0, prevBoost = false, boom = -9, thrustLoop = null, recoil = 0, aimHold = 0, aimAge = 0, speedWas = 0, surge = 0;
+  const self = { root, active: false, mode: 'hidden', heading: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, power: 0, boost: 0, charge: 0, aim: 0, bank: 0, focus: new THREE.Vector3(), target: new THREE.Vector3() };
+  let yawRate = 0, phase = 0, walkV = 0, boostK = 0, windup = 0, boom = -9, thrustLoop = null, recoil = 0, aimHold = 0, aimAge = 0, speedWas = 0, surge = 0;
   const queue = [], done = new Set(), steps = [0, 0], want = pose(), tmp = pose(), from = pose(), aimDir = new THREE.Vector3(0, 0, 1);
   const P = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M = new THREE.Matrix4();
   const floorAt = (x, z) => Math.max(heightAt(x, z), waterAt(x, z));
@@ -159,25 +161,83 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     boom = age; blastAt.set(self.x, ground, self.z);
   };
 
-  // cincin kejut biru saat turbo menyala (video 42 dtk): melebar di belakang dan tertinggal di udara
-  const ringsB = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 8, 64), additive(new THREE.Color(1.2, 3, 7))); m.visible = false; m.layers.set(1); m.frustumCulled = false; scene.add(m); return { m, t0: -9 }; });
-  let ringB = 0;
+  // turbo: cincin kejut + udara yang retak seperti kaca lalu pecahannya berhamburan, tertinggal di udara di belakang Gipsy
+  const crackMaterial = () => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 }, seed: { value: 0 } },
+    vertexShader: 'varying vec2 p; varying float far; void main(){ p = position.xy; vec4 mv = modelViewMatrix * vec4(position, 1.); far = -mv.z; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `
+      uniform float k, seed; varying vec2 p; varying float far;
+      vec2 h2(vec2 q){ q = vec2(dot(q, vec2(127.1, 311.7)), dot(q, vec2(269.5, 183.3))) + seed; return fract(sin(q) * 43758.5453); }
+      void main(){
+        float r = length(p); if (r > 1.) discard;
+        // retakan: sel voronoi di koordinat polar, makin ke tengah makin rapat; jarak ke tepi sel = garis retak
+        vec2 q = vec2(atan(p.y, p.x) * 3.5014 + sin(r * 9. + seed) * .35, pow(r, .75) * 6.5), c = floor(q), f = fract(q), near, id; float d = 9., edge = 9.;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), w = c + g; w.x = mod(w.x + 11., 22.); vec2 o = g + .1 + .8 * h2(w) - f; float m = dot(o, o); if (m < d) { d = m; near = o; id = w; } }
+        for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 g = vec2(x, y), w = c + g; w.x = mod(w.x + 11., 22.); vec2 o = g + .1 + .8 * h2(w) - f; if (dot(o - near, o - near) > 1e-4) edge = min(edge, dot(.5 * (o + near), normalize(o - near))); }
+        float front = smoothstep(-.04, .14, k) * 1.1, lit = smoothstep(front, front - .12, r);          // retak merambat dari tengah
+        float gone = step(h2(id + 3.).x * .55 + .16, k);                                            // keping lepas satu per satu
+        float line = 1. - smoothstep(0., .015 + .035 * h2(id + 7.).x, edge), glint = pow(h2(id).y, 3.) * .3;
+        float rim = exp(-pow((r - front) * 14., 2.));
+        float a = ((line * 1.2 + glint) * (1. - gone) + rim * .5) * lit * (1. - smoothstep(.55, 1., k)) * smoothstep(1., .7, r) * smoothstep(5., 22., far); // memudar saat kamera menembusnya
+        gl_FragColor = vec4(vec3(1.1, 2., 3.4) * a, a);
+      }`
+  });
+  const bursts = [0, 1].map(() => {
+    const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(1, 0.016, 8, 96), additive(new THREE.Color(1.2, 3, 7))), inner = new THREE.Mesh(ringMesh.geometry, additive(new THREE.Color(1.4, 2, 3)));
+    const crack = new THREE.Mesh(new THREE.CircleGeometry(1, 64), crackMaterial());
+    const shards = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 3), additive(new THREE.Color(0.9, 1.7, 2.8)), 90), group = new THREE.Group();
+    group.add(ringMesh, inner, crack, shards);
+    for (const m of group.children) { m.layers.set(1); m.frustumCulled = false; }
+    group.visible = false; scene.add(group);
+    return { group, ringMesh, inner, crack, shards, bits: [], t0: -9 };
+  });
+  const vapor = makeParticles({ max: 420, color: 0xe6eef6, drag: 2.2, grow: 3.5, gravity: 0.5, swirl: 0.6 });
+  scene.add(vapor.mesh);
+  let burstN = 0;
   const boostRing = time => {
-    const r = ringsB[ringB++ % 3];
+    const b = bursts[burstN++ % 2];
     V.set(self.vx, self.vy, self.vz).normalize();
-    r.m.quaternion.setFromUnitVectors(Z_AXIS, V);
-    r.m.position.copy(self.focus).addScaledVector(V, -5);
-    r.t0 = time;
+    b.group.quaternion.setFromUnitVectors(Z_AXIS, V);
+    pelvisBone.getWorldPosition(b.group.position).addScaledVector(V, -2);
+    b.t0 = time; b.crack.material.uniforms.seed.value = Math.random() * 9;
+    b.bits = Array.from({ length: 90 }, () => { const a = Math.random() * 6.28, r = 1.5 + Math.sqrt(Math.random()) * 11; return { x: Math.cos(a) * r, y: Math.sin(a) * r, out: rnd(10, 46), back: rnd(-34, 12), size: rnd(0.25, 1.5), spin: rnd(-9, 9), turn: rnd(0, 6), late: 0.1 + r * 0.012 }; });
+    for (let i = 0; i < 130; i++) { // kerah uap: kabut putih yang terlempar melebar
+      const a = Math.random() * 6.28, sp = rnd(22, 60);
+      N.set(Math.cos(a), Math.sin(a), 0).applyQuaternion(b.group.quaternion);
+      vapor.emit(P.copy(b.group.position).addScaledVector(N, rnd(2, 5)), A.copy(N).multiplyScalar(sp).addScaledVector(V, rnd(-16, 4)), rnd(0.35, 0.9), rnd(1.6, 3.6), 0.13, -1e3);
+    }
+  };
+  const bitM = new THREE.Object3D();
+  const updateBursts = time => {
+    for (const b of bursts) {
+      const t = time - b.t0, k = t / 1.15;
+      b.group.visible = k >= 0 && k < 1;
+      if (!b.group.visible) continue;
+      const ease = 1 - (1 - k) ** 3;
+      b.ringMesh.scale.setScalar(3 + 34 * ease); b.ringMesh.material.opacity = (1 - k) ** 1.6;
+      b.inner.scale.setScalar(2 + 19 * ease); b.inner.material.opacity = 0.6 * (1 - k) ** 2.5;
+      b.crack.scale.setScalar(15 + 5 * ease); b.crack.material.uniforms.k.value = k;
+      b.bits.forEach((q, i) => {
+        const u = Math.max(0, t - q.late), go = (1 - Math.exp(-2.2 * u)) / 2.2, r = Math.hypot(q.x, q.y);
+        bitM.position.set(q.x * (1 + q.out * go / r), q.y * (1 + q.out * go / r), q.back * go);
+        bitM.rotation.set(q.spin * u, q.turn + q.spin * 0.7 * u, q.turn);
+        bitM.scale.set(q.size, q.size * 0.55, 1).multiplyScalar(u > 0 ? Math.max(0, 1 - k) : 0);
+        bitM.updateMatrix(); b.shards.setMatrixAt(i, bitM.matrix);
+      });
+      b.shards.instanceMatrix.needsUpdate = true;
+    }
+    vapor.update(time);
   };
 
   // ---- siklus langkah: telapak yang menapak bergerak mundur persis secepat badan maju, jadi tidak meluncur di pasir ----
   const gait = (out, dt) => {
     const v = Math.abs(walkV), run = smoothstep(v, 11, 20), turning = v < 1.5 ? Math.min(1, Math.abs(yawRate) / 0.9) : 0;
-    const T = lerp(1.15, 0.66, run), duty = lerp(0.62, 0.36, run), half = turning ? 0 : v / S * T * duty / 2;
+    const T = lerp(1.02, 0.62, run), duty = lerp(0.62, 0.38, run), half = turning ? 0 : v / S * T * duty / 2;
     phase += dt / (turning ? 0.95 : T) * (walkV < 0 ? -1 : 1) * (turning || 1);
     const osc = (f, o) => Math.cos(Math.PI * 2 * (f * phase - o));
     out.set(STAND);
     const set = (k, x) => { out[C[k]] = x; };
+    let reach = 0; // pinggul hanya turun secukupnya supaya kaki yang menapak sampai ke tanah (lutut lurus di tengah pijakan)
     [['R', 0], ['L', 0.5]].forEach(([s, o], i) => {
       const n = Math.floor(phase + o), ph = phase + o - n;
       let z = half * (1 - 2 * ph / duty), y = ANKLE, tp = 0;
@@ -185,21 +245,23 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       else {
         const u = (ph - duty) / (1 - duty), e = u - Math.sin(2 * Math.PI * u) / (2 * Math.PI) * 0.75;
         z = -half + 2 * half * e;
-        y += Math.sin(Math.PI * Math.pow(u, 0.8)) * lerp(turning ? 4 : 6, 17, run) + 2.2 * (1 - u) ** 3;
-        tp = lerp(lerp(0.75, 1.25, run), -0.3, smoothstep(u, 0.1, 0.9));
+        // tumit terangkat di belakang lalu telapak melintas rendah ke depan, bukan lutut diangkat tinggi
+        y += Math.sin(Math.PI * Math.pow(u, lerp(0.75, 0.6, run))) * lerp(turning ? 2.5 : 3, 8.5, run) + lerp(2.2, 3.4, run) * (1 - u) ** 3;
+        tp = lerp(lerp(0.65, 1.05, run), -0.28, smoothstep(u, 0.15, 0.85));
       }
-      set('ax' + s, lerp(5.6, 3.6, run)); set('ay' + s, y); set('az' + s, z + 1); set('tp' + s, tp); set('ty' + s, 0.1);
+      if (ph < duty) reach = Math.min(reach, y + Math.sqrt(Math.max(0, 33.4 ** 2 - (z + 1) ** 2)) - 39);
+      set('ax' + s, lerp(5.6, 4, run)); set('ay' + s, y); set('az' + s, z + 1); set('tp' + s, tp); set('ty' + s, 0.1);
       // lengan berayun berlawanan dengan kaki di sisi yang sama; siku menekuk lebih dalam saat lari
-      const swing = -Math.cos(2 * Math.PI * (ph - 0.06)) * lerp(0.42, 1, run) * (turning ? 0.3 : 1) - 0.05, elbow = lerp(0.35, 1.55, run) + 0.25 * Math.max(0, swing);
+      const swing = -Math.cos(2 * Math.PI * (ph - 0.06)) * lerp(0.38, 0.72, run) * (turning ? 0.3 : 1) - 0.05, elbow = lerp(0.3, 1.35, run) + 0.25 * Math.max(0, swing);
       set('ux' + s, 0.26); set('uy' + s, -Math.cos(swing)); set('uz' + s, Math.sin(swing));
       set('fx' + s, lerp(0.1, -0.12, run)); set('fy' + s, -Math.cos(swing + elbow)); set('fz' + s, Math.sin(swing + elbow)); set('curl' + s, lerp(0.6, 1.3, run));
-      if (n !== steps[i] && v > 1.5) { const foot = i ? L.sole : R.sole; foot.getWorldPosition(A); puffs(A.x, A.z, 12 + 26 * run, 8 + 14 * run, 4 + 4 * run); onCue('step', run); springs.kick({ hy: -5 - 16 * run }); }
+      if (n !== steps[i] && v > 1.5) { const foot = i ? L.sole : R.sole; foot.getWorldPosition(A); puffs(A.x, A.z, 12 + 26 * run, 8 + 14 * run, 4 + 4 * run); onCue('step', run); springs.kick({ hy: -3 - 5 * run }); }
       steps[i] = n;
     });
     const mid = osc(2, duty), lead = osc(1, 0);
-    set('hy', lerp(-2.6 + 0.9 * mid, -5.6 - 2 * mid, run)); set('hx', -1.5 * osc(1, duty / 2) * (1 - run * 0.5));
+    set('hy', lerp(reach - 0.2, Math.min(reach, -0.9 - 0.8 * mid), run)); set('hx', -1.5 * osc(1, duty / 2) * (1 - run * 0.5));
     set('by', 0.13 * lead * (turning ? 0.3 : 1)); set('sy', -0.3 * lead * (turning ? 0.3 : 1)); set('ny', 0.17 * lead * (turning ? 0.3 : 1)); set('br', 0.045 * osc(1, duty / 2));
-    set('bp', lerp(0.05, 0.26, run) * Math.sign(walkV || 1)); set('sp', lerp(0.08, 0.2, run)); set('np', lerp(-0.04, -0.3, run));
+    set('bp', lerp(0.03, 0.2, run) * Math.sign(walkV || 1)); set('sp', lerp(0.04, 0.14, run)); set('np', lerp(-0.03, -0.24, run));
     return clamp(Math.max(v / 4, turning), 0, 1);
   };
 
@@ -329,7 +391,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       self.vx = Math.sin(self.heading) * walkV; self.vz = Math.cos(self.heading) * walkV; self.vy = 0;
       const moving = gait(tmp, dt);
       want.set(STAND);
-      want[C.hy] += 0.35 * noise(1.4, 0); want[C.sp] += 0.02 * noise(1.4, 0.6); want[C.hx] += 0.7 * noise(0.5, 2); want[C.ny] += 0.12 * noise(0.37, 1); want[C.cuR] = want[C.cuL] = 0.03 * noise(1.4, 0.9); // bernapas, berat badan berpindah
+      want[C.hy] += 0.12 * noise(1.4, 0); want[C.sp] += 0.02 * noise(1.4, 0.6); want[C.hx] += 0.4 * noise(0.5, 2); want[C.ny] += 0.12 * noise(0.37, 1); want[C.cuR] = want[C.cuL] = 0.03 * noise(1.4, 0.9); // bernapas, berat badan berpindah
       blend(want, want, GUN, self.aim);
       if (moving > 0.01) { const keep = self.aim; blend(want, want, tmp, moving); if (keep > 0.01) for (const k of ['sy', 'ny', 'cuR', 'cuL', 'cfR', 'cfL', 'curlR', 'curlL']) want[C[k]] = lerp(want[C[k]], GUN[C[k]] * (k === 'sy' ? 1.9 : 1), keep); }
       want[C.br] -= yawRate * 0.07 * clamp(Math.abs(walkV) / 12, 0, 1); want[C.sy] += yawRate * 0.14; want[C.ny] += yawRate * 0.22; // kepala dan dada menoleh duluan ke arah belok
@@ -356,15 +418,23 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       self.vy = approach(self.vy, t < 0.9 ? 27 : 5, t < 0.9 ? 4 : 2, dt);
       if (t > 1.7) to('fly');
     } else if (self.mode === 'fly') {
-      const fwd = (input.up ? 1 : 0) - (input.down ? 0.45 : 0), lift = (input.brake ? 1 : 0) - (input.descend ? 1 : 0), turbo = !!(input.boost && input.up);
-      const top = turbo ? 95 : 42, climb = turbo ? 34 : 22;
+      const fwd = (input.up ? 1 : 0) - (input.down ? 0.45 : 0), lift = (input.brake ? 1 : 0) - (input.descend ? 1 : 0), press = !!(input.boost && input.up), turbo = press && windup >= WINDUP, charging = press && !turbo;
+      if (!press) windup = 0;
+      const top = turbo ? 95 : charging ? 20 : 42, climb = turbo ? 34 : 22;
       self.heading += yawRate * dt * (turbo ? 0.75 : 1);
-      const s = Math.sin(self.heading), c = Math.cos(self.heading), ease = 1 - Math.exp(-(turbo ? 1.5 : 1.15) * dt);
+      const s = Math.sin(self.heading), c = Math.cos(self.heading), ease = 1 - Math.exp(-(turbo ? 1.5 : charging ? 2.2 : 1.15) * dt);
       self.vx += (s * fwd * top - self.vx) * ease; self.vz += (c * fwd * top - self.vz) * ease;
       self.vy = approach(self.vy, lift * climb, 2, dt);
       boostK = approach(boostK, turbo ? 1 : 0, turbo ? 3.4 : 2, dt);
-      if (turbo && !prevBoost) { onCue('boost'); boostRing(time); springs.kick({ sp: 3.5, hy: -14, bp: 1.4, uzR: -7, uzL: -7, ayR: 60, ayL: 45 }); } // meringkuk sekejap lalu melesat lurus
-      prevBoost = turbo;
+      self.charge = approach(self.charge, charging ? 1 : 0, charging ? 8 : 16, dt);
+      if (charging) {
+        if (windup === 0) onCue('charge');
+        windup += dt;
+        if (windup >= WINDUP) { // lepas: badan terlontar lurus, udara pecah
+          self.vx += s * 48; self.vz += c * 48;
+          onCue('boost'); boostRing(time); springs.kick({ sp: -5, bp: 2.5, uzR: -9, uzL: -9 });
+        }
+      }
       const flat = self.vx * s + self.vz * c, v = Math.hypot(flat, self.vy), fast = smoothstep(v, 3, 34);
       surge = approach(surge, (flat - speedWas) / dt, 5, dt); speedWas = flat;
       blend(want, HOVER, CRUISE, fast); blend(want, want, DART, boostK);
@@ -381,9 +451,16 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
         want[C['ux' + n]] -= inner * 0.34 * fast; want[C['uy' + n]] += (0.05 * noise(2.1, o + 1) - inner * 0.1) * gust; want[C['uz' + n]] += 0.06 * noise(1.7, o + 2) * gust; want[C['fz' + n]] += 0.08 * noise(2.6, o + 5) * gust;
       }
       if (self.aim > 0.001) for (const k of ['by', 'sy', 'ny', 'cuR', 'cuL', 'cfR', 'cfL', 'curlR', 'curlL']) want[C[k]] = lerp(want[C[k]], GUN_AIR[C[k]], self.aim * (1 - 0.5 * fast));
-      loose = 1; stiff = 0.85;
+      if (self.charge > 0.001) {
+        blend(want, want, CHARGE, self.charge);
+        const shake = self.charge * smoothstep(windup, 0.1, WINDUP);
+        want[C.sr] += shake * 0.03 * Math.sin(time * 43); want[C.np] += shake * 0.04 * Math.sin(time * 51);
+        for (const [n, o] of [['R', 0], ['L', 2]]) { want[C['ux' + n]] += shake * 0.08 * Math.sin(time * 47 + o); want[C['fy' + n]] += shake * 0.1 * Math.sin(time * 39 + o); want[C['ay' + n]] += shake * 0.8 * Math.sin(time * 45 + o); }
+      }
+      loose = 1 - 0.7 * self.charge; stiff = 0.85 + 1.1 * self.charge + 0.5 * Math.max(0, 1 - boostK) * (turbo ? 1 : 0);
       hands = feet = clamp(0.4 + v / top * 0.45 + Math.max(0, self.vy) / climb * 0.25 + 0.3 * boostK, 0.35, 1.3);
       hands *= 1 - 0.9 * self.aim;
+      hands *= 1 - 0.75 * self.charge; feet *= 1 - 0.6 * self.charge; // api mengecil selama menahan tenaga
       if (input.descend && self.y - floorAt(self.x, self.z) < 34) to('land');
     } else if (self.mode === 'land') {
       const h = self.y - floorAt(self.x, self.z);
@@ -410,7 +487,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       self.vx = self.vy = self.vz = 0; self.y = approach(self.y, floorAt(self.x, self.z), 8, dt);
       if (self.t > GETUP) to('stand');
     } else if (self.mode !== 'rag') rig.offset.slerp(Q.identity(), 1 - Math.exp(-5 * dt));
-    if (self.mode !== 'fly') { boostK = approach(boostK, 0, 3, dt); prevBoost = false; }
+    if (self.mode !== 'fly') { boostK = approach(boostK, 0, 3, dt); self.charge = approach(self.charge, 0, 8, dt); windup = 0; }
     self.boost = boostK;
 
     if (airborne()) {
@@ -441,27 +518,24 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     self.power = Math.max(nozzles[0].power, nozzles[2].power);
     muzzle = approach(muzzle, 0, 12, dt);
     if (muzzle > 0.05) light.position.copy(flashAt); else light.position.set(self.x, self.y + 4, self.z);
-    light.intensity = (1500 * self.power * (self.mode === 'brace' ? 0.35 : 1) + 1500 * muzzle + 25000 * Math.max(0, 1 - (time - boom) / 0.6)) * (0.9 + Math.random() * 0.2);
+    light.intensity = (1500 * self.power * (self.mode === 'brace' ? 0.35 : 1) + 1500 * muzzle + 5000 * Math.max(0, 1 - (time - boom) / 0.6)) * (0.9 + Math.random() * 0.2);
 
     // ledakan lepas landas: bola api, cincin kejut, tiang debu
     const b = time - boom, on = b >= 0 && b < 2.4;
     fireball.visible = on && b < 1.2; ring.visible = on; column.visible = on && b < 1.4;
     if (on) {
-      fireball.position.copy(blastAt).y += 4; fireball.scale.setScalar(4 + 22 * (1 - Math.exp(-b * 5))); fireball.material.opacity = 0.7 * Math.max(0, 1 - b / 0.8) ** 1.5;
+      fireball.position.copy(blastAt).y += 4; fireball.scale.setScalar(3 + 9 * (1 - Math.exp(-b * 5))); fireball.material.opacity = 0.14 * Math.max(0, 1 - b / 0.8) ** 1.5;
       ring.position.copy(blastAt).y += 0.8; ring.scale.setScalar(Math.max(1, b * 150)); ring.material.opacity = Math.max(0, 1 - b / 2.4) ** 2;
-      const w = 4 + b * 12; column.position.copy(blastAt).y += 60; column.scale.set(w, 120, w); column.material.opacity = Math.max(0, 1 - b / 1.4) ** 2 * 0.35;
+      const w = 4 + b * 12; column.position.copy(blastAt).y += 60; column.scale.set(w, 120, w); column.material.opacity = Math.max(0, 1 - b / 1.4) ** 2 * 0.1;
     }
     if (self.mode === 'fly' || self.mode === 'launch') { // suara dorong menyala selama terbang
       if (!thrustLoop) thrustLoop = onCue('thrust');
     } else if (thrustLoop) { thrustLoop.stop?.(1.2); thrustLoop = null; }
     // kamera menatap titik berat badan, sedikit tertinggal
-    pelvisBone.getWorldPosition(P); chestBone.getWorldPosition(V); P.lerp(V, 0.5);
+    if (self.mode === 'stand') P.set(self.x, self.y + 9.8, self.z); // di tanah kamera tenang, tidak ikut naik-turun langkah atau kuda-kuda
+    else { pelvisBone.getWorldPosition(P); chestBone.getWorldPosition(V); P.lerp(V, 0.5); }
     if (self.focus.distanceToSquared(P) > 3600) self.focus.copy(P); else self.focus.lerp(P, 1 - Math.exp(-(self.mode === 'rag' ? 7 : 13) * dt));
-    for (const r of ringsB) { // cincin turbo melebar dan memudar
-      const k = (time - r.t0) / 0.9, on = k >= 0 && k < 1;
-      r.m.visible = on;
-      if (on) { r.m.scale.setScalar(4 + 34 * (1 - (1 - k) ** 2)); r.m.material.opacity = (1 - k) ** 1.5; }
-    }
+    updateBursts(time);
     sparks.update(time); smoke.update(time);
   };
   // pemanasan: unggah tekstur satu per frame dan kompilasi shader tanpa menahan frame, supaya pemakaian pertama tidak lag
@@ -470,7 +544,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     model.traverse(o => { if (o.isMesh) for (const k in o.material) if (o.material[k]?.isTexture) tex.add(o.material[k]); });
     for (const t of tex) { renderer.initTexture(t); await frame(); }
     if (self.mode !== 'hidden') return;
-    const parts = [root, ...nozzles.map(n => n.flame), fireball, ring, column, ...ringsB.map(r => r.m)], was = parts.map(p => p.visible);
+    const parts = [root, ...nozzles.map(n => n.flame), fireball, ring, column, ...bursts.map(b => b.group)], was = parts.map(p => p.visible);
     root.position.y = -3000;
     parts.forEach(p => { p.visible = true; });
     await renderer.compileAsync(scene, camera);
