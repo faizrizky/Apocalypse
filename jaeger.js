@@ -171,15 +171,15 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       void main(){
         float r = length(p); if (r > 1.) discard;
         // retakan: sel voronoi di koordinat polar, makin ke tengah makin rapat; jarak ke tepi sel = garis retak
-        vec2 q = vec2(atan(p.y, p.x) * 3.5014 + sin(r * 9. + seed) * .35, pow(r, .75) * 6.5), c = floor(q), f = fract(q), near, id; float d = 9., edge = 9.;
-        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), w = c + g; w.x = mod(w.x + 11., 22.); vec2 o = g + .1 + .8 * h2(w) - f; float m = dot(o, o); if (m < d) { d = m; near = o; id = w; } }
-        for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 g = vec2(x, y), w = c + g; w.x = mod(w.x + 11., 22.); vec2 o = g + .1 + .8 * h2(w) - f; if (dot(o - near, o - near) > 1e-4) edge = min(edge, dot(.5 * (o + near), normalize(o - near))); }
-        float front = smoothstep(-.04, .14, k) * 1.1, lit = smoothstep(front, front - .12, r);          // retak merambat dari tengah
+        vec2 q = vec2(atan(p.y, p.x) * 5.093 + sin(r * 9. + seed) * .35, r * 6.), c = floor(q), f = fract(q), near, id; float d = 9., edge = 9.;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), w = c + g; w.x = mod(w.x + 16., 32.); vec2 o = g + .1 + .8 * h2(w) - f; float m = dot(o, o); if (m < d) { d = m; near = o; id = w; } }
+        for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 g = vec2(x, y), w = c + g; w.x = mod(w.x + 16., 32.); vec2 o = g + .1 + .8 * h2(w) - f; if (dot(o - near, o - near) > 1e-4) edge = min(edge, dot(.5 * (o + near), normalize(o - near))); }
+        float front = smoothstep(-.04, .14, k) * 1.1, lit = 1. - smoothstep(front - .12, front, r);          // retak merambat dari tengah
         float gone = step(h2(id + 3.).x * .55 + .16, k);                                            // keping lepas satu per satu
-        float line = 1. - smoothstep(0., .015 + .035 * h2(id + 7.).x, edge), glint = pow(h2(id).y, 3.) * .3;
+        float line = 1. - smoothstep(0., .03 + .05 * h2(id + 7.).x, edge), glint = pow(h2(id).y, 3.) * .3;
         float rim = exp(-pow((r - front) * 14., 2.));
-        float a = ((line * 1.2 + glint) * (1. - gone) + rim * .5) * lit * (1. - smoothstep(.55, 1., k)) * smoothstep(1., .7, r) * smoothstep(5., 22., far); // memudar saat kamera menembusnya
-        gl_FragColor = vec4(vec3(1.1, 2., 3.4) * a, a);
+        float a = ((line * 2.2 + glint) * (1. - gone) + rim * .5) * lit * (1. - smoothstep(.55, 1., k)) * (1. - smoothstep(.85, 1., r)) * smoothstep(2., 9., far); // memudar saat kamera menembusnya
+        gl_FragColor = vec4(vec3(1.1, 2., 3.4) * a, min(a, 1.));
       }`
   });
   const coneGeo = new THREE.ConeGeometry(1, 1, 48, 1, true).translate(0, -0.5, 0).rotateX(Math.PI / 2); // ujung di depan, alas di belakang
@@ -203,7 +203,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     b.group.quaternion.setFromUnitVectors(Z_AXIS, V);
     pelvisBone.getWorldPosition(b.group.position).addScaledVector(V, -2);
     b.t0 = time; b.crack.material.uniforms.seed.value = Math.random() * 9; shockLight = time; self.punch = 1;
-    b.bits = Array.from({ length: 160 }, () => { const a = Math.random() * 6.28, r = 1.5 + Math.sqrt(Math.random()) * 16; return { x: Math.cos(a) * r, y: Math.sin(a) * r, out: rnd(18, 80), back: rnd(-60, 20), size: rnd(0.3, 2.2), spin: rnd(-11, 11), turn: rnd(0, 6), late: 0.05 + r * 0.01 }; });
+    b.bits = Array.from({ length: 160 }, () => { const a = Math.random() * 6.28, r = 2 + Math.sqrt(Math.random()) * 52; return { x: Math.cos(a) * r, y: Math.sin(a) * r, out: rnd(18, 90), back: rnd(-70, 20), size: rnd(0.6, 4.2), spin: rnd(-11, 11), turn: rnd(0, 6), late: 0.05 + r * 0.006 }; });
     for (let i = 0; i < 320; i++) { // kerah uap: kabut putih terlempar melebar, ditarik ke belakang membentuk kerucut
       const a = Math.random() * 6.28, sp = rnd(30, 95);
       N.set(Math.cos(a), Math.sin(a), 0).applyQuaternion(b.group.quaternion);
@@ -227,10 +227,10 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
         r.visible = u > 0 && u < 1; r.scale.setScalar(3 + (62 + i * 26) * e); r.material.opacity = (1 - u) ** (1.4 + i * 0.3) * (1 - i * 0.12);
       });
       const d = clamp(t / 0.7, 0, 1);
-      b.dome.visible = d < 1; b.dome.scale.setScalar(2 + 70 * (1 - (1 - d) ** 2.4)); b.dome.material.opacity = 0.32 * (1 - d) ** 2;
+      b.dome.visible = d < 1; b.dome.scale.setScalar(2 + 70 * (1 - (1 - d) ** 2.4)); b.dome.material.opacity = 0.14 * (1 - d) ** 2;
       const c = clamp(t / 1.1, 0, 1);
       b.cone.visible = c < 1; b.cone.scale.set(8 + 26 * c, 8 + 26 * c, 20 + 150 * (1 - (1 - c) ** 2)); b.cone.material.opacity = 0.34 * (1 - c) ** 1.6; // kerucut ledakan sonik
-      b.crack.scale.setScalar(20 + 8 * (1 - (1 - k) ** 3)); b.crack.material.uniforms.k.value = k;
+      b.crack.scale.setScalar(58 + 62 * (1 - (1 - Math.min(1, t / 0.9)) ** 3)); b.crack.material.uniforms.k.value = k; // selebar cincin terluar
       b.bits.forEach((q, i) => {
         const u = Math.max(0, t - q.late), go = (1 - Math.exp(-2.2 * u)) / 2.2, r = Math.hypot(q.x, q.y);
         bitM.position.set(q.x * (1 + q.out * go / r), q.y * (1 + q.out * go / r), q.back * go);

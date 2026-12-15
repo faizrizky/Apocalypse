@@ -18,6 +18,8 @@
   #disasters button.busy::after { content: ' · memuat…'; opacity: .7; }
   #jaeger { position: fixed; right: 250px; top: 12px; z-index: 1; padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; }
   #jaeger[aria-pressed=true] { background: #c0301f; }
+  #jaeger.busy { opacity: .6; }
+  #jfly { display: none; }
   #mute { position: fixed; right: 12px; top: 12px; z-index: 1; padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; }
   canvas { touch-action: none; cursor: none; }
   .space #aim, .space #hud { display: none; }
@@ -35,23 +37,25 @@
     #disasters { display: none; left: calc(12px + env(safe-area-inset-left)); top: 58px; right: auto; padding: 6px; border-radius: 12px; background: #000a; }
     body.menu #disasters { display: flex; }
     #menu { display: block; position: fixed; z-index: 2; left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); width: 40px; height: 40px; padding: 0; border: 1px solid #fff4; border-radius: 12px; background: #0006; color: #fff; font-size: 20px; }
-    #swap, #mute { top: calc(12px + env(safe-area-inset-top)); right: auto; padding: 0; width: 40px; height: 40px; border: 1px solid #fff4; border-radius: 12px; background: #0006; font-size: 18px; }
+    #swap, #mute, #jaeger { top: calc(12px + env(safe-area-inset-top)); right: auto; padding: 0; width: 40px; height: 40px; border: 1px solid #fff4; border-radius: 12px; background: #0006; font-size: 18px; }
     #swap { left: auto; right: calc(60px + env(safe-area-inset-right)); }
+    #jaeger { left: auto; right: calc(108px + env(safe-area-inset-right)); }
     #mute { right: calc(12px + env(safe-area-inset-right)); }
-    #hud { top: calc(12px + env(safe-area-inset-top)); left: calc(60px + env(safe-area-inset-left)); bottom: auto; right: auto; max-width: calc(100% - 180px); padding: 4px 8px; font-size: 11px; background: #0005; pointer-events: none; }
+    #hud { top: calc(12px + env(safe-area-inset-top)); left: calc(60px + env(safe-area-inset-left)); bottom: auto; right: auto; max-width: calc(100% - 230px); padding: 4px 8px; font-size: 11px; background: #0005; pointer-events: none; }
     #touch { display: contents; }
     .pad { position: fixed; z-index: 1; bottom: calc(14px + env(safe-area-inset-bottom)); touch-action: none; opacity: .5; transition: opacity .15s; }
     .pad:active, .pad.on { opacity: .9; }
     #left { left: calc(14px + env(safe-area-inset-left)); }
     #right { right: calc(14px + env(safe-area-inset-right)); }
+    body.jag #right { right: calc(144px + env(safe-area-inset-right)); } /* geser ke kiri: joystick kanan dipakai naik/turun di mode Gipsy */
     .stick { width: 116px; height: 116px; border: 2px solid #fff; border-radius: 50%; background: #0003; }
     .stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: #fffc; pointer-events: none; }
-    #fly { display: flex; flex-direction: column; gap: 8px; }
-    #fly button, #extra button { min-width: 64px; height: 48px; border: 1px solid #fff; border-radius: 24px; background: #0004; color: #fff; font: 600 13px system-ui, sans-serif; touch-action: none; }
-    #fly button:active, #extra button:active { background: #b3261acc; }
+    #fly, body.jag #jfly { display: flex; flex-direction: column; gap: 8px; }
+    #fly button, #jfly button, #extra button { min-width: 64px; height: 48px; border: 1px solid #fff; border-radius: 24px; background: #0004; color: #fff; font: 600 13px system-ui, sans-serif; touch-action: none; }
+    #fly button:active, #jfly button:active, #extra button:active { background: #b3261acc; }
     #extra { position: fixed; z-index: 1; right: calc(14px + env(safe-area-inset-right)); bottom: calc(146px + env(safe-area-inset-bottom)); display: flex; gap: 6px; opacity: .6; }
     #extra button { min-width: 0; padding: 0 12px; height: 38px; font-size: 12px; }
-    body:not(.pilot) #stickR, body.pilot #fly, body:not(.pilot) #extra, body.space #touch { display: none; }
+    body:not(.pilot):not(.jag) #stickR, body.pilot #fly, body.jag #fly, body:not(.pilot) #extra, body.space #touch { display: none; }
   }
 </style>
 <script type="importmap">
@@ -81,11 +85,14 @@
 <button id="menu" type="button" aria-label="Menu bencana">☰</button>
 <div id="touch">
 <div class="pad stick" id="left" role="group" aria-label="Kemudi: maju, mundur, belok" data-keys="KeyW KeyS KeyA KeyD"><i></i></div>
-<div class="pad stick" id="stickR" role="group" aria-label="Drone: naik, turun, geser" data-keys="Space KeyX KeyZ KeyC" style="right: calc(14px + env(safe-area-inset-right))"><i></i></div>
+<div class="pad stick" id="stickR" role="group" aria-label="Naik, turun, geser (drone dan Gipsy)" data-keys="Space KeyX KeyZ KeyC" style="right: calc(14px + env(safe-area-inset-right))"><i></i></div>
 <div class="pad" id="right"><div id="fly">
 <button type="button" data-code="ShiftRight Space">Terbang</button>
 <button type="button" data-code="ShiftLeft">NOS</button>
 <button type="button" data-code="Space">Rem</button>
+</div><div id="jfly">
+<button type="button" data-code="ShiftLeft">Turbo</button>
+<button type="button" data-code="KeyG">Nuklir</button>
 </div></div>
 <div id="extra"><button type="button" data-code="ShiftLeft">Sport</button><button type="button" data-code="KeyF">FPV</button><button type="button" data-code="KeyR">Pulang</button></div>
 </div>
@@ -291,7 +298,9 @@ const abhaya = makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, preloa
   } else if (cue === 'sink') { audio?.play('rumble', { volume: 1.5, rate: 0.5, length: 12, wet: 0.6 }); }
 } });
 // Gipsy Danger: terbang ala Iron Man (J). Gagal memuat tidak boleh merusak game.
-const jaeger = await loadJaeger('./assets/gipsy.glb', { scene, heightAt, waterAt, weapons, dust, onCue: (cue, at_) => {
+// di HP model (8,6 MB + tekstur) baru dimuat saat J ditekan pertama kali, supaya awal permainan ringan
+const coarse = matchMedia('(pointer: coarse)').matches;
+const makeJaeger = () => loadJaeger('./assets/gipsy.glb', { scene, heightAt, waterAt, weapons, dust, onCue: (cue, at_) => {
   const at = jaeger;
   if (cue === 'prep') audio?.play('charge', { volume: 1.6, rate: 0.8, wet: 0.2 });
   else if (cue === 'strain') { audio?.play('rumble', { volume: 1.4, rate: 0.6, length: 4, wet: 0.3 }); audio?.play('crackle', { volume: 1.2, rate: 0.5, length: 3 }); }
@@ -318,11 +327,13 @@ const jaeger = await loadJaeger('./assets/gipsy.glb', { scene, heightAt, waterAt
   else if (cue === 'step') { audio?.play('shake', { volume: 0.5 + 1.3 * at_, rate: 0.7 - 0.2 * at_ }); shock = Math.max(shock, calm ? 0.02 : 0.1 + 0.9 * at_); }
   else if (cue === 'land') { audio?.play('blast', { rate: 0.5, volume: 1.4, wet: 0.8 }); shock = Math.max(shock, calm ? 0.2 : 3); }
 } }).catch(e => { console.warn('Gipsy Danger tidak dimuat:', e); return null; });
+let jaeger = coarse ? null : await makeJaeger(), loadingJaeger = false;
 const jaegerButton = document.getElementById('jaeger');
 // pemanasan di latar belakang: unduh patung, unggah tekstur satu per frame, kompilasi shader tanpa menahan frame
 // (tanpa ini menekan 6 atau ganti Gipsy pertama kali terasa lag)
-setTimeout(async () => { try { await jaeger?.warm(renderer, scene, camera); await abhaya.warm(renderer, scene, camera); } catch (e) { console.warn('pemanasan gagal:', e); } }, 1200);
-if (!jaeger) jaegerButton.hidden = true;
+setTimeout(async () => { try { await jaeger?.warm(renderer, scene, camera); if (!coarse) await abhaya.warm(renderer, scene, camera); } // di HP tidak mengunduh patung dan musik (17 MB) sebelum dipakai
+   catch (e) { console.warn('pemanasan gagal:', e); } }, 1200);
+if (!jaeger && !coarse) jaegerButton.hidden = true;
 let theme = null;
 const disasters = { tornado, quake, planet, storm, abhaya };
 let planetFlash = 0;
@@ -387,7 +398,7 @@ dom.addEventListener('pointerup', e => { if (e.button === 0 && dragged < 6) firi
 
 // browser baru mengizinkan suara setelah ada tombol atau klik
 let audio;
-const wake = () => { if (!audio) { audio = makeAudio(); setTimeout(() => audio.preload('theme'), 1500); } audio.resume(); }; // musik Abhaya dimuat diam-diam supaya tombol 6 tidak lag
+const wake = () => { if (!audio) { audio = makeAudio(); if (!coarse) setTimeout(() => audio.preload('theme'), 1500); } audio.resume(); }; // musik Abhaya dimuat diam-diam supaya tombol 6 tidak lag
 addEventListener('keydown', wake);
 addEventListener('pointerdown', wake);
 addEventListener('pointerup', wake); // iOS baru membuka suara saat jari diangkat
@@ -448,8 +459,15 @@ addEventListener('keydown', e => {
   if (piloting && e.code === 'KeyR' && !e.metaKey && !e.ctrlKey && !d.landed) d.rth = true;
 });
 
-const toggleJaeger = () => {
-  if (!jaeger) return;
+const toggleJaeger = async () => {
+  if (!jaeger) { // HP: muat sekarang, lalu panaskan supaya masuk pertama tidak tersendat
+    if (!coarse || loadingJaeger) return;
+    loadingJaeger = true; jaegerButton.classList.add('busy');
+    jaeger = await makeJaeger();
+    if (jaeger) await jaeger.warm(renderer, scene, camera).catch(() => {}); else jaegerButton.hidden = true;
+    loadingJaeger = false; jaegerButton.classList.remove('busy');
+    if (!jaeger) return;
+  }
   wake();
   if (jaeger.active) { jaeger.leave(); if (jaeger.active) return; }
   else {
@@ -460,13 +478,14 @@ const toggleJaeger = () => {
   }
   view.yaw = jaeger.active ? 0 : -0.32; follow = jaeger.active ? jaeger.heading : car.heading; first = true;
   jaegerButton.setAttribute('aria-pressed', jaeger.active);
+  document.body.classList.toggle('jag', jaeger.active);
   for (const k in input) input[k] = false;
 };
 jaegerButton.addEventListener('click', e => { toggleJaeger(); e.currentTarget.blur(); });
 addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat) toggleJaeger(); });
 
 const muteButton = document.getElementById('mute');
-if (handheld.matches) { swapButton.textContent = '🛸'; muteButton.textContent = '🔊'; swapButton.setAttribute('aria-label', 'Ganti truk/drone'); muteButton.setAttribute('aria-label', 'Suara'); }
+if (handheld.matches) { jaegerButton.textContent = '🤖'; jaegerButton.setAttribute('aria-label', 'Gipsy Danger'); swapButton.textContent = '🛸'; muteButton.textContent = '🔊'; swapButton.setAttribute('aria-label', 'Ganti truk/drone'); muteButton.setAttribute('aria-label', 'Suara'); }
 const toggleSound = () => { wake(); const muted = audio.toggle(); muteButton.setAttribute('aria-pressed', muted); muteButton.textContent = handheld.matches ? (muted ? '🔇' : '🔊') : muted ? 'Suara mati (M)' : 'Suara (M)'; };
 muteButton.addEventListener('click', e => { toggleSound(); e.currentTarget.blur(); });
 addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat) toggleSound(); });
@@ -489,7 +508,7 @@ const lean = { x: 0, z: 0 }, tumble = { t: 0, length: 1, turns: 0 }, push = { x:
 // terpental ledakan: truk dan drone jadi benda fisika yang berguling, Gipsy jadi ragdoll
 const solid = (x, z) => Math.max(heightAt(x, z) + quake.offset(x, z), waterAt(x, z) - 1.2);
 const wreck = makeTumbler({ size: [1.25, 1.35, 3.6], lift: 1.5, groundAt: solid }), droneWreck = makeTumbler({ size: [1, 0.14, 0.45], lift: 0.1, groundAt: solid, bounce: 0.4 });
-const waves = [], wreckQ = new THREE.Quaternion(), wreckE = new THREE.Euler(0, 0, 0, 'YXZ'), jagSubject = { position: jaeger?.focus };
+const waves = [], wreckQ = new THREE.Quaternion(), wreckE = new THREE.Euler(0, 0, 0, 'YXZ'), jagSubject = { get position() { return jaeger?.focus; } };
 let jagReach = 30, aimShift = 0; // aimShift = sudut kamera yang ditahan selama membidik
 // dorongan menjauhi ledakan + naik + putaran menjungkir, makin dekat makin kuat (k 0..1)
 const hurlBody = (body, object, at, velocity, x, z, k, lift) => {
