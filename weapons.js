@@ -86,7 +86,7 @@ export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun, l
 
   const cooldown = { rocket: 0, nuke: 0 };
   // toSun: target berada di arah matahari, jadi roket "sampai" setelah terbang beberapa saat
-  function shoot(from, target, { nuke = false, toSun = false } = {}) {
+  function shoot(from, target, { nuke = false, toSun = false, size = 1 } = {}) {
     const kind = nuke ? 'nuke' : 'rocket';
     if (cooldown[kind] > 0) return false;
     cooldown[kind] = nuke ? 0.22 : 0.3;
@@ -94,7 +94,7 @@ export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun, l
     u.pos.copy(from);
     u.vel.copy(target).sub(from).normalize().multiplyScalar(nuke ? 120 : 110);
     Object.assign(u, { life: toSun ? 1.8 : 4, nuke, toSun, meteor: false, sound: launchSound?.() });
-    rocket.scale.setScalar(nuke ? 3 : 1);
+    rocket.scale.setScalar((nuke ? 3 : 1) * size);
     rocket.position.copy(from);
     rocket.lookAt(target);
     rocket.visible = true;

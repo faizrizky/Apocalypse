@@ -326,8 +326,23 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
     tower.copy(player).addScaledVector(away, STATUE_AWAY);
     tower.y = heightAt(tower.x, tower.z);
     cloudY = player.y + CLOUD;
-    Promise.all([loadStatue(), preload?.()]).then(() => { pending = false; self.age = 0; self.power = 0; slamK = -1; pick(aim, true); pick(nextAim); printN = 0; for (const p of prints) p.visible = false; onCue('start'); });
+    Promise.all([loadStatue(), preload?.()]).then(() => { pending = false; self.age = 0; self.power = 0; slamK = -1; pick(aim, true); pick(nextAim); printN = 0; for (const p of prints) p.visible = false; onCue('start'); }).catch(e => { pending = false; loading = null; console.warn('Abhaya Mudra gagal dimuat, coba lagi:', e); }); // gagal muat tidak boleh membuat tombol 6 mati selamanya
   };
+  // pemanasan di latar belakang: unduh patung dan musik, unggah tekstur satu per frame, kompilasi shader tanpa menahan frame
+  self.warm = async (renderer, scene, camera) => {
+    await Promise.all([loadStatue(), preload?.()]);
+    const frame = () => new Promise(r => requestAnimationFrame(r)), tex = new Set();
+    statue.traverse(o => { if (o.isMesh) for (const k in o.material) if (o.material[k]?.isTexture) tex.add(o.material[k]); });
+    for (const t of tex) { renderer.initTexture(t); await frame(); }
+    if (self.age !== null || pending) return;
+    const parts = [hand, statue, clouds.mesh, halo, shards, ...rings, ...blasts.flatMap(b => [b.fire, b.dome, b.pillar])], was = parts.map(p => p.visible);
+    hand.position.y = statue.position.y = clouds.mesh.position.y = halo.position.y = -3000;
+    parts.forEach(p => { p.visible = true; });
+    await renderer.compileAsync(scene, camera);
+    await frame(); await frame(); // dua frame sungguhan: kompilasi shader bayangan dan unggah geometri terjadi sekarang, bukan saat dipakai
+    if (self.age === null && !pending) parts.forEach((p, i) => { p.visible = was[i]; });
+  };
+  Object.defineProperty(self, 'pending', { get: () => pending }); // true selama patung dan musik (±17 MB) dimuat pertama kali
   self.stop = () => { if (self.age !== null) { self.age = Math.max(self.age, ABHAYA.sink); quake.stop(); theme?.stop(3); } };
 
   self.update = (dt, time, camera) => {
@@ -415,12 +430,15 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
   const hide = () => { for (const b of blasts) b.fire.visible = b.dome.visible = b.pillar.visible = false; shards.visible = false; for (const b of bits) b.life = 0; hand.visible = statue.visible = clouds.mesh.visible = halo.visible = false; glowLight.intensity = 0; for (const r of rings) r.visible = false; };
 
   // kamera: menatap patung, lalu lokasi tangan, lalu mundur melihat kehancuran
+  const anchor = new THREE.Vector3();
   self.frame = (camera, truck) => {
     if (self.age === null || self.cinema <= 0) return;
     const age = self.age, toHand = smoothstep(age, ABHAYA.fade - 4, ABHAYA.build + 2), pull = smoothstep(age, ABHAYA.burst - 1, ABHAYA.burst + 5);
-    cam.copy(truck.position).addScaledVector(away, -(18 + 40 * pull)).setY(truck.position.y + 8 + 12 * pull);
+    if (anchor.distanceToSquared(truck.position) > 1e4 || age < 1) anchor.copy(truck.position); else anchor.lerp(truck.position, 0.035); // pemain bisa terpental: kamera mengikuti pelan
+    cam.copy(anchor).addScaledVector(away, -(18 + 30 * pull));
+    cam.y = Math.max(anchor.y + 8 + 8 * pull, heightAt(cam.x, cam.z) + 4);
     look.copy(tower).setY(cloudY + 78);
-    look.lerp(V.copy(site).setY(site.y + 60), toHand);
+    look.lerp(V.copy(site).setY(site.y + lerp(60, 14, pull)), toHand); // setelah tepukan pertama tatapan turun supaya yang terpental ikut terlihat
     camera.getWorldDirection(Q).multiplyScalar(40).add(camera.position);
     camera.position.lerp(cam, self.cinema);
     camera.lookAt(Q.lerp(look, self.cinema));

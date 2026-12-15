@@ -110,3 +110,17 @@ let top = -9, bottom = 9;
 for (let i = 1; i < hand.position.length; i += 3) { top = Math.max(top, hand.position[i]); bottom = Math.min(bottom, hand.position[i]); }
 assert(hand.index.length > 3000 && top > 1.2 && bottom < -1.5, 'tangan punya jari menjulang dan lengan ke bawah');
 console.log('OK');
+
+// benda terpental: melayang, jatuh, berguling, lalu tenang di tanah tanpa berubah bentuk
+import { makeBox, makeBody } from './ragdoll.js';
+const box = makeBox(1.25, 1.35, 3.6, { limit: LIMIT }), size = (a, b) => Math.hypot(...box.p[a].map((v, i) => v - box.p[b][i])), diagonal = size(0, 7);
+box.reset(box.corners.map(c => [c[0], c[1] + 1.35, c[2]]));
+box.impulse([25, 18, 5], [2, 1, -3]);
+let peak = 0, settled = null;
+for (let i = 0; i < 12 * 60; i++) { box.step(1 / 60, flat); peak = Math.max(peak, box.centre()[1]); if (box.calm > 0.5) settled ??= i / 60; }
+assert(peak > 6 && settled > 1 && settled < 10, `truk terlempar lalu tenang (puncak ${peak}, tenang ${settled})`);
+assert(Math.abs(size(0, 7) - diagonal) < 0.15 && box.p.every(q => q.every(Number.isFinite) && q[1] > -0.1), 'kotak tetap kaku dan tidak tembus tanah');
+assert(box.centre()[0] > 10, 'terdorong menjauhi ledakan');
+const chain = makeBody({ points: [[0, 5, 0], [0, 4, 0], [0, 3, 0]], radius: [0.2, 0.2, 0.2], links: [[0, 1], [1, 2]], mins: [[0, 2, 0.8]] });
+for (let i = 0; i < 300; i++) chain.step(1 / 60, flat);
+assert(Math.hypot(...chain.p[0].map((v, i) => v - chain.p[2][i])) > 0.6, 'sendi tidak terlipat tembus');

@@ -1,0 +1,191 @@
+// Rangka Gipsy. Pose = daftar angka (kanal); tiap kanal mengejar sasarannya lewat pegas sendiri (second-order dynamics),
+// jadi pinggul bergerak dulu, tulang punggung menyusul, tangan paling akhir. Kaki memakai IK dua tulang supaya menapak.
+// Kerangka model: +y kepala, +z depan, +x kiri. Satuan model (tinggi ±67).
+import * as THREE from 'three';
+
+export const HIP = 41, ANKLE = 5.6;
+const { clamp, smoothstep } = THREE.MathUtils;
+
+// hx/hy/hz geser pinggul · bp/by/br badan (menunduk/menoleh/miring) · sp/sy/sr punggung · np/ny leher+kepala · air 0 = kaki ikut tanah, 1 = ikut badan
+const BODY = ['hx', 'hy', 'hz', 'bp', 'by', 'br', 'sp', 'sy', 'sr', 'np', 'ny', 'air'];
+// cu/cf bahu naik/maju · u* lengan atas · f* lengan bawah (x + = menjauhi badan) · curl kepalan · hp telapak menekuk keluar
+// a* pergelangan kaki · tp ujung kaki turun · ty ujung kaki membuka · kn lutut membuka
+const LIMB = ['cu', 'cf', 'ux', 'uy', 'uz', 'fx', 'fy', 'fz', 'curl', 'hp', 'ax', 'ay', 'az', 'tp', 'ty', 'kn'];
+const NAMES = [...BODY, ...LIMB.map(k => k + 'R'), ...LIMB.map(k => k + 'L')];
+export const C = Object.fromEntries(NAMES.map((k, i) => [k, i]));
+
+const STAND = {
+  hx: 0, hy: -1.2, hz: 0, bp: 0, by: 0, br: 0, sp: 0.06, sy: 0, sr: 0, np: 0, ny: 0, air: 0,
+  cu: 0, cf: 0, u: [0.3, -0.95, -0.06], f: [0.12, -0.96, 0.26], curl: 0.5, hp: 0, a: [6.4, ANKLE, 1], tp: 0, ty: 0.14, kn: 0.1
+};
+// pose({ ...kedua sisi, R: { hanya kanan }, L: { hanya kiri } })
+export function pose(spec = {}) {
+  const out = new Float32Array(NAMES.length);
+  for (const k of BODY) out[C[k]] = spec[k] ?? STAND[k];
+  for (const side of ['R', 'L']) {
+    const s = { ...STAND, ...spec, ...spec[side] };
+    for (const k of ['cu', 'cf', 'curl', 'hp', 'tp', 'ty', 'kn']) out[C[k + side]] = s[k];
+    for (const k of ['u', 'f', 'a']) ['x', 'y', 'z'].forEach((c, i) => { out[C[k + c + side]] = s[k][i]; });
+  }
+  return out;
+}
+export const blend = (out, a, b, w) => { for (let i = 0; i < out.length; i++) out[i] = a[i] + (b[i] - a[i]) * w; return out; };
+// rangkaian pose kunci [[detik, pose], ...], dihaluskan dengan kurva Catmull-Rom (tidak berhenti di tiap kunci)
+export function clip(keys, t, out) {
+  let i = 0;
+  while (i < keys.length - 2 && t >= keys[i + 1][0]) i++;
+  const [t1, b] = keys[i], [t2, c] = keys[Math.min(i + 1, keys.length - 1)], [t0, a] = keys[Math.max(i - 1, 0)], [t3, d] = keys[Math.min(i + 2, keys.length - 1)];
+  const span = t2 - t1 || 1, u = clamp((t - t1) / span, 0, 1), u2 = u * u, u3 = u2 * u;
+  for (let k = 0; k < out.length; k++) {
+    const m1 = i === 0 ? 0 : (c[k] - a[k]) / (t2 - t0) * span, m2 = i + 2 >= keys.length ? 0 : (d[k] - b[k]) / (t3 - t1) * span;
+    out[k] = (2 * u3 - 3 * u2 + 1) * b[k] + (u3 - 2 * u2 + u) * m1 + (3 * u2 - 2 * u3) * c[k] + (u3 - u2) * m2;
+  }
+  return out;
+}
+
+// frekuensi (Hz) dan redaman tiap kelompok: makin ke ujung makin lambat dan sedikit memantul
+const FEEL = [[/^h[xyz]$/, 2.6, 0.85], [/^b[pyr]$/, 1.7, 0.85], [/^s[pyr]$/, 1.9, 0.7], [/^n[py]$/, 2.4, 0.75], [/^air$/, 3, 1], [/^c[uf]/, 2.2, 0.75], [/^u[xyz]/, 2, 0.68], [/^f[xyz]/, 1.75, 0.6], [/^(curl|hp)/, 2.6, 0.8], [/^a[xyz]/, 6, 1], [/^(tp|ty|kn)/, 4.5, 0.9]];
+export function makeSprings() {
+  const n = NAMES.length, x = pose(), v = new Float32Array(n), last = pose();
+  const feel = NAMES.map(k => FEEL.find(([r]) => r.test(k))), feet = NAMES.map(k => /^(a[xyz]|tp)/.test(k));
+  const s = { x, v, cut: true };
+  // follow = seberapa kecepatan sasaran ikut diteruskan (1 = siklus jalan tidak tertinggal); stiff = pengali frekuensi
+  s.step = (target, dt, { stiff = 1, loose = 0 } = {}) => {
+    const steps = Math.max(1, Math.ceil(dt / 0.006)), h = dt / steps;
+    for (let i = 0; i < n; i++) {
+      const foot = feet[i];
+      const f = foot ? feel[i][1] + (1.7 - feel[i][1]) * loose : feel[i][1] * stiff, z = foot ? feel[i][2] + (0.6 - feel[i][2]) * loose : feel[i][2];
+      const w = f * Math.PI * 2, tv = s.cut || dt <= 0 ? 0 : (target[i] - last[i]) / dt * (foot ? 1 - loose : 0.6);
+      for (let k = 0; k < steps; k++) { v[i] += (w * w * (target[i] - x[i]) + 2 * z * w * (tv - v[i])) * h; x[i] += v[i] * h; }
+      last[i] = target[i];
+    }
+    s.cut = false; // setelah ganti gerakan, lompatan sasaran tidak dianggap kecepatan
+  };
+  s.kick = o => { for (const k in o) v[C[k]] += o[k]; }; // hentakan: tolakan senjata, benturan
+  return s;
+}
+
+export function makeRig(model) {
+  model.updateMatrixWorld(true);
+  let skinned; model.traverse(o => { if (o.isSkinnedMesh) skinned ??= o; });
+  const bones = skinned.skeleton.bones;
+  const find = key => { const b = bones.find(b => b.name.includes(key)); if (!b) throw new Error('tulang Gipsy tidak ditemukan: ' + key); return b; };
+  const at = b => b.getWorldPosition(new THREE.Vector3());
+  const data = new Map(bones.map(b => {
+    const P = b.parent.getWorldQuaternion(new THREE.Quaternion());
+    return [b, { q: b.quaternion.clone(), P, Pi: P.clone().invert(), w: b.getWorldQuaternion(new THREE.Quaternion()), at: at(b) }];
+  }));
+  const spine = ['Spine_', 'Spine1_', 'Spine2_', 'Spine4_'].map(find), neck = [find('Neck1'), find('Head1')];
+  const side = (s, hand) => {
+    const clav = find(s + '_Clavicle'), up = find(s + '_UpperArm'), fore = find(s + '_Forearm'), wrist = find(hand), thigh = find(s + '_Thigh'), calf = find(s + '_Calf'), ankle = find(s + '_Foot001'), sole = find(s + '_Foot_');
+    const fingers = [], palms = [...fore.children].filter(b => b.isBone);
+    fore.traverse(b => { if (b.isBone && /Finger/.test(b.name) && !/Finger(0|01|02|6[123]|7[012])_/.test(b.name)) fingers.push(b); });
+    const a = data.get(up).at, b = data.get(fore).at, c = data.get(wrist).at, h = data.get(thigh).at, k = data.get(calf).at, f = data.get(ankle).at;
+    return {
+      sign: s === 'R' ? -1 : 1, clav, up, fore, wrist, palms, fingers, thigh, calf, ankle, sole,
+      uDir: b.clone().sub(a).normalize(), fDir: c.clone().sub(b).normalize(), uLen: a.distanceTo(b), fLen: b.distanceTo(c),
+      tDir: k.clone().sub(h).normalize(), cDir: f.clone().sub(k).normalize(), tLen: h.distanceTo(k), cLen: k.distanceTo(f), hip: h.clone().sub(new THREE.Vector3(0, HIP, 0))
+    };
+  };
+  const R = side('R', 'R_Hand_'), L = side('L', 'L_Hand_');
+
+  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), v6 = new THREE.Vector3();
+  const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), q4 = new THREE.Quaternion(), qS = new THREE.Quaternion();
+  const e = new THREE.Euler(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0);
+  // putar tulang sebesar Q di sumbu model (relatif terhadap induknya yang sudah berputar)
+  const turn = (bone, Q) => { const d = data.get(bone); bone.quaternion.copy(d.Pi).multiply(Q).multiply(d.P).multiply(d.q); };
+  const basis = (out, dir, axis) => { v5.copy(axis).addScaledVector(dir, -axis.dot(dir)).normalize(); v6.crossVectors(dir, v5); return out.makeBasis(dir, v5, v6); };
+  // rotasi yang membawa (arah istirahat, engsel istirahat) ke (arah, engsel): sendi menekuk di bidang yang benar, tidak terpuntir
+  const orient = (out, from, fromAxis, to, toAxis) => out.setFromRotationMatrix(basis(m2, to, toAxis).multiply(basis(m1, from, fromAxis).transpose()));
+  const ELBOW = new THREE.Vector3(-1, 0, 0), KNEE = new THREE.Vector3(1, 0, 0);
+  const d1 = new THREE.Vector3(), d2 = new THREE.Vector3(), axis = new THREE.Vector3();
+  const armDirs = (A, a, b) => { // a, b: arah lengan atas/bawah di kerangka dada; qS = putaran bahu
+    q1.copy(qS).invert(); d1.copy(a).applyQuaternion(q1).normalize(); d2.copy(b).applyQuaternion(q1).normalize();
+    const bend = axis.crossVectors(d1, d2).length();
+    q2.setFromUnitVectors(A.uDir, d1);
+    if (bend > 0.04) { orient(q3, A.uDir, ELBOW, d1, axis.normalize()); q2.slerp(q3, smoothstep(bend, 0.04, 0.35) * 0.8); }
+    turn(A.up, q2);
+    q3.setFromUnitVectors(A.fDir, d2.applyQuaternion(q2.invert()));
+    turn(A.fore, q3);
+  };
+  // IK dua tulang: arah ruas pertama dan kedua dari titik asal ke sasaran, siku/lutut condong ke `pole`
+  const twoBone = (from, target, l1, l2, pole, out1, out2) => {
+    v1.copy(target).sub(from);
+    const dist = clamp(v1.length(), Math.abs(l1 - l2) + 0.5, (l1 + l2) * 0.998), dir = v1.normalize();
+    const cos = clamp((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1), sin = Math.sqrt(1 - cos * cos);
+    v2.copy(pole).addScaledVector(dir, -pole.dot(dir)).normalize();
+    out1.copy(dir).multiplyScalar(cos).addScaledVector(v2, sin);
+    out2.copy(dir).multiplyScalar(dist).addScaledVector(out1, -l1).normalize();
+  };
+
+  const rig = { R, L, bones, data, chest: new THREE.Quaternion(), leanQ: new THREE.Quaternion(), offset: new THREE.Quaternion() };
+  const ua = new THREE.Vector3(), fa = new THREE.Vector3(), foot = new THREE.Vector3(), local = new THREE.Vector3(), hip = new THREE.Vector3(), t = new THREE.Vector3(), c = new THREE.Vector3(), pole = new THREE.Vector3(), ik1 = new THREE.Vector3(), ik2 = new THREE.Vector3();
+  // x = kanal pose · lean = grup di pinggul · drop(side, x, z) = tinggi tanah di bawah telapak (satuan model) · aim = { k, dir } bidikan dua tangan (kerangka root)
+  rig.apply = (x, lean, { drop, aim } = {}) => {
+    const g = k => x[C[k]], air = clamp(g('air'), 0, 1);
+    for (const b of bones) b.quaternion.copy(data.get(b).q);
+    rig.leanQ.copy(rig.offset).multiply(q1.setFromEuler(e.set(g('bp'), g('by'), g('br'), 'ZXY')));
+    lean.quaternion.copy(rig.leanQ); // ZXY: miring berputar di sumbu terbang, juga saat badan sudah mendatar
+    const low = drop ? Math.min(0, drop(R.sign, g('axR') * R.sign, g('azR')), drop(L.sign, g('axL'), g('azL'))) * (1 - air) : 0;
+    lean.position.set(g('hx'), HIP + g('hy') + low * 0.85, g('hz'));
+
+    // punggung melengkung dibagi rata ke empat ruas, kepala dibagi dua
+    q4.setFromEuler(e.set(g('sp') / 4, g('sy') / 4, g('sr') / 4, 'YXZ'));
+    rig.chest.copy(rig.leanQ);
+    for (const b of spine) { turn(b, q4); rig.chest.multiply(q4); }
+    q4.setFromEuler(e.set(g('np') / 2, g('ny') / 2, 0, 'YXZ'));
+    for (const b of neck) turn(b, q4);
+
+    const aimK = aim?.k ?? 0;
+    for (const [A, s] of [[R, 'R'], [L, 'L']]) {
+      qS.setFromEuler(e.set(0, -A.sign * g('cf' + s), A.sign * g('cu' + s), 'YXZ'));
+      turn(A.clav, qS);
+      ua.set(g('ux' + s) * A.sign, g('uy' + s), g('uz' + s)).normalize();
+      fa.set(g('fx' + s) * A.sign, g('fy' + s), g('fz' + s)).normalize();
+      if (aimK > 0.001) {
+        q4.copy(rig.chest).invert();
+        if (s === 'R') { // lengan kanan lurus ke sasaran, siku sedikit menekuk
+          t.copy(aim.dir).applyQuaternion(q4);
+          ua.lerp(v3.copy(t).addScaledVector(Y, -0.2).normalize(), aimK).normalize(); fa.lerp(v3.copy(t).addScaledVector(Y, 0.05).normalize(), aimK).normalize();
+        } else { // tangan kiri menggenggam tengah lengan bawah kanan dari bawah
+          lean.parent.updateMatrixWorld(true);
+          const inv = lean.parent.getWorldQuaternion(q1).premultiply(q2.identity()).invert(), scale = lean.parent.scale.x;
+          const toChest = (b, out) => b.getWorldPosition(out).sub(hip).applyQuaternion(inv).divideScalar(scale).applyQuaternion(q4);
+          L.up.getWorldPosition(hip);
+          toChest(R.fore, t); toChest(R.wrist, c);
+          t.lerp(c, 0.62); t.y -= 2.4; t.addScaledVector(v3.copy(t).normalize(), -3.2); // pergelangan berhenti sebelum lengan kanan, jari yang menggenggam
+          twoBone(v4.set(0, 0, 0), t, L.uLen, L.fLen, pole.set(0.5, -1, -0.1), ik1, ik2);
+          ua.lerp(ik1, aimK).normalize(); fa.lerp(ik2, aimK).normalize();
+        }
+      }
+      armDirs(A, ua, fa);
+      q4.setFromEuler(e.set(0, 0, A.sign * g('hp' + s)));
+      for (const b of A.palms) turn(b, q4);
+      q4.setFromEuler(e.set(0, 0, -A.sign * g('curl' + s)));
+      for (const b of A.fingers) turn(b, q4);
+
+      // kaki: sasaran pergelangan di kerangka tanah, di udara ikut kerangka badan
+      foot.set(g('ax' + s) * A.sign, g('ay' + s), g('az' + s));
+      local.copy(foot); local.y -= HIP; local.applyQuaternion(rig.leanQ).add(lean.position);
+      if (drop && air < 1) foot.y += drop(A.sign, foot.x, foot.z);
+      foot.lerp(local, air);
+      hip.copy(A.hip).applyQuaternion(rig.leanQ).add(lean.position);
+      const kn = g('kn' + s), ty = g('ty' + s);
+      pole.set(A.sign * kn, 0.05, 1).applyQuaternion(q1.setFromEuler(e.set(0, g('by'), 0)));
+      pole.lerp(v3.set(A.sign * kn, 0, 1).applyQuaternion(rig.leanQ), Math.max(air, 0.35)).normalize();
+      twoBone(hip, foot, A.tLen, A.cLen, pole, ik1, ik2);
+      const hinge = axis.crossVectors(ik1, ik2); // lutut menekuk ke belakang: sumbu +x
+      if (hinge.length() < 0.02) hinge.crossVectors(Y, pole); else hinge.normalize();
+      q1.copy(rig.leanQ).invert();
+      ik1.applyQuaternion(q1); ik2.applyQuaternion(q1); hinge.applyQuaternion(q1).normalize();
+      orient(q2, A.tDir, KNEE, ik1, hinge); turn(A.thigh, q2);
+      orient(q3, A.cDir, KNEE, ik2, hinge); q4.copy(q2).invert().multiply(q3); turn(A.calf, q4);
+      // telapak: rata dengan tanah (atau ikut badan di udara)
+      q1.setFromEuler(e.set(g('tp' + s), A.sign * ty, 0, 'YXZ'));
+      q2.copy(rig.leanQ).multiply(q1); q1.slerp(q2, air);
+      q2.copy(rig.leanQ).multiply(q3).multiply(data.get(A.ankle).P).invert();
+      A.ankle.quaternion.copy(q2).multiply(q1).multiply(data.get(A.ankle).w);
+    }
+  };
+  return rig;
+}
