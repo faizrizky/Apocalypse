@@ -36,11 +36,11 @@ export function makeQuake({ scene, heightAt, dust, spray, onCue }) {
   const self = { age: null, power: 0, shake: 0, chaos: 0, state };
   let next = 0, due = 0, lavaDue = 0, aftershock = 0, spit = 0;
 
-  self.start = (player, heading) => {
+  self.start = (player, heading, ahead = 46) => {
     self.age = 0; aftershock = 0;
     onCue('start');
     // jurang membentang melintang di depan pemain
-    Object.assign(state, { x: player.x + Math.sin(heading) * 46, z: player.z + Math.cos(heading) * 46, dx: Math.cos(heading), dz: -Math.sin(heading) });
+    Object.assign(state, { x: player.x + Math.sin(heading) * ahead, z: player.z + Math.cos(heading) * ahead, dx: Math.cos(heading), dz: -Math.sin(heading) });
     rocks.visible = true;
   };
   self.stop = () => { if (self.age !== null) self.age = Math.max(self.age, QUAKE_TIME.calm); };

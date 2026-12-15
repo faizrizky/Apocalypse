@@ -43,7 +43,7 @@ export function makeSky() {
     side: THREE.BackSide, depthWrite: false,
     uniforms: SKY,
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `uniform vec3 sunDir; uniform float day, sunSize, ring, ember, doom, time, storm, bolt; varying vec3 d;
+    fragmentShader: `uniform vec3 sunDir; uniform float day, sunSize, ring, ember, doom, time, storm, bolt, heaven; varying vec3 d;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5); }
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+1.),f.x), f.y); }
@@ -75,6 +75,14 @@ export function makeSky() {
           sky = mix(vec3(.035, .048, .07), sky, smoothstep(0., .14, y));
           sky += vec3(.5, .62, 1.) * bolt * (.25 + 1.6 * smoothstep(.5, .85, cloud));
           c = mix(c, sky, storm * .97);
+        }
+        if (heaven > 0.) {  // langit surgawi: biru lembut, awan putih bergulung, cahaya keemasan di arah matahari
+          vec2 q = v.xz / (y + .22) * 1.05 + vec2(time * .012, time * .005);
+          float cl = n(q + n(q * 2.3) * 1.2) * .55 + n(q * 3.7) * .3 + n(q * 8.1) * .15;
+          vec3 sky = mix(vec3(.5, .6, .8), vec3(.1, .2, .48), smoothstep(0., .55, y));
+          sky = mix(sky, vec3(1., .82, .55), pow(s, 3.) * .9);
+          sky = mix(sky, mix(vec3(.55, .6, .72), vec3(1., .95, .85), pow(s, 1.5) + .25), smoothstep(.45, .8, cl) * .85 * smoothstep(0., .12, y));
+          c = mix(c, sky * (.9 + .5 * smoothstep(.5, .9, cl) * pow(s, 2.)), heaven);
         }
         float ang = s > 0. ? length(cross(v, sunDir)) : 2.;              // jarak sudut dari matahari
         if (sunSize > .01) c += (1. - storm) * vec3(1.,.8,.5) * (1. - smoothstep(.037, .049, ang / sunSize)) * mix(vec3(4.), vec3(1.6,.35,.1), doom);

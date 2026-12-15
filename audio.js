@@ -2,7 +2,8 @@
 import { engineRpm, TOP } from './drive.js';
 
 const BASE_RPM = 1000;
-const SAMPLES = { rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3' };
+const LAZY = ['theme']; // 5,8 MB: jangan dimuat di HP kalau Abhaya Mudra tidak dipakai
+const SAMPLES = { rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3' };
 
 // V8 diesel: 8 ledakan per 2 putaran, tiap silinder sedikit beda supaya "bergelombang"
 export function engineSamples(rate) {
@@ -129,10 +130,10 @@ export function makeAudio() {
   hall.connect(gain(0.35));
 
   const buffers = {}, reversed = {};
-  for (const [name, file] of Object.entries(SAMPLES))
-    fetch(`./assets/sfx/${file}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-      .then(data => ctx.decodeAudioData(data)).then(buffer => { buffers[name] = buffer; })
-      .catch(e => console.warn('suara gagal dimuat', file, e));
+  const load = name => fetch(`./assets/sfx/${SAMPLES[name]}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(data => ctx.decodeAudioData(data)).then(buffer => { buffers[name] = buffer; })
+    .catch(e => console.warn('suara gagal dimuat', SAMPLES[name], e));
+  for (const name of Object.keys(SAMPLES)) if (!LAZY.includes(name)) load(name); // musik panjang dimuat hanya saat dibutuhkan
   const backwards = name => reversed[name] ??= (() => {
     const from = buffers[name], to = ctx.createBuffer(from.numberOfChannels, from.length, from.sampleRate);
     for (let c = 0; c < from.numberOfChannels; c++) to.getChannelData(c).set(from.getChannelData(c).slice().reverse());
@@ -165,6 +166,7 @@ export function makeAudio() {
   };
   return {
     play,
+    preload: name => buffers[name] ? Promise.resolve() : load(name),
     stopAll() { for (const source of playing) source.stop(); },
     update(speed, gas, boost, airborne, inWater) {
       const rpm = engineRpm(speed) + (boost ? 600 : 0), v = Math.abs(speed), load = gas || boost;

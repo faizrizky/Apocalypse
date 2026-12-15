@@ -152,7 +152,7 @@ export function sunPhase(age) {
 }
 
 // ---- bencana alam ----
-export const DISASTERS = { tornado: 45, quake: 64, planet: 54, storm: 60 }; // detik
+export const DISASTERS = { tornado: 45, quake: 64, planet: 54, storm: 60, abhaya: 82 }; // detik
 
 // ---- tahap gempa ---- getaran kecil -> retakan tipis memanjang -> terbelah pelan -> chaos -> menutup
 export const QUAKE_TIME = { crack: 3, split: 16, chaos: 34, calm: 56 };
@@ -225,4 +225,22 @@ export const PLANET = { hit: 22, galaxy: 33, rewind: 40, end: DISASTERS.planet }
 export function planetTime(age) {
   const { rewind, end } = PLANET;
   return age < rewind ? { T: age, rewind: false } : { T: rewind * (1 - between(age, rewind, end)), rewind: true };
+}
+
+// ---- Abhaya Mudra ---- (detik): awan putih -> patung Buddha raksasa muncul -> lebur jadi cahaya -> tanah retak
+// dan tangan raksasa terbentuk dari reruntuhan -> hantaman -> tangan tenggelam lagi
+export const ABHAYA = { rise: 3, hold: 15, fade: 24, quake: 14, build: 22, burst: 46, sink: 66 };
+export function abhayaStage(age) {
+  const { rise, hold, fade, build, burst, sink } = ABHAYA, end = DISASTERS.abhaya;
+  return {
+    sky: between(age, 0, 5) * (1 - between(age, sink - 4, sink + 8)),               // langit berubah putih-keemasan
+    clouds: between(age, 0, 4) * (1 - between(age, build, build + 8)),               // awan tebal tempat patung muncul
+    statue: between(age, rise, hold + 2),                                            // naik dari balik awan
+    glow: between(age, rise + 3, hold + 3) * (1 - between(age, fade - 2, fade + 2)),
+    dissolve: between(age, hold + 3, fade),                                          // lebur jadi butiran cahaya
+    build: between(age, build, burst),                                               // tangan terbentuk dari serpihan
+    burst: age >= burst,
+    sink: between(age, sink, end - 2),
+    forge: between(age, build + 4, burst + 6) * (1 - between(age, sink, sink + 8))   // retakan menyala di batu
+  };
 }

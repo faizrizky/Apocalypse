@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export const SUN_DIR = new THREE.Vector3(0.45, 0.2, 0.87).normalize();
 
 // uniform bersama: diubah di satu tempat, dipakai langit, partikel, dan awan
-export const SKY = { sunDir: { value: SUN_DIR }, day: { value: 1 }, sunSize: { value: 1 }, ring: { value: 0 }, ember: { value: 0 }, doom: { value: 0 }, time: { value: 0 }, storm: { value: 0 }, bolt: { value: 0 } };
+export const SKY = { sunDir: { value: SUN_DIR }, day: { value: 1 }, sunSize: { value: 1 }, ring: { value: 0 }, ember: { value: 0 }, doom: { value: 0 }, time: { value: 0 }, storm: { value: 0 }, bolt: { value: 0 }, heaven: { value: 0 } };
 // gempa: (waktu, amplitudo gelombang, bukaan retakan) dan (asal x, z, arah x, z). Dipakai shader tanah.
 export const QUAKE = { quakeWave: { value: new THREE.Vector3() }, quakeFault: { value: new THREE.Vector4(0, 0, 1, 0) }, quakeReach: { value: 0 }, quakeCrack: { value: 0 }, quakeChaos: { value: 0 } };
 // ledakan terakhir: dipakai tanah dan palem untuk hangus dan roboh

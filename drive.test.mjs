@@ -100,4 +100,13 @@ import { planetTime, PLANET } from './drive.js';
 assert(planetTime(10).T === 10 && !planetTime(10).rewind, 'planet mendekat maju');
 assert(planetTime(PLANET.rewind + 2).rewind && planetTime(PLANET.rewind + 8).T < planetTime(PLANET.rewind + 2).T, 'waktu diputar mundur');
 assert(planetTime(PLANET.end).T === 0 && PLANET.hit < PLANET.galaxy, 'semuanya kembali seperti semula');
+import { abhayaStage, ABHAYA } from './drive.js';
+import { buildHand } from './hand.js';
+assert(abhayaStage(1).statue === 0 && abhayaStage(ABHAYA.hold + 2).statue === 1 && abhayaStage(ABHAYA.fade).dissolve === 1, 'patung muncul lalu lebur');
+assert(abhayaStage(ABHAYA.build).build === 0 && abhayaStage(ABHAYA.burst).build === 1 && abhayaStage(ABHAYA.burst).burst, 'tangan terbentuk lalu menghantam');
+assert(abhayaStage(DISASTERS.abhaya).sink === 1 && abhayaStage(DISASTERS.abhaya).sky === 0, 'semuanya kembali');
+const hand = buildHand(0.08);
+let top = -9, bottom = 9;
+for (let i = 1; i < hand.position.length; i += 3) { top = Math.max(top, hand.position[i]); bottom = Math.min(bottom, hand.position[i]); }
+assert(hand.index.length > 3000 && top > 1.2 && bottom < -1.5, 'tangan punya jari menjulang dan lengan ke bawah');
 console.log('OK');
