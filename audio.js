@@ -154,6 +154,14 @@ export function makeAudio() {
     if (length) { g.gain.setValueAtTime(volume, start + length * 0.7); g.gain.linearRampToValueAtTime(0, start + length); source.stop(start + length); }
     playing.add(source);
     source.onended = () => { playing.delete(source); g.disconnect(); send.disconnect(); };
+    // stop(fade): suara mengecil halus lalu berhenti, tidak terpotong tiba-tiba
+    return { stop(fade = 0.4) {
+      const t = ctx.currentTime;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(0, t + fade);
+      try { source.stop(t + fade + 0.02); } catch { /* sudah selesai */ }
+    } };
   };
   return {
     play,

@@ -5,7 +5,8 @@ import { stepShot } from './drive.js';
 
 const rnd = THREE.MathUtils.randFloat;
 
-export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun }) {
+// launchSound: dipanggil tiap peluncuran, mengembalikan { stop(fade) } yang dihentikan halus saat peluru mengenai sesuatu
+export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun, launchSound }) {
   const fire = makeParticles({ max: 1200, color: 0xffffff, drag: 3, grow: 2.2, gravity: 2.5, swirl: 0.5, fire: true });
   const smoke = makeParticles({ max: 1200, color: 0x3a2a24, drag: 1.6, grow: 3, gravity: 1.2, swirl: 1.2 });
   const sparks = makeParticles({ max: 900, color: 0xffffff, drag: 0.7, gravity: -14, fire: true });
@@ -92,7 +93,7 @@ export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun })
     const rocket = rockets.next(), u = rocket.userData;
     u.pos.copy(from);
     u.vel.copy(target).sub(from).normalize().multiplyScalar(nuke ? 120 : 110);
-    Object.assign(u, { life: toSun ? 1.8 : 4, nuke, toSun, meteor: false });
+    Object.assign(u, { life: toSun ? 1.8 : 4, nuke, toSun, meteor: false, sound: launchSound?.() });
     rocket.scale.setScalar(nuke ? 3 : 1);
     rocket.position.copy(from);
     rocket.lookAt(target);
@@ -104,7 +105,7 @@ export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun })
     const rocket = rockets.next(), u = rocket.userData;
     u.pos.copy(from);
     u.vel.copy(target).sub(from).normalize().multiplyScalar(rnd(60, 90));
-    Object.assign(u, { life: 6, nuke: false, toSun: false, meteor: true });
+    Object.assign(u, { life: 6, nuke: false, toSun: false, meteor: true, sound: null });
     rocket.scale.setScalar(rnd(4, 9));
     rocket.position.copy(from);
     rocket.lookAt(target);
@@ -123,7 +124,7 @@ export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun })
       if (u.meteor) fire.emit(u.pos, V.set(rnd(-1, 1), rnd(0, 2), rnd(-1, 1)), rnd(0.4, 0.8), rnd(1.2, 2.4), 0.8, u.pos.y - 9);
       if (hit) u.nuke ? onNuke(hit) : explode(new THREE.Vector3(hit.x, hit.y, hit.z), u.meteor ? 1.6 : 1);
       else if (u.toSun && u.life <= 0) onSun();
-      if (hit || u.life <= 0) rocket.visible = false;
+      if (hit || u.life <= 0) { rocket.visible = false; u.sound?.stop(0.45); u.sound = null; }
     }
     for (const b of barrels) {
       if (b.fuse > 0 && (b.fuse -= dt) <= 0) {

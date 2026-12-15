@@ -160,7 +160,7 @@ const flames = [[-0.6, 1, -3.8, -Math.PI / 2], [0.6, 1, -3.8, -Math.PI / 2], [-0
   .map(([x, y, z, rx]) => { const m = makeFlame(); m.position.set(x, y, z); m.rotation.x = rx; body.add(m); return m; });
 
 let shock = 0;
-const weapons = makeWeapons({ scene, heightAt, dust, onExplode: (at, power) => {
+const weapons = makeWeapons({ scene, heightAt, dust, launchSound: () => audio?.launch(), onExplode: (at, power) => {
   const distance = camera.position.distanceTo(at);
   audio?.boom(distance);
   shock = Math.min(1.2, shock + power * 14 / (10 + distance));
@@ -595,8 +595,8 @@ renderer.setAnimationLoop(() => {
   if (firing || nukeRequested || input.nuke) {
     if (piloting) muzzle.set(d.x, d.y - 0.1, d.z); else body.localToWorld(muzzle.set(0, 3.1, 2));
     if (atSun) P.copy(muzzle).addScaledVector(SUN_DIR, 1000); else P.set(goal.x, goal.y, goal.z);
-    if (firing && weapons.shoot(muzzle, P, { toSun: atSun })) audio?.launch();
-    if ((nukeRequested || input.nuke) && weapons.shoot(muzzle, P, { nuke: true, toSun: atSun })) audio?.launch();
+    if (firing) weapons.shoot(muzzle, P, { toSun: atSun });
+    if (nukeRequested || input.nuke) weapons.shoot(muzzle, P, { nuke: true, toSun: atSun });
     firing = nukeRequested = false;
   }
   for (const n of nukes) { // apa yang baru saja dilewati gelombang kejut pada frame ini
