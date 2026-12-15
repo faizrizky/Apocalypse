@@ -146,6 +146,7 @@ export function makeKamehameha(host, world) {
 
   // ---- keadaan ----
   const self = { key, busy: false, reach: null, phase: 'idle' };
+  const lockDir = new THREE.Vector3(0, 0, 1);
   let skipAim = 0, turn = 0, beamRad = 6, charge = 0, power = 0, big = 0, bigTarget = 0, t = 0, enter = 0, fireK = 0, cam = 0, ext = 0, endT = 0, fireDur = 0, boomDue = 0, debrisDue = 0, swirlDue = 0, arcDue = 0, flashK = 0, idleFor = 9, shockT = 9, scar = null;
   const snd = {};
   const P = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), palmR = new THREE.Vector3(), palmL = new THREE.Vector3();
@@ -170,6 +171,7 @@ export function makeKamehameha(host, world) {
     state = skillInput(state, event);
     if (state.phase === before) return;
     self.phase = state.phase; t = 0;
+    audio()?.duck(state.phase === 'idle' ? 1 : 0.4); // suara lain diredam selama skill aktif
     if (state.phase === 'charge') {
       charge = power = big = bigTarget = 0; idleFor = 0;
       goal.set(host.focus.x + Math.sin(host.heading) * 220, 0, host.focus.z + Math.cos(host.heading) * 220); // sasaran: tanah di depan, dikunci saat mulai
@@ -242,7 +244,7 @@ export function makeKamehameha(host, world) {
     keyVec(keysL, ct, reachL).lerp(B.set(0.05 * L, sh.y - 0.1 * L, sh.z + 1.05 * L), fireK);
     self.reach = { k: enter, R: reachR, L: reachL, pole: [0.7, -1, -0.3] };
     // badan menghadap ke arah kursor (kamera diam): setelah skill selesai tombol W berjalan ke arah itu
-    if (on && state.phase !== 'end' && skipAim <= 0) {
+    if (state.phase === 'charge' && skipAim <= 0) { // hanya selama mengisi: begitu dilepas, arah terkunci
       const want = Math.atan2(goal.x - host.focus.x, goal.z - host.focus.z), diff = Math.atan2(Math.sin(want - host.heading), Math.cos(want - host.heading));
       host.heading += diff * (1 - Math.exp(-(state.phase === 'charge' ? 3.2 : 6) * dt));
     }
@@ -266,14 +268,17 @@ export function makeKamehameha(host, world) {
       return;
     }
     t += dt;
-    if ((skipAim -= dt) <= 0 && host.target.distanceToSquared(host.focus) > 25) { goal.copy(host.target); goal.y = Math.max(goal.y, 0); } // sasaran dari kursor (kalau menunjuk langit, titik jauh di arah itu)
+    if ((skipAim -= dt) <= 0 && state.phase === 'charge' && host.target.distanceToSquared(host.focus) > 25) { goal.copy(host.target); goal.y = Math.max(goal.y, 0); } // sasaran dari kursor (kalau menunjuk langit, titik jauh di arah itu)
     const armM = host.rig.armLength * host.scale;
     // bola tepat di tengah kedua telapak
     host.rig.palm(host.rig.R, palmR); host.rig.palm(host.rig.L, palmL);
     center.copy(palmR).add(palmL).multiplyScalar(0.5);
-    V.copy(goal).sub(center).normalize(); V.y = clamp(V.y, -0.55, 0.45); V.normalize();
+    if (state.phase === 'charge') {
+      V.copy(goal).sub(center).normalize(); V.y = clamp(V.y, -0.55, 0.45); V.normalize();
       if (world.sun?.ready() && V.dot(world.sun.dir) > 0.96) V.copy(world.sun.dir); // bidikan dekat matahari "menempel" ke matahari
-    dir.lerp(V, 1 - Math.exp(-(state.phase === 'charge' ? 10 : 5) * dt)).normalize(); // sinar menyusul kursor
+      dir.lerp(V, 1 - Math.exp(-10 * dt)).normalize(); // sinar menyusul kursor, tapi hanya sebelum dilepas
+      lockDir.copy(dir);
+    } else dir.copy(lockDir); // sudah dilepas: arah terkunci, tidak bisa dibelokkan lagi
     if (fireK > 0.3) center.addScaledVector(dir, armM * 0.06 * fireK); // telapak terbuka ke depan: bola sedikit di depannya, tetap di tengah
 
     // --- mengumpulkan tenaga, pelan mengikuti suku kata ---

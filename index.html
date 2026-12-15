@@ -213,7 +213,7 @@ const apocalypse = makeApocalypse({ scene, heightAt, weapons });
 const blast = new THREE.PointLight(0xff8a40, 0, 1500, 1);
 scene.add(blast);
 const star = makeSun({ scene,
-  onBurst: () => { audio?.play('nuclear', { volume: 1.2, wet: 0.3 }); audio?.nuke(); shock = calm ? 0.2 : 5; stormLeft = 6; sway.pitchV += 2; },
+  onBurst: () => { audio?.play('sunSong', { volume: 2.2 }); audio?.play('nuclear', { volume: 1.2, wet: 0.3 }); audio?.nuke(); shock = calm ? 0.2 : 5; stormLeft = 6; sway.pitchV += 2; },
   onRebuild: () => audio?.rebirth(SUN_REBUILD) });
 const flash = document.getElementById('flash'), sunGlint = oasis.water.material.uniforms.sunColor.value.clone();
 
