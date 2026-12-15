@@ -11,7 +11,7 @@ import { ABHAYA, DISASTERS, abhayaStage, envelope } from './drive.js';
 const rnd = THREE.MathUtils.randFloat;
 const { smoothstep, lerp } = THREE.MathUtils;
 const STATUE = 46, HAND = 78;       // skala: patung ±156 m, tangan ±200 m dari lengan sampai ujung jari
-const STATUE_AWAY = 290, HAND_AWAY = 165, CLOUD = 95;   // jarak dari pemain (m) dan tinggi lapisan awan di atas tanah
+const STATUE_AWAY = 290, HAND_AWAY = 250, CLOUD = 95;   // jarak dari pemain (m) dan tinggi lapisan awan di atas tanah
 
 const SPIN = `vec3 spin(vec3 p, vec3 axis, float a){ return p * cos(a) + cross(axis, p) * sin(a) + axis * dot(axis, p) * (1. - cos(a)); }`;
 const HASH = `float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -141,6 +141,18 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
   const rings = [0, 1, 2].map(() => new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3, 1.4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })));
   for (const r of rings) { r.visible = false; r.layers.set(1); r.frustumCulled = false; scene.add(r); }
 
+  // ledakan "nuklir suci" tiap tepukan: bola api emas, kubah gelombang, dan pilar cahaya ke langit
+  const gold = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const blasts = [0, 1, 2, 3].map(() => {
+    const fire = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), gold(new THREE.Color(9, 5, 1.4)));
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), gold(new THREE.Color(1.6, 1, 0.45)));
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.6, 1, 32, 1, true), gold(new THREE.Color(3.5, 2.6, 1.1)));
+    const b = { fire, dome, pillar, t0: -99, x: 0, y: 0, z: 0 };
+    for (const m of [fire, dome, pillar]) { m.visible = false; m.layers.set(1); m.frustumCulled = false; scene.add(m); }
+    return b;
+  });
+  let blastN = 0;
+
   // halo cahaya ilahi di belakang kepala patung
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
@@ -194,9 +206,116 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
     statue.add(holder);
   });
 
+  // hujan tangan: tangan batu jatuh dari langit, hancur jadi pecahan, dan menekan cap lima jari ke dalam pasir
+  const PRINT_N = 48, SHARD_N = 3000, GRID = 40;
+  const shards = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xa98055, roughness: 1, flatShading: true }), SHARD_N);
+
+  // peta tinggi cap tangan (jari ke atas, x -0.8..0.8, y -0.3..1.5): dalam di dalam telapak, tanggul pasir terdorong di tepinya
+  const W = 384, H = 432, X = v => (v + 0.8) / 1.6 * W, Y = v => (1.5 - v) / 1.8 * H;
+  const blur = (a, r) => { // kotak 2 lintasan, cukup halus untuk tekstur kecil
+    const out = new Float32Array(a.length), tmp = new Float32Array(a.length);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let t = 0; for (let k = -r; k <= r; k++) t += a[y * W + Math.min(W - 1, Math.max(0, x + k))]; tmp[y * W + x] = t / (2 * r + 1); }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let t = 0; for (let k = -r; k <= r; k++) t += tmp[Math.min(H - 1, Math.max(0, y + k)) * W + x]; out[y * W + x] = t / (2 * r + 1); }
+    return out;
+  };
+  const { alphaMap: printAlpha, normalMap: printNormal } = (() => {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.fillStyle = x.strokeStyle = '#fff'; x.lineCap = 'round';
+    x.beginPath(); x.roundRect(X(-0.43), Y(0.46), X(0.43) - X(-0.43), Y(-0.05) - Y(0.46), 45); x.fill();
+    for (const [fx, len, r, lean] of [[-0.37, 0.58, 0.078, -0.12], [-0.125, 0.76, 0.088, -0.04], [0.125, 0.8, 0.09, 0.04], [0.37, 0.68, 0.084, 0.11]]) {
+      x.lineWidth = r * 2 / 1.6 * W; x.beginPath(); x.moveTo(X(fx), Y(0.42)); x.lineTo(X(fx + lean * len), Y(0.42 + len)); x.stroke();
+    }
+    x.lineWidth = 0.17 / 1.6 * W; x.beginPath(); x.moveTo(X(0.4), Y(0.1)); x.lineTo(X(0.78), Y(0.42)); x.stroke(); // ibu jari
+    const d = x.getImageData(0, 0, W, H).data, mask = new Float32Array(W * H);
+    for (let i = 0; i < mask.length; i++) mask[i] = d[i * 4] / 255;
+    const b2 = blur(mask, 3), b8 = blur(mask, 13), b20 = blur(mask, 30);
+    const height = new Float32Array(W * H), alpha = new Uint8ClampedArray(W * H * 4), nrm = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < height.length; i++) {
+      height[i] = -b2[i] * 1.0 + Math.max(0, b20[i] - b2[i] * 0.6) * 0.8; // cekungan + tanggul
+      const a = Math.min(1, b2[i] * 2.2 + Math.max(0, b8[i] - b2[i]) * 0.5) * 255;
+      alpha.set([a, a, a, 255], i * 4);
+    }
+    for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) {
+      const at = (u, v) => height[Math.min(H - 1, Math.max(0, v)) * W + Math.min(W - 1, Math.max(0, u))];
+      const nx = (at(xx - 1, y) - at(xx + 1, y)) * 3.2, ny = (at(xx, y + 1) - at(xx, y - 1)) * 3.2, l = Math.hypot(nx, ny, 1);
+      nrm.set([(nx / l * 0.5 + 0.5) * 255, (ny / l * 0.5 + 0.5) * 255, (1 / l * 0.5 + 0.5) * 255, 255], (y * W + xx) * 4);
+    }
+    const tex = data => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.getContext('2d').putImageData(new ImageData(data, W, H), 0, 0); const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; return t; };
+    return { alphaMap: tex(alpha), normalMap: tex(nrm) };
+  })();
+  const printMat = new THREE.MeshStandardMaterial({ color: 0x5e3a22, roughness: 1, alphaMap: printAlpha, normalMap: printNormal, normalScale: new THREE.Vector2(3, 3), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
+  const prints = Array.from({ length: PRINT_N }, () => { // tiap cap menempel di kontur pasir (grid yang mengikuti heightAt)
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.8, GRID, GRID), printMat);
+    m.frustumCulled = false; m.visible = false; m.layers.set(0); scene.add(m); return m;
+  });
+  for (const m of [shards]) { m.visible = false; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+  const bits = Array.from({ length: SHARD_N }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 1, rx: 0, ry: 0, spin: 0 }));
+  const dummy = new THREE.Object3D(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+  let printN = 0, shardN = 0;
+  const stamp = (x, z, yaw, size) => {
+    const m = prints[printN++ % PRINT_N], pos = m.geometry.attributes.position, ca = Math.cos(yaw), sa = Math.sin(yaw);
+    for (let i = 0; i < pos.count; i++) { // posisi lokal (jari ke +y lokal) diputar ke tanah, lalu dipasang pada tinggi pasir
+      const lx = (i % (GRID + 1)) / GRID * 1.6 - 0.8, ly = 1.5 - Math.floor(i / (GRID + 1)) / GRID * 1.8;
+      const wx = x + (lx * ca + ly * sa) * size, wz = z + (-lx * sa + ly * ca) * size;
+      pos.setXYZ(i, wx, heightAt(wx, wz) + 0.5, wz);
+    }
+    pos.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere(); m.visible = true;
+  };
+  const shatter = (x, ground, z, size, vx, vz) => {
+    for (let k = 0; k < 9; k++) {
+      const b = bits[shardN++ % SHARD_N], a = Math.random() * 6.28, sp = rnd(10, 38) * (0.6 + size / 40);
+      Object.assign(b, { life: rnd(3, 6), x: x + rnd(-1, 1) * size * 0.4, y: ground + 0.5, z: z + rnd(-1, 1) * size * 0.4, vx: Math.cos(a) * sp + vx * 0.1, vy: rnd(14, 55), vz: Math.sin(a) * sp + vz * 0.1, s: rnd(0.3, 1.2) * size / 18, rx: Math.random() * 6, ry: Math.random() * 6, spin: rnd(-6, 6) });
+    }
+  };
+  const debris = dt => { // pecahan batu: terlempar, jatuh, diam di pasir, lalu menyusut
+    shards.visible = true;
+    bits.forEach((b, i) => {
+      if (b.life <= 0) return shards.setMatrixAt(i, ZERO);
+      b.life -= dt;
+      if (b.y > heightAt(b.x, b.z) + b.s * 0.4) { b.vy -= 70 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.rx += b.spin * dt; b.ry += b.spin * 0.7 * dt; }
+      else { b.y = heightAt(b.x, b.z) + b.s * 0.3; b.vx = b.vy = b.vz = 0; }
+      dummy.rotation.set(b.rx, b.ry, 0); dummy.position.set(b.x, b.y, b.z); dummy.scale.setScalar(b.s * Math.min(1, b.life));
+      dummy.updateMatrix(); shards.setMatrixAt(i, dummy.matrix);
+    });
+    shards.instanceMatrix.needsUpdate = true;
+  };
+
+  // tepukan: tangan terangkat, jatuh tepat di ketukan musik, cap telapak menekan pasir. Pola: tiap PERIOD detik
+  const PERIOD = 1.1, LAST = ABHAYA.sink - 2;
+  const ease3 = t => t * t * t;
+  const down = age => { // 0 = terangkat, 1 = menempel di tanah
+    if (age > LAST) return 1;
+    const u = (age - ABHAYA.burst) / PERIOD;
+    if (u < -0.18) return 0;
+    if (u < 0) return ease3((u + 0.18) / 0.18);
+    const f = u - Math.floor(u);
+    return f < 0.12 ? 1 : f < 0.7 ? (1 - (f - 0.12) / 0.58) ** 3 : f < 0.82 ? 0 : ease3((f - 0.82) / 0.18);
+  };
+  const aim = { x: 0, z: 0, yaw: 0 }, nextAim = { x: 0, z: 0, yaw: 0 };
+  const pick = (o, first) => { o.x = first ? site.x : site.x + rnd(-120, 120); o.z = first ? site.z : site.z + rnd(-120, 120); o.yaw = first ? 0 : rnd(-0.7, 0.7); };
+  const ringAt = [-9, -9, -9], ringXZ = [[0, 0], [0, 0], [0, 0]];
+  let slamK = -1, flash = 0;
+  const slam = (age, k) => {
+    const ry = Math.atan2(-away.x, -away.z) + aim.yaw, ground = heightAt(aim.x, aim.z);
+    stamp(aim.x, aim.z, ry, HAND);
+    for (let n = 0; n < 14; n++) shatter(aim.x + rnd(-50, 50), heightAt(aim.x, aim.z), aim.z + rnd(-50, 50), 60, 0, 0);
+    for (let n = 0; n < 240; n++) { // dinding debu ke segala arah + semburan pasir tinggi
+      const a = Math.random() * 6.28, d = rnd(0, 70), sp = rnd(30, 95);
+      P.set(aim.x + Math.sin(ry) * 45 + Math.cos(a) * d, 0, aim.z + Math.cos(ry) * 45 + Math.sin(a) * d); P.y = heightAt(P.x, P.z);
+      dust.emit(P, V.set(Math.cos(a) * sp, rnd(2, 14), Math.sin(a) * sp), rnd(3, 6), rnd(9, 20), 0.5, P.y - 4);
+      if (n % 2) dust.emit(P, V.set(rnd(-14, 14), rnd(60, 260), rnd(-14, 14)), rnd(4, 9), rnd(16, 40), 0.4, P.y - 4);
+      if (n % 5 === 0) ember.emit(P, V.set(rnd(-40, 40), rnd(30, 90), rnd(-40, 40)), rnd(1, 2.4), rnd(1, 2.5), 0.5, P.y - 4);
+    }
+    for (let n = 0; n < 3; n++) { const a = Math.random() * 6.28, r = rnd(40, 150); weapons.explode(P.set(aim.x + Math.cos(a) * r, 0, aim.z + Math.sin(a) * r).setY(heightAt(aim.x + Math.cos(a) * r, aim.z + Math.sin(a) * r)), rnd(1.5, 2.6)); }
+    ringAt[k % 3] = age; ringXZ[k % 3] = [aim.x, aim.z];
+    Object.assign(blasts[blastN++ % 4], { t0: age, x: aim.x, y: ground, z: aim.z });
+    flash += 160000;
+    onCue(k === 0 ? 'burst' : 'slam', P.set(aim.x, ground, aim.z), k);
+  };
+
   const player = new THREE.Vector3(), site = new THREE.Vector3(), tower = new THREE.Vector3(), P = new THREE.Vector3(), V = new THREE.Vector3(), Q = new THREE.Vector3(), look = new THREE.Vector3(), cam = new THREE.Vector3();
   const self = { age: null, power: 0, cinema: 0, site, stage: null };
-  let pending = false, cloudY = 0, burstDue = 0, hailDue = 0, dustDue = 0, flightDue = 0, moteDue = 0, theme = null;
+  let pending = false, cloudY = 0, dustDue = 0, flightDue = 0, moteDue = 0, theme = null;
 
   self.start = (at, loadedHeading) => {
     if (self.age !== null || pending) return;
@@ -207,7 +326,7 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
     tower.copy(player).addScaledVector(away, STATUE_AWAY);
     tower.y = heightAt(tower.x, tower.z);
     cloudY = player.y + CLOUD;
-    Promise.all([loadStatue(), preload?.()]).then(() => { pending = false; self.age = 0; self.power = 0; burstDue = hailDue = 0; onCue('start'); });
+    Promise.all([loadStatue(), preload?.()]).then(() => { pending = false; self.age = 0; self.power = 0; slamK = -1; pick(aim, true); pick(nextAim); printN = 0; for (const p of prints) p.visible = false; onCue('start'); });
   };
   self.stop = () => { if (self.age !== null) { self.age = Math.max(self.age, ABHAYA.sink); quake.stop(); theme?.stop(3); } };
 
@@ -220,9 +339,7 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
     self.power = envelope(age, DISASTERS.abhaya);
     self.cinema = smoothstep(age, 0.4, 3) * (1 - smoothstep(age, DISASTERS.abhaya - 4, DISASTERS.abhaya));
     if (passed(ABHAYA.rise)) onCue('rise');
-    if (passed(ABHAYA.quake)) { quake.start(player, heading, HAND_AWAY); onCue('quake'); }
     if (passed(ABHAYA.build)) onCue('build');
-    if (passed(ABHAYA.burst)) { onCue('burst', site); burstDue = 0; }
     if (passed(ABHAYA.sink)) onCue('sink');
     if (age >= DISASTERS.abhaya) { self.age = null; self.power = self.cinema = 0; self.stage = null; SKY.heaven.value = 0; hide(); return; }
 
@@ -252,14 +369,29 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
 
     // tangan: terbentuk dari serpihan yang terbang masuk, tenggelam di akhir
     hand.visible = s.build > 0 && s.sink < 0.999;
-    hand.position.set(site.x, site.y + 0.4 * HAND, site.z);
-    hand.rotation.y = Math.atan2(-away.x, -away.z); // telapak menghadap pemain
+    const d = down(age), u = (age - ABHAYA.burst) / PERIOD, f = u - Math.floor(u);
+    const wind = smoothstep(age, ABHAYA.built, ABHAYA.burst - 0.4);              // mengumpulkan tenaga sebelum tepukan pertama
+    const move = u < 0 || age > LAST ? 0 : smoothstep(f, 0.25, 0.78);
+    const hx = lerp(aim.x, nextAim.x, move), hz = lerp(aim.z, nextAim.z, move), yaw = lerp(aim.yaw, nextAim.yaw, move);
+    const shake = age < ABHAYA.burst ? wind * Math.sin(time * 55) * 0.6 : 0;
+    hand.position.set(hx, heightAt(hx, hz) + lerp(0.4 * HAND + 60 * wind + shake, 0.15 * HAND, d), hz);
+    hand.rotation.set(lerp(-0.3 * wind, Math.PI / 2, d), Math.atan2(-away.x, -away.z) + yaw, 0, 'YXZ'); // telapak ke pemain, lalu menghantam ke bawah
+    if (age >= ABHAYA.burst && age <= LAST) while (slamK < Math.floor(u)) { slamK++; aim.x = nextAim.x; aim.z = nextAim.z; aim.yaw = nextAim.yaw; if (slamK === 0) { pick(aim, true); } pick(nextAim); slam(age, slamK); }
     uniforms.uBuild.value = s.build;
     uniforms.uSink.value = s.sink;
     uniforms.uForge.value = s.forge;
     uniforms.uTime.value = time;
     glowLight.position.set(site.x, site.y + 70, site.z);
-    glowLight.intensity = 5000 * s.forge * (1 + 0.15 * Math.sin(time * 3));
+    for (const b of blasts) {
+      const t = age - b.t0, on = t >= 0 && t < 2.4;
+      b.fire.visible = on && t < 1.8; b.dome.visible = on; b.pillar.visible = on && t < 1.5;
+      if (!on) continue;
+      b.fire.position.set(b.x, b.y + 35, b.z); b.fire.scale.setScalar(12 + 105 * (1 - Math.exp(-t * 4)) + rnd(-2, 2)); b.fire.material.opacity = Math.max(0, 1 - t / 1.8) ** 1.5;
+      const r = Math.max(1, t * 460); b.dome.position.set(b.x, b.y, b.z); b.dome.scale.setScalar(r); b.dome.material.opacity = 0.3 * Math.max(0, 1 - t / 2.4) ** 1.5;
+      const w = 18 + t * 14; b.pillar.position.set(b.x, b.y + 420, b.z); b.pillar.scale.set(w, 840, w); b.pillar.material.opacity = Math.max(0, 1 - t / 1.5) ** 2 * 0.85;
+    }
+    glowLight.intensity = 5000 * s.forge * (1 + 0.15 * Math.sin(time * 3)) + flash;
+    flash *= Math.exp(-dt * 6);
 
     // debu dan percikan saat serpihan menghantam tanah di sekitar tangan
     if (s.build > 0.02 && s.build < 1 && s.sink === 0) for (dustDue += dt * (8 + 60 * s.build); dustDue >= 1; dustDue--) {
@@ -269,38 +401,24 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
       dust.emit(P, V.set(rnd(-6, 6), rnd(6, 26), rnd(-6, 6)), rnd(2, 4.5), rnd(3, 9), 0.5, P.y - 6);
       if (Math.random() < 0.12) ember.emit(P, V.set(rnd(-8, 8), rnd(10, 36), rnd(-8, 8)), rnd(1.2, 2.6), rnd(0.5, 1.4), 0.45, P.y - 4);
     }
-    // setelah hantaman: ledakan beruntun dan hujan puing
-    if (age > ABHAYA.burst && age < ABHAYA.burst + 14) {
-      for (burstDue += dt * 1.6; burstDue >= 1; burstDue--) {
-        const a = Math.random() * 6.28, r = rnd(20, 130);
-        weapons.explode(P.set(site.x + Math.cos(a) * r, 0, site.z + Math.sin(a) * r).setY(heightAt(site.x + Math.cos(a) * r, site.z + Math.sin(a) * r)), rnd(1.5, 2.6));
-      }
-      for (hailDue += dt * 2.2; hailDue >= 1; hailDue--) {
-        const a = Math.random() * 6.28, r = rnd(30, 190);
-        Q.set(site.x + Math.cos(a) * r, 0, site.z + Math.sin(a) * r);
-        Q.y = heightAt(Q.x, Q.z);
-        weapons.meteor(V.copy(Q).add(P.set(rnd(-60, 60), rnd(150, 230), rnd(-60, 60))), Q);
-      }
-    }
-    // cincin kejut berlapis
-    const after = age - ABHAYA.burst;
-    rings.forEach((ring, i) => {
-      const t = after - i * 0.45;
-      ring.visible = t > 0 && t < 5;
-      ring.position.set(site.x, site.y + 1, site.z);
-      ring.scale.setScalar(Math.max(1, t * 150));
-      ring.material.opacity = Math.max(0, 1 - t / 5) ** 2;
+    debris(dt);
+    rings.forEach((ring, i) => { // cincin kejut tiap tepukan
+      const t = age - ringAt[i];
+      ring.visible = t > 0 && t < 3.5;
+      ring.position.set(ringXZ[i][0], heightAt(ringXZ[i][0], ringXZ[i][1]) + 1, ringXZ[i][1]);
+      ring.scale.setScalar(Math.max(1, t * 170));
+      ring.material.opacity = Math.max(0, 1 - t / 3.5) ** 2;
     });
-    motes.update(time); ember.update(time);
+        motes.update(time); ember.update(time);
   };
 
-  const hide = () => { hand.visible = statue.visible = clouds.mesh.visible = halo.visible = false; glowLight.intensity = 0; for (const r of rings) r.visible = false; };
+  const hide = () => { for (const b of blasts) b.fire.visible = b.dome.visible = b.pillar.visible = false; shards.visible = false; for (const b of bits) b.life = 0; hand.visible = statue.visible = clouds.mesh.visible = halo.visible = false; glowLight.intensity = 0; for (const r of rings) r.visible = false; };
 
   // kamera: menatap patung, lalu lokasi tangan, lalu mundur melihat kehancuran
   self.frame = (camera, truck) => {
     if (self.age === null || self.cinema <= 0) return;
     const age = self.age, toHand = smoothstep(age, ABHAYA.fade - 4, ABHAYA.build + 2), pull = smoothstep(age, ABHAYA.burst - 1, ABHAYA.burst + 5);
-    cam.copy(truck.position).addScaledVector(away, -(18 + 16 * pull)).setY(truck.position.y + 8 + 12 * pull);
+    cam.copy(truck.position).addScaledVector(away, -(18 + 40 * pull)).setY(truck.position.y + 8 + 12 * pull);
     look.copy(tower).setY(cloudY + 78);
     look.lerp(V.copy(site).setY(site.y + 60), toHand);
     camera.getWorldDirection(Q).multiplyScalar(40).add(camera.position);

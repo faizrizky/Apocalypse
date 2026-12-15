@@ -141,7 +141,7 @@ export function makeAudio() {
   })();
   const playing = new Set();
   // putar rekaman; rate < 1 = lebih berat dan lambat, wet = porsi gema
-  const play = (name, { volume = 1, rate = 1, delay = 0, wet = 0, length, loop = false, reverse = false } = {}) => {
+  const play = (name, { volume = 1, rate = 1, delay = 0, wet = 0, length, loop = false, reverse = false, offset = 0 } = {}) => {
     if (!buffers[name]) return;
     const source = ctx.createBufferSource(), g = gain(volume), start = ctx.currentTime + delay;
     source.buffer = reverse ? backwards(name) : buffers[name];
@@ -151,7 +151,7 @@ export function makeAudio() {
     const send = ctx.createGain();
     send.gain.value = wet;
     g.connect(send).connect(hall);
-    source.start(start);
+    source.start(start, offset);
     if (length) { g.gain.setValueAtTime(volume, start + length * 0.7); g.gain.linearRampToValueAtTime(0, start + length); source.stop(start + length); }
     playing.add(source);
     source.onended = () => { playing.delete(source); g.disconnect(); send.disconnect(); };

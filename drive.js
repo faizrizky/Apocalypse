@@ -229,16 +229,16 @@ export function planetTime(age) {
 
 // ---- Abhaya Mudra ---- (detik): awan putih -> patung Buddha raksasa muncul -> lebur jadi cahaya -> tanah retak
 // dan tangan raksasa terbentuk dari reruntuhan -> hantaman -> tangan tenggelam lagi
-export const ABHAYA = { rise: 3, hold: 15, fade: 24, quake: 14, build: 22, burst: 46, sink: 66 };
+export const ABHAYA = { rise: 3, hold: 15, fade: 24, build: 22, built: 34, burst: 39, sink: 72 }; // burst = tepukan pertama, tepat di reff lagu (lagu dimulai dari detik 4, jadi tepukan pertama = detik 43 lagu)
 export function abhayaStage(age) {
-  const { rise, hold, fade, build, burst, sink } = ABHAYA, end = DISASTERS.abhaya;
+  const { rise, hold, fade, build, built, burst, sink } = ABHAYA, end = DISASTERS.abhaya;
   return {
     sky: between(age, 0, 5) * (1 - between(age, sink - 4, sink + 8)),               // langit berubah putih-keemasan
     clouds: between(age, 0, 4) * (1 - between(age, build, build + 8)),               // awan tebal tempat patung muncul
     statue: between(age, rise, hold + 2),                                            // naik dari balik awan
     glow: between(age, rise + 3, hold + 3) * (1 - between(age, fade - 2, fade + 2)),
     dissolve: between(age, hold + 3, fade),                                          // lebur jadi butiran cahaya
-    build: between(age, build, burst),                                               // tangan terbentuk dari serpihan
+    build: between(age, build, built),                                               // tangan terbentuk dari serpihan
     burst: age >= burst,
     sink: between(age, sink, end - 2),
     forge: between(age, build + 4, burst + 6) * (1 - between(age, sink, sink + 8))   // retakan menyala di batu

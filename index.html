@@ -169,6 +169,9 @@ const weapons = makeWeapons({ scene, heightAt, dust, launchSound: () => audio?.l
   if (car && Math.hypot(car.x - at.x, car.z - at.z) < 9) sway.pitchV += 1.5; // bodi terhentak
 }, onNuke: at => {
   audio?.play('nuclear', { volume: 1.2, wet: 0.3 }); // suara ledakan nuklir ditambah di atas suara yang sudah ada
+  detonateNuke(at);
+}, onSun: () => { if (star.age === null) audio?.play('bassDrop', { volume: 4, wet: 0.25 }); star.hit(); } });
+function detonateNuke(at) {
   // tanpa batas: kalau semua slot terpakai, awan tertua diganti
   const free = nukes.find(n => !n.active) ?? nukes.reduce((a, b) => a.age > b.age ? a : b);
   BLAST.ruinBefore.value = BLAST.ruin.value; // yang sudah roboh tetap roboh
@@ -178,7 +181,7 @@ const weapons = makeWeapons({ scene, heightAt, dust, launchSound: () => audio?.l
   if (free.bright) lastFlash = time;
   BLAST.blastOrigin.value.copy(free.origin);
   apocalypse.ignite(free.origin);
-}, onSun: () => { if (star.age === null) audio?.play('bassDrop', { volume: 4, wet: 0.25 }); star.hit(); } });
+}
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const nukes = [0, 1, 2, 3].map(() => makeNuke({ scene, heightAt })); // 4 awan digambar sekaligus
@@ -258,19 +261,28 @@ const storm = makeStorm({ scene, heightAt, spray, calm, zeus, onCue, onStrike: (
   if (distance < 70) shock = Math.max(shock, calm ? 0.1 : 1.2 - distance / 70);
   for (const b of weapons.barrels) if (!b.dead && !b.fuse && Math.hypot(b.x - at.x, b.z - at.z) < 12) b.fuse = 0.05;
 } });
-const abhaya = makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, preload: () => audio?.preload('theme'), onCue: (cue, at) => {
-  if (cue === 'start') { theme = audio?.play('theme', { volume: 0.85, length: 80, wet: 0.2 }); audio?.play('rumble', { volume: 1.3, rate: 0.4, loop: true, length: 18 }); }
+const abhaya = makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, preload: () => audio?.preload('theme'), onCue: (cue, at, k) => {
+  if (cue === 'start') { theme = audio?.play('theme', { volume: 0.85, length: 80, wet: 0.2, offset: 4 }); audio?.play('rumble', { volume: 1.3, rate: 0.4, loop: true, length: 18 }); }
   else if (cue === 'rise') { audio?.play('massive', { volume: 0.9, rate: 0.35, wet: 1 }); audio?.play('shake', { volume: 0.6, rate: 0.4 }); }
   else if (cue === 'quake') audio?.play('blast', { volume: 1, rate: 0.3, wet: 1 });
   else if (cue === 'build') { audio?.play('rumble', { volume: 3, rate: 0.7, loop: true, length: 26 }); audio?.play('shake', { volume: 1.2, rate: 0.5, loop: true, length: 24 }); }
   else if (cue === 'burst') { // tangan selesai terbentuk: hantaman raksasa
     for (const [rate, delay, volume] of [[0.6, 0, 2.6], [0.38, 0.1, 2.4], [0.26, 0.4, 2.2], [0.9, 0.7, 1.4]]) audio?.play('blast', { rate, delay, volume, wet: 1 });
-    audio?.play('nuclear', { volume: 1.4, wet: 0.4 }); audio?.play('shake', { volume: 2.4, rate: 0.5 });
+    audio?.play('nuclear', { volume: 2.4, wet: 0.4 }); audio?.play('shake', { volume: 2.4, rate: 0.5 });
+    detonateNuke(at);
     planetFlash = 1.2; shock = calm ? 0.4 : 12; sway.pitchV += 5;
     const away = Math.hypot(car.x - at.x, car.z - at.z) || 1;
     push.x = (car.x - at.x) / away * 38; push.z = (car.z - at.z) / away * 38;
     if (!car.airborne) { car.airborne = true; car.y = truck.position.y; car.vy = 14; }
     for (const b of weapons.barrels) if (!b.dead && !b.fuse) b.fuse = rnd(0.05, 1.5);
+  } else if (cue === 'slam') { // tepukan berikutnya: lebih ringan dari yang pertama, tapi tetap menghantam
+    audio?.play('nuclear', { volume: 2.2, rate: 0.85 + Math.random() * 0.3, wet: 0.5 }); audio?.play('blast', { rate: 0.4, volume: 2.6, wet: 1 }); audio?.play('shake', { volume: 1.8, rate: 0.5 });
+    planetFlash = Math.max(planetFlash, calm ? 0.3 : 0.8);
+    if (k % 5 === 0) detonateNuke(at); // tiap lima tepukan: awan jamur nuklir sungguhan
+    shock = Math.max(shock, calm ? 0.3 : 9); sway.pitchV += 4;
+    const away = Math.hypot(car.x - at.x, car.z - at.z) || 1;
+    push.x += (car.x - at.x) / away * 14; push.z += (car.z - at.z) / away * 14;
+    for (const b of weapons.barrels) if (!b.dead && !b.fuse && Math.hypot(b.x - at.x, b.z - at.z) < 150) b.fuse = rnd(0.05, 0.8);
   } else if (cue === 'sink') { audio?.play('rumble', { volume: 1.5, rate: 0.5, length: 12, wet: 0.6 }); }
 } });
 let theme = null;
