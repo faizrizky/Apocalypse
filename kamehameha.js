@@ -183,7 +183,7 @@ export function makeKamehameha(host, world) {
         const lag = t, a = audio();
         snd.chant = a?.play('kameVoice', { offset: CHANT.voice + lag, until: CHANT.until, volume: 1.3 }); // hanya "Ka-me-ha-me", HA menunggu tombol dilepas
         snd.whine = a?.play('kamePower', { offset: 1.2 + lag, volume: 0.15, length: 22 });
-        snd.music ??= a?.play('ultra', { offset: lag, volume: 1.7, loop: true, loopStart: 9, loopEnd: 140 }); // Ultra Instinct: masuk penuh sekitar "HA"
+        if (!host.music) snd.music ??= a?.play('ultra', { offset: lag, volume: 1.7, loop: true, loopStart: 9, loopEnd: 140 }); // Ultra Instinct: masuk penuh sekitar "HA"
       };
       warm().then(begin);
     } else if (state.phase === 'fire') {
@@ -202,14 +202,18 @@ export function makeKamehameha(host, world) {
     } else if (state.phase === 'idle') { snd.chant?.stop(0.2); snd.whine?.stop(0.2); snd.roar?.stop(0.5); }
   };
   const can = () => host.active && (host.mode === 'stand' || host.mode === 'fly');
-  self.press = () => { if (state.phase === 'idle' && can()) go('press'); };
-  self.release = () => go('release');
+  self.press = () => { if (state.phase === 'idle' && can() && !host.skill?.busy) go('press'); };
+  self.release = () => {
+    if (state.phase === 'fire' && state.hold) { state = skillInput(state, 'release'); fireDur = t + 3; return; } // mode besar: sinar tetap menyala 3 detik setelah 1 dilepas
+    go('release');
+  };
   self.space = on => {
     if (!on) return;
     if (state.phase === 'charge') go('space');
     else if (state.phase === 'fire' && state.hold) { bigTarget = Math.min(3, bigTarget + 0.7); shockwave(); }
   };
   self.cancel = () => { go('cancel'); hideAll(); };
+  self.reset = () => { scar = null; }; // R: parit dikembalikan oleh dunia, jangan digali lagi
 
   // ---- pose (dipanggil karakter sebelum pegas) ----
   const keyVec = (keys, k, out) => { // titik kunci [[detik, Vector3]] disambung halus

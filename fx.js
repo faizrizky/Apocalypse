@@ -191,11 +191,11 @@ export function makeFlame(length = 2.2) {
 export class ScreenPass extends Pass {
   constructor() {
     super();
-    this.uniforms = { tDiffuse: { value: null }, chroma: { value: 0 }, vignette: { value: 0 }, lines: { value: 0 }, time: { value: 0 }, aspect: { value: 1 }, center: { value: new THREE.Vector2(0.5, 0.5) }, wave: { value: new THREE.Vector4(0.5, 0.5, 0, 0) } };
+    this.uniforms = { tDiffuse: { value: null }, chroma: { value: 0 }, vignette: { value: 0 }, lines: { value: 0 }, dim: { value: 0 }, time: { value: 0 }, aspect: { value: 1 }, center: { value: new THREE.Vector2(0.5, 0.5) }, wave: { value: new THREE.Vector4(0.5, 0.5, 0, 0) } };
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({
       uniforms: this.uniforms, vertexShader: VERT,
       fragmentShader: `
-        uniform sampler2D tDiffuse; uniform float chroma, vignette, lines, time, aspect; uniform vec2 center; uniform vec4 wave; varying vec2 vUv;
+        uniform sampler2D tDiffuse; uniform float chroma, vignette, lines, dim, time, aspect; uniform vec2 center; uniform vec4 wave; varying vec2 vUv;
         float h(float x){ return fract(sin(x * 91.7) * 43758.5); }
         void main(){
           // gelombang kejut: cincin yang membiaskan layar seperti udara panas di ledakan nuklir (wave = pusat xy, jari-jari, kekuatan)
@@ -205,6 +205,9 @@ export class ScreenPass extends Pass {
           vec3 col = vec3(texture2D(tDiffuse, uv + off).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - off).b) + vec3(.5, .75, 1.) * ring * .25;
           vec2 q = (vUv - .5) * vec2(aspect, 1.);
           col *= mix(vec3(1.), vec3(.08, .14, .32), vignette * smoothstep(.35, 1.05, length(q)));
+          // dunia meredup kebiruan (transformasi): yang terang (aura) tetap menyala, yang gelap jadi biru tua
+          float l = dot(col, vec3(.3, .55, .15));
+          col = mix(col, mix(vec3(.02, .04, .14) + col * vec3(.25, .45, 1.1), col, smoothstep(.9, 2.2, l)), dim);
           // garis kecepatan: jari-jari dari pusat yang mengalir keluar terus (tidak berganti tiba-tiba, jadi tidak berkedip)
           float r = length(d * vec2(aspect, 1.)), a = atan(d.y, d.x);
           float id = floor(a * 70.), on = step(.82, h(id)), thin = 1. - smoothstep(0., .35, abs(fract(a * 70.) - .5) * 2.);

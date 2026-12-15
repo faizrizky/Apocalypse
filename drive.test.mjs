@@ -114,7 +114,8 @@ const run_ = events => events.reduce(skillInput, { phase: 'idle', hold: false })
 assert.equal(run_(['press']).phase, 'charge', 'Ctrl+1 ditahan: mengumpulkan tenaga');
 assert.deepEqual(run_(['press', 'release']), { phase: 'fire', hold: false }, 'lepas 1: kamehameha ditembakkan');
 assert.deepEqual(run_(['press', 'space']), { phase: 'fire', hold: true }, 'Spasi selagi 1 ditahan: dilancarkan dan terus membesar');
-assert.equal(run_(['press', 'space', 'release']).phase, 'end', 'lepas 1 saat ditahan: selesai');
+assert.deepEqual(run_(['press', 'space', 'release']), { phase: 'fire', hold: false }, 'lepas 1 saat ditahan: sinar besar masih menyala sebentar');
+assert.equal(run_(['press', 'space', 'release', 'timeout', 'done']).phase, 'idle', 'lalu selesai sendiri');
 assert.equal(run_(['press', 'release', 'space']).hold, false, 'Spasi setelah 1 dilepas tidak berpengaruh');
 assert.equal(run_(['press', 'release', 'timeout', 'done']).phase, 'idle', 'tembakan sekali selesai sendiri');
 assert.equal(run_(['release', 'space']).phase, 'idle', 'tanpa menahan tidak terjadi apa-apa');

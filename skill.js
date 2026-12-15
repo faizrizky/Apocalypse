@@ -18,13 +18,13 @@
 
 // Mesin keadaan tombol skill bertahan-lepas (dites di drive.test.mjs):
 //   tahan tombol -> 'charge' · lepas -> 'fire' (sekali tembak) · Spasi selagi masih ditahan -> 'fire' + hold (makin besar selama ditahan)
-//   lepas saat hold -> 'end' · tembakan sekali selesai sendiri -> 'end' · 'end' selesai -> 'idle'
+//   lepas saat hold -> tetap 'fire' tanpa hold (sinar masih terlihat sebentar, lalu selesai sendiri) · tembakan selesai -> 'end' · 'end' selesai -> 'idle'
 export function skillInput(state, event) {
   const s = { ...state };
   if (event === 'press' && s.phase === 'idle') { s.phase = 'charge'; s.hold = false; }
   else if (event === 'release' && s.phase === 'charge') { s.phase = 'fire'; s.hold = false; }
   else if (event === 'space' && s.phase === 'charge') { s.phase = 'fire'; s.hold = true; }
-  else if (event === 'release' && s.phase === 'fire' && s.hold) { s.phase = 'end'; s.hold = false; }
+  else if (event === 'release' && s.phase === 'fire' && s.hold) s.hold = false;
   else if (event === 'timeout' && s.phase === 'fire' && !s.hold) s.phase = 'end';
   else if (event === 'done' && s.phase === 'end') s.phase = 'idle';
   else if (event === 'cancel') { s.phase = 'idle'; s.hold = false; }
@@ -48,4 +48,16 @@ export function bindSkills(target, getSkills) {
     }
   }, true);
   target.addEventListener('blur', () => { for (const skill of getSkills()) if (held.has(skill.key.code)) skill.release(); held.clear(); });
+}
+
+// Beberapa skill dalam satu slot karakter: kait pose/update/frame diteruskan ke semuanya, yang sedang dipakai menentukan busy/reach.
+export function skillSet(list) {
+  const set = { list, busy: false, reach: null, phase: 'idle' };
+  const pick = () => { const a = list.find(s => s.busy); set.busy = !!a; set.reach = a?.reach ?? null; set.phase = a?.phase ?? 'idle'; set.active = a ?? null; };
+  set.pose = (want, dt, time) => { for (const s of list) s.pose(want, dt, time); pick(); };
+  set.update = (dt, time) => { for (const s of list) s.update(dt, time); pick(); };
+  set.frame = (camera, dt) => { for (const s of list) s.frame?.(camera, dt); };
+  set.hud = () => set.active?.hud?.() ?? '';
+  set.reset = () => list.forEach(s => s.reset?.());
+  return set;
 }
