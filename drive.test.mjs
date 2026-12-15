@@ -109,6 +109,24 @@ const hand = buildHand(0.08);
 let top = -9, bottom = 9;
 for (let i = 1; i < hand.position.length; i += 3) { top = Math.max(top, hand.position[i]); bottom = Math.min(bottom, hand.position[i]); }
 assert(hand.index.length > 3000 && top > 1.2 && bottom < -1.5, 'tangan punya jari menjulang dan lengan ke bawah');
+import { skillInput } from './skill.js';
+const run_ = events => events.reduce(skillInput, { phase: 'idle', hold: false });
+assert.equal(run_(['press']).phase, 'charge', 'Ctrl+1 ditahan: mengumpulkan tenaga');
+assert.deepEqual(run_(['press', 'release']), { phase: 'fire', hold: false }, 'lepas 1: kamehameha ditembakkan');
+assert.deepEqual(run_(['press', 'space']), { phase: 'fire', hold: true }, 'Spasi selagi 1 ditahan: dilancarkan dan terus membesar');
+assert.equal(run_(['press', 'space', 'release']).phase, 'end', 'lepas 1 saat ditahan: selesai');
+assert.equal(run_(['press', 'release', 'space']).hold, false, 'Spasi setelah 1 dilepas tidak berpengaruh');
+assert.equal(run_(['press', 'release', 'timeout', 'done']).phase, 'idle', 'tembakan sekali selesai sendiri');
+assert.equal(run_(['release', 'space']).phase, 'idle', 'tanpa menahan tidak terjadi apa-apa');
+import { detectProfile } from './bones.js';
+assert.equal(detectProfile(['ValveBiped.Bip01_Pelvis', 'R_UpperArm_12']).name, 'valve', 'rangka Gipsy dikenali');
+assert.equal(detectProfile(['mixamorigHips', 'mixamorigRightArm']).name, 'mixamo', 'rangka Mixamo dikenali');
+assert.equal(detectProfile(['mixamorigHips']).upperArm('L'), 'LeftArm', 'nama tulang kiri/kanan Mixamo');
+assert.throws(() => detectProfile(['Bone001', 'Bone002']), /tidak dikenal/, 'rangka asing: pesan jelas, bukan diam-diam salah');
+import { chargeAt, CHANT } from './chant.js';
+assert(chargeAt(0) === 0 && Math.abs(chargeAt(CHANT.ka) - 0.1) < 1e-9 && chargeAt(CHANT.me2) === 1, 'tenaga naik per suku kata, penuh di akhir Me');
+assert(chargeAt(1.6) === chargeAt(1.8) && chargeAt(3) < chargeAt(3.45), 'di sela suku kata tertahan, saat bersuara naik');
+assert(CHANT.until < CHANT.shout, 'suara berhenti sebelum HA sampai tombol dilepas');
 console.log('OK');
 
 // benda terpental: melayang, jatuh, berguling, lalu tenang di tanah tanpa berubah bentuk

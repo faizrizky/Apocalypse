@@ -117,15 +117,17 @@ import { makePlanet } from './planet.js';
 import { makeStorm } from './storm.js';
 import { makeZeus } from './zeus.js';
 import { makeAbhaya } from './abhaya.js';
+import { makeKamehameha } from './kamehameha.js';
+import { bindSkills } from './skill.js';
 import { makeApocalypse } from './apocalypse.js';
 import { makeSun } from './sun.js';
 import { loadTruck, WHEEL_R, AXLES, TRACK } from './truck.js';
-import { makeParticles, SunPass, makeFlame } from './fx.js';
+import { makeParticles, SunPass, makeFlame, ScreenPass } from './fx.js';
 import { heightAt, WATER_Y, OASIS, makeSky, makeGround, makeOasis, makeRocks, makeTracks } from './world.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 const maxRatio = Math.min(devicePixelRatio, 1.5);
-let ratio = Math.min(devicePixelRatio, 1.25), frames = 0, since = performance.now();
+let ratio = Math.min(devicePixelRatio, 1.25), frames = 0, since = performance.now(), lowered = -1;
 renderer.setPixelRatio(ratio);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -152,6 +154,8 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, far: 200 });
 scene.add(sun, sun.target);
+const shadowDir = SUN_DIR.clone().multiplyScalar(80).add(new THREE.Vector3(0, 16, 0)).normalize();
+const shadowRight = new THREE.Vector3(0, 1, 0).cross(shadowDir).normalize(), shadowUp = shadowDir.clone().cross(shadowRight).normalize(), SHADOW_TEXEL = 70 / 2048;
 
 const load = document.getElementById('load');
 const { truck, body, wheels } = await loadTruck('./assets/ural.glb').catch(e => { load.textContent = 'Gagal memuat truk: ' + e.message; throw e; });
@@ -297,6 +301,13 @@ const abhaya = makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, preloa
     for (const b of weapons.barrels) if (!b.dead && !b.fuse && Math.hypot(b.x - at.x, b.z - at.z) < 150) b.fuse = rnd(0.05, 0.8);
   } else if (cue === 'sink') { audio?.play('rumble', { volume: 1.5, rate: 0.5, length: 12, wet: 0.6 }); }
 } });
+// layanan dunia untuk skill karakter (skill.js): efek layar, guncangan, kilat
+const screenState = { chroma: 0, vignette: 0, lines: 0, center: new THREE.Vector2(0.5, 0.5), wave: new THREE.Vector4() };
+const skillWorld = {
+  scene, heightAt, weapons, dust, camera, screen: screenState, audio: () => audio,
+  flash: k => { zeusFlash = Math.max(zeusFlash, calm ? k * 0.25 : k); },
+  shake: k => { shock = Math.max(shock, calm ? k * 0.1 : k); }
+};
 // Gipsy Danger: terbang ala Iron Man (J). Gagal memuat tidak boleh merusak game.
 // di HP model (8,6 MB + tekstur) baru dimuat saat J ditekan pertama kali, supaya awal permainan ringan
 const coarse = matchMedia('(pointer: coarse)').matches;
@@ -326,8 +337,9 @@ const makeJaeger = () => loadJaeger('./assets/gipsy.glb', { scene, heightAt, wat
   }
   else if (cue === 'step') { audio?.play('shake', { volume: 0.5 + 1.3 * at_, rate: 0.7 - 0.2 * at_ }); shock = Math.max(shock, calm ? 0.02 : 0.1 + 0.9 * at_); }
   else if (cue === 'land') { audio?.play('blast', { rate: 0.5, volume: 1.4, wet: 0.8 }); shock = Math.max(shock, calm ? 0.2 : 3); }
-} }).catch(e => { console.warn('Gipsy Danger tidak dimuat:', e); return null; });
+} }).then(j => j.equip(makeKamehameha(j, skillWorld))).catch(e => { console.warn('Gipsy Danger tidak dimuat:', e); return null; }); // skill dipasang di sini: plug n play
 let jaeger = coarse ? null : await makeJaeger(), loadingJaeger = false;
+bindSkills(window, () => jaeger?.active && jaeger.skill ? [jaeger.skill] : []); // Ctrl+1 tahan/lepas, Spasi memperbesar
 const jaegerButton = document.getElementById('jaeger');
 // pemanasan di latar belakang: unduh patung, unggah tekstur satu per frame, kompilasi shader tanpa menahan frame
 // (tanpa ini menekan 6 atau ganti Gipsy pertama kali terasa lag)
@@ -362,6 +374,8 @@ const sunPass = new SunPass();
 composer.addPass(sunPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.45, 1.05);
 composer.addPass(bloom);
+const screenPass = new ScreenPass();
+composer.addPass(screenPass);
 composer.addPass(new OutputPass());
 
 const car = { x: 0, z: 0, heading: 0, speed: 0 };
@@ -689,7 +703,7 @@ renderer.setAnimationLoop(() => {
   follow += ((jag ? jaeger.heading : piloting ? d.heading : car.heading) - follow) * (1 - Math.exp(-3.5 * dt));
   // membidik: badan Gipsy menoleh ke sasaran tapi kamera diam (kalau ikut menoleh, sasarannya bergeser terus dan Gipsy berputar tanpa henti).
   // Selisihnya baru dikembalikan pelan-pelan saat Gipsy berjalan atau terbang lagi.
-  if (jag && jaeger.mode === 'stand' && jaeger.aim > 0.02) { view.yaw -= follow - followed; aimShift += follow - followed; }
+  if (jag && (jaeger.mode === 'stand' || jaeger.mode === 'fly') && (jaeger.aim > 0.02 || jaeger.skill?.busy)) { view.yaw -= follow - followed; aimShift += follow - followed; } // kamera diam, badan yang menoleh ke kursor
   else if (!jag) aimShift = 0;
   else if (Math.hypot(jaeger.vx, jaeger.vz) > 3) { const back = aimShift * (1 - Math.exp(-1.4 * dt)); view.yaw += back; aimShift -= back; }
   drone.visible = !(piloting && fpv);
@@ -706,7 +720,7 @@ renderer.setAnimationLoop(() => {
     camera.position.set(want.x, first ? want.y : THREE.MathUtils.lerp(camera.position.y, want.y, 1 - Math.exp(-8 * dt)), want.z);
     camera.fov += (jag ? 62 + jaeger.power * 8 + jaeger.boost * 22 + jaeger.punch * 38 - jaeger.charge * 8 - camera.fov : piloting ? 55 - camera.fov : 52 + speed * 0.4 + (boost ? 8 : 0) - camera.fov) * Math.min(1, 6 * dt);
     shake = jag ? jaeger.boost * 0.1 + jaeger.punch * 0.9 + (jaeger.mode === 'brace' ? jaeger.power * 0.12 : 0) : piloting ? 0 : speed * 0.0012 + (boost ? 0.06 : 0);
-    camera.lookAt(look.set(focus.x + rnd(-shake, shake), lookY + rnd(-shake, shake), focus.z));
+    camera.lookAt(look.set(focus.x + (jag ? 0 : rnd(-shake, shake)), lookY + rnd(-shake, shake), focus.z));
     if (jag && jaeger.mode === 'fly') camera.rotateZ(-jaeger.bank * 0.32); // cakrawala ikut miring saat menikung
   }
   first = false;
@@ -731,8 +745,9 @@ renderer.setAnimationLoop(() => {
     camera.lookAt(W.lerp(zeusLook, quake.power));
     camera.fov += (70 - camera.fov) * quake.power;
   }
-  if (!(piloting && fpv)) planet.frame(camera, truck, calm); // adegan planet mengambil alih kamera
+  if (!(piloting && fpv)) planet.frame(camera, jag ? jagSubject : truck, calm); // adegan planet mengambil alih kamera
   if (!(piloting && fpv)) abhaya.frame(camera, jag ? jagSubject : truck);       // dan adegan Abhaya Mudra
+  if (jag) jaeger.skill?.frame(camera, dt);                                       // skill karakter (Kamehameha) paling akhir
   // awan setinggi ini tidak muat: sudut pandang melebar dan menengadah, arah kiri-kanan tetap milik pemain
   wide += ((nuke.active && nuke.age < 16 ? 1 : 0) - wide) * (1 - Math.exp(-1.2 * dt));
   nova += ((star.age !== null && star.age < 12 ? 1 : 0) - nova) * (1 - Math.exp(-1.5 * dt));
@@ -742,7 +757,7 @@ renderer.setAnimationLoop(() => {
   shock *= Math.exp(-(nuke.active ? 0.6 : 4) * dt);
   if (!calm && nuke.active) shock = Math.max(shock, 0.28 * Math.max(0, 1 - nuke.age / 14)); // tanah terus bergetar
   const jolt = Math.min(shock, 2.5) * 0.4;
-  camera.position.x += rnd(-jolt, jolt);
+  if (!jag) camera.position.x += rnd(-jolt, jolt); // Gipsy: hanya naik-turun, layar tidak bergoyang ke samping saat menembak
   camera.position.y += rnd(-jolt, jolt);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
@@ -752,7 +767,7 @@ renderer.setAnimationLoop(() => {
   const goal = aimPoint(ray.ray.origin.clone(), ray.ray.direction, heightAt, weapons.barrels, 350);
   const atSun = star.age === null && ray.ray.direction.dot(SUN_DIR) > 0.998 && camera.position.distanceTo(goal) > 340;
   aim.classList.toggle('hot', atSun || weapons.barrels.some(b => !b.dead && Math.hypot(b.x - goal.x, b.y - goal.y, b.z - goal.z) < 0.5));
-  if (jag && jaeger.aim > 0.001) { if (atSun) jaeger.target.copy(jaeger.focus).addScaledVector(SUN_DIR, 1000); else jaeger.target.set(goal.x, goal.y, goal.z); } // bidikan mengikuti kursor
+  if (jag && (jaeger.aim > 0.001 || jaeger.skill?.busy)) { if (atSun) jaeger.target.copy(jaeger.focus).addScaledVector(SUN_DIR, 1000); else jaeger.target.set(goal.x, goal.y, goal.z); } // bidikan mengikuti kursor
   if (jag) { // Gipsy mengangkat lengan dan membidik dulu; pelurunya keluar dari kepalan kanannya sendiri (jaeger.js)
     if (atSun) P.copy(jaeger.focus).addScaledVector(SUN_DIR, 1000); else P.set(goal.x, goal.y, goal.z);
     if (firing) jaeger.fire(P, { toSun: atSun });
@@ -880,9 +895,11 @@ renderer.setAnimationLoop(() => {
   weapons.update(dt, time);
   sky.position.copy(camera.position);
 
-  sun.position.copy(focus).addScaledVector(SUN_DIR, 80);
+  // peta bayangan digeser per teksel saja: kalau ikut bergeser sepersekian teksel tiap frame, tepi bayangan berkedip-kedip
+  const along = (P.copy(focus).dot(shadowRight) / SHADOW_TEXEL), up_ = focus.dot(shadowUp) / SHADOW_TEXEL;
+  sun.target.position.copy(focus).addScaledVector(shadowRight, (Math.round(along) - along) * SHADOW_TEXEL).addScaledVector(shadowUp, (Math.round(up_) - up_) * SHADOW_TEXEL);
+  sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 80);
   sun.position.y += 16; // sedikit lebih tinggi dari matahari di langit supaya bayangan tidak kepanjangan
-  sun.target.position.copy(focus);
 
   sunScreen.copy(camera.position).addScaledVector(SUN_DIR, 100).project(camera);
   const u = sunPass.uniforms;
@@ -893,12 +910,16 @@ renderer.setAnimationLoop(() => {
   audio?.update(car.speed, !!(ctl.up || ctl.down), boost, !!car.airborne, !car.airborne && heightAt(car.x, car.z) < waterAt(car.x, car.z));
   audio?.drone(rpm, camera.position.distanceTo(drone.position));
   const text = jag
-    ? `GIPSY DANGER · ${{ stand: jaeger.aim > 0.3 ? 'membidik' : 'siap', brace: 'mengumpulkan tenaga', launch: 'LEPAS LANDAS', fly: jaeger.charge > 0.3 ? 'mengumpulkan tenaga' : jaeger.boost > 0.5 ? 'TURBO' : 'terbang', land: 'mendarat', touch: 'mendarat', rag: 'TERPENTAL', getup: 'bangkit' }[jaeger.mode]} · tinggi ${Math.max(0, jaeger.y - heightAt(jaeger.x, jaeger.z)).toFixed(0)} m · ${Math.round(Math.hypot(jaeger.vx, jaeger.vy, jaeger.vz) * 3.6)} km/j\n${jaeger.mode === 'stand' ? 'W/S: jalan · Shift: lari · A/D: belok · Spasi: lepas landas · Klik: tembak' : 'W/S: maju/mundur · A/D: putar · Spasi/X: naik/turun · Shift: turbo · X dekat tanah: mendarat'} · Q/E/drag: kamera · 1-6: bencana · J: keluar`
+    ? `GIPSY DANGER · ${{ stand: jaeger.aim > 0.3 ? 'membidik' : 'siap', brace: 'mengumpulkan tenaga', launch: 'LEPAS LANDAS', fly: jaeger.charge > 0.3 ? 'mengumpulkan tenaga' : jaeger.boost > 0.5 ? 'TURBO' : 'terbang', land: 'mendarat', touch: 'mendarat', rag: 'TERPENTAL', getup: 'bangkit' }[jaeger.mode]} · tinggi ${Math.max(0, jaeger.y - heightAt(jaeger.x, jaeger.z)).toFixed(0)} m · ${Math.round(Math.hypot(jaeger.vx, jaeger.vy, jaeger.vz) * 3.6)} km/j\n${jaeger.mode === 'stand' ? (jaeger.skill?.busy ? `KAMEHAMEHA · ${{ charge: 'ka-me-ha-me…', fire: 'HAAA!', end: 'selesai', idle: '' }[jaeger.skill.phase]} · lepas 1: tembak · Spasi (1 masih ditahan): perbesar` : 'W/S: jalan · Shift: lari · A/D: belok · Spasi: lepas landas · Klik: tembak · Ctrl+1: Kamehameha') : 'W/S: maju/mundur · A/D: putar · Spasi/X: naik/turun · Shift: turbo · X dekat tanah: mendarat'} · Q/E/drag: kamera · 1-6: bencana · J: keluar`
     : piloting
     ? `DRONE · tinggi ${Math.max(0, d.y - ground2 - DRONE.skid).toFixed(0)} m · ${Math.round(Math.hypot(d.vx, d.vz) * 3.6)} km/j · jarak ${Math.hypot(d.x - car.x, d.z - car.z).toFixed(0)} m · baterai ${Math.ceil(d.battery)}%${d.rth ? ' · PULANG OTOMATIS' : d.battery <= DRONE.lowBattery ? ' · BATERAI LEMAH' : ''}\nSpasi/X: naik/turun · W/S: maju/mundur · A/D: putar · Z/C: geser · Shift: sport · R: pulang · F: kamera FPV · Q/E/drag: lihat · Klik: roket · G: nuklir · 1-6: bencana · bidik matahari! · V: truk`
     : `TRUK · ${Math.round(speed * 3.6)} km/j\nWASD: setir · Spasi: rem · Shift: NOS · Shift+Spasi: terbang · Q/E/drag: kamera · Klik: roket · G: nuklir · 1-6: bencana · bidik matahari! · V: drone`;
   const shown = handheld.matches ? text.split('\n')[0] : text; // di HP daftar tombol keyboard tidak perlu
   if (hud.textContent !== shown) hud.textContent = shown;
+  const sp = screenPass.uniforms; // efek layar dari skill
+  sp.chroma.value = screenState.chroma; sp.vignette.value = screenState.vignette; sp.lines.value = calm ? 0 : screenState.lines;
+  sp.center.value.copy(screenState.center); sp.wave.value.copy(screenState.wave); sp.time.value = time; sp.aspect.value = camera.aspect;
+  screenPass.enabled = screenState.chroma + screenState.vignette + screenState.lines + screenState.wave.w > 0.002;
   renderer.info.reset();
   // langit sudah jadi galaksi: tanpa kabut dan tanpa sinar matahari
   scene.fog.density = 0.0038 * (1 - planet.space) * (1 - 0.65 * heaven);
@@ -912,7 +933,9 @@ renderer.setAnimationLoop(() => {
   if (now - since > 1500) {
     const rate = frames * 1000 / (now - since), next = nextRatio(rate, ratio, maxRatio);
     if (nukePass.enabled) nukePass.scale = THREE.MathUtils.clamp(nukePass.scale * (rate < 45 ? 0.88 : rate > 57 ? 1.06 : 1), 0.32, 0.55);
-    if (next !== ratio) { ratio = next; renderer.setPixelRatio(ratio); composer.setPixelRatio(ratio); }
+    // tiap ganti resolusi semua render target dibuat ulang (bisa terlihat sebagai kedip gelap): setelah pernah turun, jangan naik lagi
+    if (next < ratio) lowered = now;
+    if (next !== ratio && (next < ratio || lowered < 0)) { ratio = next; renderer.setPixelRatio(ratio); composer.setPixelRatio(ratio); }
     frames = 0; since = now;
   }
 });

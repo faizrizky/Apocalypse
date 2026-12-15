@@ -2,8 +2,9 @@
 import { engineRpm, TOP } from './drive.js';
 
 const BASE_RPM = 1000;
-const LAZY = ['theme']; // 5,8 MB: jangan dimuat di HP kalau Abhaya Mudra tidak dipakai
-const SAMPLES = { rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3', rocket: 'rocket-launch.mp3' };
+const MASTER = 1.5; // 3x lebih keras dari sebelumnya (0,5)
+const LAZY = ['theme', 'kameVoice', 'kamePower', 'ultra']; // 5,8 MB: jangan dimuat di HP kalau Abhaya Mudra tidak dipakai
+const SAMPLES = { rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3', rocket: 'rocket-launch.mp3', kameVoice: 'kame-voice.m4a', kamePower: 'kame-power.mp3', ultra: 'ultra-instinct.m4a' };
 
 // V8 diesel: 8 ledakan per 2 putaran, tiap silinder sedikit beda supaya "bergelombang"
 export function engineSamples(rate) {
@@ -27,8 +28,11 @@ export function engineSamples(rate) {
 export function makeAudio() {
   const ctx = new AudioContext();
   const master = ctx.createGain();
-  master.gain.value = 0.5;
-  master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
+  master.gain.value = MASTER;
+  // pembatas puncak, bukan pemampat berat: kompresor bawaan (ambang -24 dB, rasio 12) membuat semua suara kecil
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -6; limiter.knee.value = 6; limiter.ratio.value = 4; limiter.attack.value = 0.003; limiter.release.value = 0.25;
+  master.connect(limiter).connect(ctx.destination);
 
   const gain = (value, to = master) => {
     const g = ctx.createGain();
@@ -141,7 +145,7 @@ export function makeAudio() {
   })();
   const playing = new Set();
   // putar rekaman; rate < 1 = lebih berat dan lambat, wet = porsi gema
-  const play = (name, { volume = 1, rate = 1, delay = 0, wet = 0, length, loop = false, reverse = false, offset = 0, loopStart, loopEnd } = {}) => {
+  const play = (name, { volume = 1, rate = 1, delay = 0, wet = 0, length, loop = false, reverse = false, offset = 0, loopStart, loopEnd, until } = {}) => {
     if (!buffers[name]) return;
     const source = ctx.createBufferSource(), g = gain(volume), start = ctx.currentTime + delay;
     source.buffer = reverse ? backwards(name) : buffers[name];
@@ -152,7 +156,7 @@ export function makeAudio() {
     const send = ctx.createGain();
     send.gain.value = wet;
     g.connect(send).connect(hall);
-    source.start(start, offset);
+    if (until) source.start(start, offset, (until - offset) / rate); else source.start(start, offset); // until: berhenti tepat di detik ini dalam rekaman
     if (length) { g.gain.setValueAtTime(volume, start + length * 0.7); g.gain.linearRampToValueAtTime(0, start + length); source.stop(start + length); }
     playing.add(source);
     source.onended = () => { playing.delete(source); g.disconnect(); send.disconnect(); };
@@ -163,7 +167,7 @@ export function makeAudio() {
       g.gain.setValueAtTime(g.gain.value, t);
       g.gain.linearRampToValueAtTime(0, t + fade);
       try { source.stop(t + fade + 0.02); } catch { /* sudah selesai */ }
-    } };
+    }, level(v) { g.gain.setTargetAtTime(v, ctx.currentTime, 0.12); } };
   };
   return {
     play,
@@ -325,7 +329,7 @@ export function makeAudio() {
     },
     toggle() {
       const muted = master.gain.value > 0;
-      master.gain.value = muted ? 0 : 0.5;
+      master.gain.value = muted ? 0 : MASTER;
       return muted;
     },
     resume: () => ctx.resume(),

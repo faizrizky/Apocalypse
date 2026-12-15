@@ -82,7 +82,8 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   for (const m of [fireball, ring, column]) { m.visible = false; m.layers.set(1); m.frustumCulled = false; scene.add(m); }
 
   // ---- keadaan ----
-  const self = { root, active: false, mode: 'hidden', heading: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, power: 0, boost: 0, charge: 0, punch: 0, aim: 0, bank: 0, focus: new THREE.Vector3(), target: new THREE.Vector3() };
+  // host skill (lihat skill.js): rig, ukuran, hentakan pegas, slot skill
+  const self = { rig, hip: HIP, scale: S, skill: null, kick: o => springs.kick(o), root, active: false, mode: 'hidden', heading: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, power: 0, boost: 0, charge: 0, punch: 0, aim: 0, bank: 0, focus: new THREE.Vector3(), target: new THREE.Vector3() };
   let yawRate = 0, phase = 0, walkV = 0, boostK = 0, windup = 0, boom = -9, thrustLoop = null, recoil = 0, aimHold = 0, aimAge = 0, speedWas = 0, surge = 0;
   const queue = [], done = new Set(), steps = [0, 0], want = pose(), tmp = pose(), from = pose(), aimDir = new THREE.Vector3(0, 0, 1);
   const P = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M = new THREE.Matrix4();
@@ -98,7 +99,8 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     springs.x.set(STAND); springs.v.fill(0);
     to('stand');
   };
-  self.leave = () => { if (self.mode === 'stand') self.active = false; };
+  self.leave = () => { if (self.mode === 'stand' && !self.skill?.busy) self.active = false; };
+  self.equip = skill => { self.skill = skill; return self; };
   self.takeoff = () => { if (self.mode === 'stand') { to('brace'); onCue('prep'); } };
 
   // ---- menembak: angkat lengan dan bidik dulu, baru peluru keluar dari kepalan kanan ----
@@ -369,6 +371,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   // ---- langkah per frame ----
   self.update = (dt, input, time) => {
     if (self.mode === 'hidden' || dt <= 0) return;
+    if (self.skill?.busy) input = {}; // skill sedang dipakai: jalan dan lepas landas dikunci
     self.t += dt;
     const t = self.t, noise = (f, o) => Math.sin(time * f + o) * 0.6 + Math.sin(time * f * 1.73 + o * 2.1) * 0.4;
     let hands = 0, feet = 0, loose = 0, stiff = 1;
@@ -520,19 +523,22 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       }
     }
 
+    if (self.mode === 'stand' || self.mode === 'fly') self.skill?.pose(want, dt, time); // skill bisa di tanah atau sambil melayang
     if (self.mode !== 'rag') springs.step(want, dt, { loose, stiff });
     self.bank = springs.x[C.br];
     root.position.set(self.x, self.y, self.z);
     root.rotation.y = self.heading;
     const s = Math.sin(self.heading), c = Math.cos(self.heading);
     const drop = airborne() || self.mode === 'rag' ? null : (side, x, z) => clamp((floorAt(self.x + (c * x + s * z) * S, self.z + (c * z - s * x) * S) - self.y) / S, -9, 9); // telapak mengikuti kontur pasir
-    rig.apply(springs.x, lean, { drop, aim: self.aim > 0.001 ? { k: self.aim, dir: aimDir } : null });
+    rig.apply(springs.x, lean, { drop, aim: self.aim > 0.001 ? { k: self.aim, dir: aimDir } : null, reach: self.mode === 'stand' || self.mode === 'fly' ? self.skill?.reach : null });
     root.updateMatrixWorld(true);
+    self.skill?.update(dt, time);
 
     if (queue.length && self.aim > 0.86 && aimAge > 0.22) { shootNow(); aimHold = Math.max(aimHold, 1.2); }
 
     // semburan
     const ground = floorAt(self.x, self.z);
+    if (self.skill?.busy) { hands = 0; feet = Math.min(feet, 0.55); } // tangan dipakai skill: api tangan padam, kaki tetap menahan melayang
     for (const n of nozzles) { n.power = approach(n.power, n.kind === 'hand' ? hands : feet, 14, dt); jet(dt, n, ground); }
     self.power = Math.max(nozzles[0].power, nozzles[2].power);
     muzzle = approach(muzzle, 0, 12, dt);

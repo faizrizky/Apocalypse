@@ -31,11 +31,39 @@ const { lerp, smoothstep, randFloat: rand } = THREE.MathUtils;
 export const OASIS = { x: 22, z: 55 };
 export const WATER_Y = -1.1;
 
+// parit bekas sinar (Kamehameha): segmen di tanah dengan penampang huruf U. Ikut heightAt, jadi truk dan Gipsy benar-benar masuk ke dalamnya.
+export const SCARS = Array.from({ length: 8 }, () => ({ ax: 0, az: 0, bx: 0, bz: 0, width: 1, depth: 0, heat: 0 }));
+export const SCAR = { scarA: { value: SCARS.map(() => new THREE.Vector4()) }, scarB: { value: SCARS.map(() => new THREE.Vector4()) } };
+export function scarDepth(x, z) {
+  let deepest = 0;
+  for (const s of SCARS) {
+    if (s.depth <= 0) continue;
+    const abx = s.bx - s.ax, abz = s.bz - s.az, t = Math.max(0, Math.min(1, ((x - s.ax) * abx + (z - s.az) * abz) / Math.max(abx * abx + abz * abz, 1e-3)));
+    const dx = x - s.ax - abx * t, dz = z - s.az - abz * t, k = 1 - (dx * dx + dz * dz) / (s.width * s.width);
+    if (k > 0) deepest = Math.max(deepest, s.depth * Math.sqrt(k));
+  }
+  return deepest;
+}
+export const syncScars = () => SCARS.forEach((s, i) => { SCAR.scarA.value[i].set(s.ax, s.az, s.bx, s.bz); SCAR.scarB.value[i].set(s.width, s.depth, s.heat, 0); });
+const SCAR_GLSL = `
+uniform vec4 scarA[8], scarB[8];
+float scarDepth(vec2 p, out float heat){
+  float deepest = 0.; heat = 0.;
+  for (int i = 0; i < 8; i++) {
+    vec4 a = scarA[i], b = scarB[i];
+    if (b.y <= 0.) continue;
+    vec2 ab = a.zw - a.xy; float t = clamp(dot(p - a.xy, ab) / max(dot(ab, ab), 1e-3), 0., 1.);
+    vec2 d = p - a.xy - ab * t; float k = 1. - dot(d, d) / (b.x * b.x);
+    if (k > 0.) { deepest = max(deepest, b.y * sqrt(k)); heat = max(heat, b.z * smoothstep(0., .7, k)); }
+  }
+  return deepest;
+}`;
+
 export function heightAt(x, z) {
   const dunes = noise.noise(x / 90, z / 60, 0.5) * 12 + noise.noise(x / 28, z / 24, 3.5) * 2.5 + noise.noise(x / 7, z / 4, 7.5) * 0.25;
   const d = Math.hypot(x - OASIS.x, z - OASIS.z);
   const basin = -2.5 + Math.min(d / 18, 1.3) ** 2 * 2;
-  return lerp(basin, dunes, smoothstep(d, 18, 45));
+  return lerp(basin, dunes, smoothstep(d, 18, 45)) - scarDepth(x, z);
 }
 
 export function makeSky() {
@@ -121,20 +149,22 @@ export function makeGround() {
   const dry = new THREE.Color(0xd98d4e), pale = new THREE.Color(0xf0b473), wet = new THREE.Color(0x5a3b24), c = new THREE.Color();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, normalMap: rippleMap(70), normalScale: new THREE.Vector2(0.45, 0.45) });
   mat.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, BLAST, QUAKE);
+    Object.assign(shader.uniforms, BLAST, QUAKE, SCAR);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
-      varying vec3 vGround; varying float vDeep, vDrop; ${QUAKE_GLSL}`)
+      varying vec3 vGround; varying float vDeep, vDrop, vScarHeat; ${QUAKE_GLSL} ${SCAR_GLSL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vGround = position;
       vec2 q = quake(position.xz);
       transformed.y += q.x;
       vDeep = q.y; vDrop = max(-q.x, 0.);
+      float scar = scarDepth(position.xz, vScarHeat); // parit kamehameha: dindingnya memakai warna batuan jurang
+      transformed.y -= scar; vDrop = max(vDrop, scar * 1.6);
       // tonjolan dan ceruk batu di dinding jurang (hanya tampilan)
       transformed.xz += vec2(-quakeFault.w, quakeFault.z) * sin(vDrop * .33 + (position.x + position.z) * .19) * 3.5 * smoothstep(4., 16., vDrop) * (1. - smoothstep(44., 56., vDrop));`)
       // kabut ketinggian jangan menumpuk di dalam jurang, nanti dindingnya pucat
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n vFogRel.y += vDrop;\n#endif');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vGround; varying float vDeep, vDrop; uniform vec3 quakeWave, blastOrigin; uniform vec4 quakeFault; uniform float quakeReach, quakeCrack, quakeChaos; uniform float blastAge, ruin, char, wet;
+      varying vec3 vGround; varying float vDeep, vDrop, vScarHeat; uniform vec3 quakeWave, blastOrigin; uniform vec4 quakeFault; uniform float quakeReach, quakeCrack, quakeChaos; uniform float blastAge, ruin, char, wet;
       float gh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5); }
       float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(gh(i),gh(i+vec2(1,0)),f.x), mix(gh(i+vec2(0,1)),gh(i+1.),f.x), f.y); }`)
@@ -173,6 +203,10 @@ export function makeGround() {
         web *= smoothstep(.3, .65, gn(vGround.xz * .045 + 3.));
         diffuseColor.rgb *= 1. - .85 * min(1., web * 1.6) * quakeWave.z;
         totalEmissiveRadiance += vec3(4.5, .8, .05) * web * quakeWave.z * (.7 + .3 * sin(quakeWave.x * 5. + vGround.x));
+      }
+      if (vScarHeat > .01) { // parit kamehameha: pasir meleleh jadi kaca, pijar biru-putih lalu jingga saat mendingin
+        float glass = gn(vGround.xz * .7) * .6 + gn(vGround.xz * 2.3) * .4;
+        totalEmissiveRadiance += mix(vec3(2.2, .7, .12), vec3(1.4, 2.4, 3.4), smoothstep(.6, 1., vScarHeat)) * vScarHeat * (.35 + .65 * glass) * 1.4;
       }
       if (vDeep > .02) { // urat magma di dinding, sungai lava di dasar
         float molten = gn(vGround.xz * .22 + vec2(quakeWave.x * .5, 0.)) * .65 + gn(vGround.xz * .9 - quakeWave.x * .8) * .35;
