@@ -2,7 +2,7 @@
 import { engineRpm, TOP } from './drive.js';
 
 const BASE_RPM = 1000;
-const SAMPLES = { rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav' };
+const SAMPLES = { rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3' };
 
 // V8 diesel: 8 ledakan per 2 putaran, tiap silinder sedikit beda supaya "bergelombang"
 export function engineSamples(rate) {
@@ -186,6 +186,8 @@ export function makeAudio() {
     // ledakan: dentum sub turun nada + letupan noise yang meredup; makin jauh makin teredam
     boom(distance) {
       const near = 25 / (25 + distance), now = ctx.currentTime;
+      // rekaman ledakan besar; makin jauh makin pelan dan sedikit lebih berat. Sintesis di bawah hanya cadangan sebelum file termuat
+      if (buffers.massive) return play('massive', { volume: 0.35 + 3.2 * near, rate: 0.92 + Math.random() * 0.16 - 0.15 * (1 - near), wet: 0.3 * (1 - near) });
       const g = gain(0), low = filter('lowpass', 300 + 2500 * near, 0.7, g);
       g.gain.setValueAtTime(1.6 * near + 0.15, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
@@ -203,6 +205,7 @@ export function makeAudio() {
       source.onended = () => g.disconnect();
     },
     launch() {
+      if (buffers.missile) return play('missile', { volume: 1.6, rate: 0.97 + Math.random() * 0.06 }); // rekaman peluncuran; sintesis di bawah cadangan
       const now = ctx.currentTime, g = gain(0), band = filter('bandpass', 1400, 1.2, g);
       g.gain.setValueAtTime(0.5, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
