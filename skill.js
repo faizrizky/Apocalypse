@@ -59,5 +59,6 @@ export function skillSet(list) {
   set.frame = (camera, dt) => { for (const s of list) s.frame?.(camera, dt); };
   set.hud = () => set.active?.hud?.() ?? '';
   set.reset = () => list.forEach(s => s.reset?.());
+  set.kill = () => { list.forEach(s => s.kill?.()); pick(); };
   return set;
 }

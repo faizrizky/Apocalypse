@@ -153,7 +153,10 @@ export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun, l
     fire.update(time); smoke.update(time); sparks.update(time);
   }
 
-  return { shoot, meteor, explode, update, barrels };
+  // kembali ke menu: peluru yang masih terbang dan desingnya ikut hilang
+  const clear = () => { for (const r of rockets.items) { r.visible = false; r.userData.sound?.stop(0.2); r.userData.sound = null; } };
+
+  return { shoot, meteor, explode, update, clear, barrels };
 }
 
 const scorchMap = (() => {

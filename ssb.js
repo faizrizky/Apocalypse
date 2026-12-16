@@ -213,6 +213,17 @@ export function makeSuperSaiyanBlue(host, world) {
     voice?.stop(0.3); voice = null; music?.stop(1.5); music = null; hum?.stop(1.2); hum = null; host.music = null; self.phase = 'down'; audio()?.dim(1);
   };
   self.reset = () => { scar = null; };
+  // kembali ke menu: karakter berhenti di-update, jadi aura, batu, cahaya, dan rambut biru dimatikan seketika
+  self.kill = () => {
+    self.cancel();
+    self.phase = 'idle'; self.blue = self.busy = false; paintHair(false);
+    aura = pillarK = burstK = flashK = enter = cam = 0; ringT = 9;
+    for (const m of [...parts, ...shells.map(s => s.m), rocks, arcs]) m.visible = false;
+    for (const r of rockS) r.state = 'off';
+    for (const s of shardS) s.age = 9;
+    light.intensity = 0; sparks.update(1e9); glow.update(1e9);
+    Object.assign(world.screen, { chroma: 0, vignette: 0, lines: 0, dim: 0 }); world.screen.wave.w = 0;
+  };
 
   // ---- pose ----
   self.pose = (want, dt, time) => {

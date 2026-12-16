@@ -220,6 +220,16 @@ export function makeKamehameha(host, world) {
   };
   self.cancel = () => { go('cancel'); hideAll(); };
   self.reset = () => { scar = null; }; // R: parit dikembalikan oleh dunia, jangan digali lagi
+  // kembali ke menu: karakter berhenti di-update, jadi tidak boleh ada yang menunggu memudar (cancel saja menyisakan musik dan efek)
+  self.kill = () => {
+    self.cancel();
+    for (const s of Object.values(snd)) s?.stop?.(0.3);
+    snd.music = null; audio()?.dim(1);
+    sparks.update(1e9); mist.update(1e9); // partikel dianggap sudah habis umurnya
+    for (const b of blasts) b.age = 9;
+    for (const r of swirls) r.age = 9;
+    shockT = 9; flashK = cam = enter = fireK = charge = big = bigTarget = 0; self.busy = false; self.reach = null; self.phase = 'idle';
+  };
 
   // ---- pose (dipanggil karakter sebelum pegas) ----
   const keyVec = (keys, k, out) => { // titik kunci [[detik, Vector3]] disambung halus
