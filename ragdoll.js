@@ -42,7 +42,8 @@ export function makeBody({ points, radius, links, mins = [], maxs = [], gravity 
         body.shape?.(p);
       }
       for (let i = 0; i < n; i++) {
-        p[i][0] = Math.max(-limit, Math.min(limit, p[i][0])); p[i][2] = Math.max(-limit, Math.min(limit, p[i][2]));
+        const lim = typeof limit === 'function' ? limit() : limit; // limit boleh fungsi: batas peta berubah saat ganti peta
+        p[i][0] = Math.max(-lim, Math.min(lim, p[i][0])); p[i][2] = Math.max(-lim, Math.min(lim, p[i][2]));
         const floor = groundAt(p[i][0], p[i][2]) + radius[i], into = v[i][1];
         const touch = p[i][1] < floor;
         if (touch) p[i][1] = floor;

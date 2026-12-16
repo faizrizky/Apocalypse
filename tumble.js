@@ -7,7 +7,7 @@ const { smoothstep } = THREE.MathUtils;
 
 // size = setengah ukuran kotak, lift = tinggi pusat kotak di atas titik asal model
 export function makeTumbler({ size, lift, groundAt, gravity = 15, bounce = 0.3, friction = 0.35 }) {
-  const box = makeBox(...size, { gravity, bounce, friction, limit: LIMIT });
+  const box = makeBox(...size, { gravity, bounce, friction, limit: () => LIMIT });
   const self = { active: false, position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), heading: 0, hit: 0 };
   const V = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), fromP = new THREE.Vector3(), fromQ = new THREE.Quaternion();
   let age = 0, righting = -1;

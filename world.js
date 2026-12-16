@@ -7,7 +7,7 @@ import { SUN_DIR, SKY, BLAST, QUAKE } from './atmosphere.js';
 import { SHOCK_SPEED, CHASM } from './drive.js';
 
 // sama dengan quakeOffset() di drive.js; hasil: (tinggi tambahan, seberapa dalam jurang 0..1)
-const QUAKE_GLSL = `
+export const QUAKE_GLSL = `
 uniform vec3 quakeWave; uniform vec4 quakeFault; uniform float quakeReach;
 float qsoft(float a, float b, float x){ return smoothstep(a, b, x); }
 vec2 quake(vec2 p){
@@ -59,7 +59,10 @@ float scarDepth(vec2 p, out float heat){
   return deepest;
 }`;
 
+// peta aktif: 'desert' (bawaan) atau 'city' (city.js memasang fungsi tinggi tanahnya di MAP.ground)
+export const MAP = { id: 'desert', ground: null };
 export function heightAt(x, z) {
+  if (MAP.ground) return MAP.ground(x, z) - scarDepth(x, z);
   const dunes = noise.noise(x / 90, z / 60, 0.5) * 12 + noise.noise(x / 28, z / 24, 3.5) * 2.5 + noise.noise(x / 7, z / 4, 7.5) * 0.25;
   const d = Math.hypot(x - OASIS.x, z - OASIS.z);
   const basin = -2.5 + Math.min(d / 18, 1.3) ** 2 * 2;
@@ -71,7 +74,7 @@ export function makeSky() {
     side: THREE.BackSide, depthWrite: false,
     uniforms: SKY,
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `uniform vec3 sunDir; uniform float day, sunSize, ring, ember, doom, time, storm, bolt, heaven; varying vec3 d;
+    fragmentShader: `uniform vec3 sunDir; uniform float day, sunSize, ring, ember, doom, time, storm, bolt, heaven, morning; varying vec3 d;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5); }
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+1.),f.x), f.y); }
@@ -88,6 +91,17 @@ export function makeSky() {
         float star = step(.996, h(id.xy + id.z * 37.)) * smoothstep(.35, 0., length(fract(cell) - .5)) * smoothstep(.02, .2, v.y);
         vec3 night = mix(vec3(.022,.026,.06), vec3(.004,.005,.018), smoothstep(0., .5, y)) + vec3(.8,.9,1.1) * star;
         c = mix(night, c, day);
+        if (morning > 0.) {  // pagi cerah: biru bersih, cumulus putih yang berarak ditiup angin, cahaya hangat di arah matahari
+          vec3 sk = mix(vec3(.84, .91, .97), vec3(.44, .67, .95), smoothstep(0., .22, y));
+          sk = mix(sk, vec3(.17, .40, .84), smoothstep(.18, .85, y));
+          sk += vec3(1., .85, .6) * (pow(s, 5.) * .32 + pow(s, 40.) * .5);
+          vec2 q = v.xz / (y + .28) * vec2(1.15, 1.7) + vec2(time * .018, time * .006);
+          float cl = n(q + n(q * 2.1) * .9) * .55 + n(q * 3.3) * .3 + n(q * 8.) * .15;
+          float cover = smoothstep(.5, .74, cl) * smoothstep(.015, .14, y);
+          vec3 cc = mix(vec3(.66, .73, .84), vec3(1., .99, .96), smoothstep(.55, .92, cl)) * (.92 + .22 * pow(s, 2.));
+          sk = mix(sk, cc, cover * .9);
+          c = mix(c, sk, morning * day);
+        }
         if (doom > 0.) {  // langit kiamat: awan jelaga bergulung dengan celah merah menyala
           vec2 q = v.xz / (y + .18) * 1.3 + vec2(time * .05, time * .02);
           float churn = n(q + n(q * 1.7 + time * .08) * 1.4) * .6 + n(q * 3.1) * .28 + n(q * 7.3) * .12;
@@ -144,88 +158,91 @@ function rippleMap(repeat) {
   return tex;
 }
 
+// shader tanah bersama (tanah gurun, tanah kota, jalan): gempa, parit kamehameha, ledakan nuklir, dan retakan menempel di sini
+export const groundShader = shader => {
+  Object.assign(shader.uniforms, BLAST, QUAKE, SCAR);
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
+    varying vec3 vGround; varying float vDeep, vDrop, vScarHeat; ${QUAKE_GLSL} ${SCAR_GLSL}`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+    vGround = position;
+    vec2 q = quake(position.xz);
+    transformed.y += q.x;
+    vDeep = q.y; vDrop = max(-q.x, 0.);
+    float scar = scarDepth(position.xz, vScarHeat); // parit kamehameha: dindingnya memakai warna batuan jurang
+    transformed.y -= scar; vDrop = max(vDrop, scar * 1.6);
+    // tonjolan dan ceruk batu di dinding jurang (hanya tampilan)
+    transformed.xz += vec2(-quakeFault.w, quakeFault.z) * sin(vDrop * .33 + (position.x + position.z) * .19) * 3.5 * smoothstep(4., 16., vDrop) * (1. - smoothstep(44., 56., vDrop));`)
+    // kabut ketinggian jangan menumpuk di dalam jurang, nanti dindingnya pucat
+    .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n vFogRel.y += vDrop;\n#endif');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+    varying vec3 vGround; varying float vDeep, vDrop, vScarHeat; uniform vec3 quakeWave, blastOrigin; uniform vec4 quakeFault; uniform float quakeReach, quakeCrack, quakeChaos; uniform float blastAge, ruin, char, wet;
+    float gh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5); }
+    float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+      return mix(mix(gh(i),gh(i+vec2(1,0)),f.x), mix(gh(i+vec2(0,1)),gh(i+1.),f.x), f.y); }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+    float gd = distance(vGround.xz, blastOrigin.xz), front = blastAge * ${SHOCK_SPEED.toFixed(1)};
+    float charred = char * ruin * (1. - smoothstep(front - 25., front, gd)) * (1. - smoothstep(130., 330., gd + gn(vGround.xz * .06) * 70.));
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.13, .085, .075), charred);
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .45, .55), wet);
+    if (vDrop > 1.5) { // dinding jurang: lapisan batuan
+      float y = vGround.y - vDrop, band = gn(vec2(y * .45, 3.)) * .7 + gn(vec2(y * 1.7, vGround.x * .08)) * .3;
+      vec3 rock = mix(vec3(.018, .01, .008), vec3(.13, .055, .028), band) * (1. - .7 * smoothstep(8., 40., vDrop));
+      diffuseColor.rgb = mix(diffuseColor.rgb, rock, smoothstep(1.5, 6., vDrop));
+    }`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    if (vDrop > 1.5) normal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= mix(1., .32, wet);')
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    if (quakeCrack > 0.) { // retakan utama yang memanjang, dengan cabang-cabang rambut
+      vec2 rel = vGround.xz - quakeFault.xy;
+      float u = dot(rel, quakeFault.zw);
+      float v = rel.y * quakeFault.z - rel.x * quakeFault.w - (sin(u * .045) * 14. + sin(u * .13) * 5. + sin(u * .37) * sin(u * .083) * 4.);
+      float jag = (gn(vec2(u * .9, 1.)) - .5) * 1.6 + (gn(vec2(u * 3.1, 5.)) - .5) * .6;
+      float tip = 1. - smoothstep(quakeReach - 30., quakeReach, abs(u));
+      float width = (.45 + 1.3 * gn(vec2(u * .12, 9.))) * (1. + 2.5 * quakeWave.z) * tip;
+      float main_ = (1. - smoothstep(width * .6, width + .12, abs(v + jag))) * step(.01, tip);
+      float limb = abs(gn(vGround.xz * .23 + 4.) - .5);
+      float hair = (1. - smoothstep(0., .022, limb)) * (1. - smoothstep(2., 6. + 30. * quakeWave.z + 40. * quakeChaos, abs(v))) * tip;
+      float line = max(main_, hair * .8) * quakeCrack;
+      diffuseColor.rgb *= 1. - .93 * line;
+      float pulse = .6 + .4 * sin(quakeWave.x * 4. - abs(u) * .15);
+      totalEmissiveRadiance += vec3(3.2, .55, .03) * line * pulse * (.3 + .9 * quakeWave.z + quakeChaos);
+    }
+    if (quakeWave.z > 0.) {
+      vec2 qp = vGround.xz * .11 + vec2(gn(vGround.xz * .35), gn(vGround.xz * .35 + 7.)) * .9;
+      float web = 1. - smoothstep(0., .025 + .02 * quakeWave.z, abs(gn(qp) - .5));
+      web *= smoothstep(.3, .65, gn(vGround.xz * .045 + 3.));
+      diffuseColor.rgb *= 1. - .85 * min(1., web * 1.6) * quakeWave.z;
+      totalEmissiveRadiance += vec3(4.5, .8, .05) * web * quakeWave.z * (.7 + .3 * sin(quakeWave.x * 5. + vGround.x));
+    }
+    if (vScarHeat > .01) { // parit kamehameha: pasir meleleh jadi kaca, pijar biru-putih lalu jingga saat mendingin
+      float glass = gn(vGround.xz * .7) * .6 + gn(vGround.xz * 2.3) * .4;
+      totalEmissiveRadiance += mix(vec3(2.2, .7, .12), vec3(1.4, 2.4, 3.4), smoothstep(.6, 1., vScarHeat)) * vScarHeat * (.35 + .65 * glass) * 1.4;
+    }
+    if (vDeep > .02) { // urat magma di dinding, sungai lava di dasar
+      float molten = gn(vGround.xz * .22 + vec2(quakeWave.x * .5, 0.)) * .65 + gn(vGround.xz * .9 - quakeWave.x * .8) * .35;
+      float seam = 1. - smoothstep(0., .045, abs(gn(vec2((vGround.x + vGround.z) * .16, (vGround.y - vDrop) * .3)) - .5));
+      totalEmissiveRadiance += vec3(5., 1., .04) * seam * smoothstep(10., 40., vDrop) * .45 * (.7 + .3 * sin(quakeWave.x * 4. + vGround.x));
+      totalEmissiveRadiance += vec3(1.6, .16, 0.) * smoothstep(.55, 1., vDeep) * .12;
+      totalEmissiveRadiance += mix(vec3(.5, .02, 0.), vec3(7., 1.8, .08), smoothstep(.45, .75, molten)) * smoothstep(44., 55., vDrop);
+    }
+    if (charred > .01) {
+      // dua lapis noise: retakan tipis bercabang yang hanya menyala di petak-petak tertentu
+      vec2 gp = vGround.xz * .5 + vec2(gn(vGround.xz * 1.3), gn(vGround.xz * 1.3 + 9.)) * .8;
+      float crack = 1. - smoothstep(0., .03, abs(gn(gp) - .5));
+      crack = max(crack, .7 * (1. - smoothstep(0., .022, abs(gn(gp * 2.7 + 4.) - .5))));
+      crack *= smoothstep(.35, .75, gn(vGround.xz * .07));
+      float hot = charred * exp(-blastAge / 16.);
+      totalEmissiveRadiance += vec3(4., .7, .06) * crack * hot * (1. - smoothstep(30., 190., gd));
+      totalEmissiveRadiance += vec3(3., .5, .06) * hot * exp(-blastAge / 5.) * (1. - smoothstep(0., 70., gd));
+    }`);
+};
+
 export function makeGround() {
   const CHUNKS = 8, SIZE = 600 / CHUNKS, SEG = 64;
   const dry = new THREE.Color(0xd98d4e), pale = new THREE.Color(0xf0b473), wet = new THREE.Color(0x5a3b24), c = new THREE.Color();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, normalMap: rippleMap(70), normalScale: new THREE.Vector2(0.45, 0.45) });
-  mat.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, BLAST, QUAKE, SCAR);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
-      varying vec3 vGround; varying float vDeep, vDrop, vScarHeat; ${QUAKE_GLSL} ${SCAR_GLSL}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vGround = position;
-      vec2 q = quake(position.xz);
-      transformed.y += q.x;
-      vDeep = q.y; vDrop = max(-q.x, 0.);
-      float scar = scarDepth(position.xz, vScarHeat); // parit kamehameha: dindingnya memakai warna batuan jurang
-      transformed.y -= scar; vDrop = max(vDrop, scar * 1.6);
-      // tonjolan dan ceruk batu di dinding jurang (hanya tampilan)
-      transformed.xz += vec2(-quakeFault.w, quakeFault.z) * sin(vDrop * .33 + (position.x + position.z) * .19) * 3.5 * smoothstep(4., 16., vDrop) * (1. - smoothstep(44., 56., vDrop));`)
-      // kabut ketinggian jangan menumpuk di dalam jurang, nanti dindingnya pucat
-      .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n vFogRel.y += vDrop;\n#endif');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vGround; varying float vDeep, vDrop, vScarHeat; uniform vec3 quakeWave, blastOrigin; uniform vec4 quakeFault; uniform float quakeReach, quakeCrack, quakeChaos; uniform float blastAge, ruin, char, wet;
-      float gh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5); }
-      float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-        return mix(mix(gh(i),gh(i+vec2(1,0)),f.x), mix(gh(i+vec2(0,1)),gh(i+1.),f.x), f.y); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-      float gd = distance(vGround.xz, blastOrigin.xz), front = blastAge * ${SHOCK_SPEED.toFixed(1)};
-      float charred = char * ruin * (1. - smoothstep(front - 25., front, gd)) * (1. - smoothstep(130., 330., gd + gn(vGround.xz * .06) * 70.));
-      diffuseColor.rgb *= mix(vec3(1.), vec3(.13, .085, .075), charred);
-      diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .45, .55), wet);
-      if (vDrop > 1.5) { // dinding jurang: lapisan batuan
-        float y = vGround.y - vDrop, band = gn(vec2(y * .45, 3.)) * .7 + gn(vec2(y * 1.7, vGround.x * .08)) * .3;
-        vec3 rock = mix(vec3(.018, .01, .008), vec3(.13, .055, .028), band) * (1. - .7 * smoothstep(8., 40., vDrop));
-        diffuseColor.rgb = mix(diffuseColor.rgb, rock, smoothstep(1.5, 6., vDrop));
-      }`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      if (vDrop > 1.5) normal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= mix(1., .32, wet);')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      if (quakeCrack > 0.) { // retakan utama yang memanjang, dengan cabang-cabang rambut
-        vec2 rel = vGround.xz - quakeFault.xy;
-        float u = dot(rel, quakeFault.zw);
-        float v = rel.y * quakeFault.z - rel.x * quakeFault.w - (sin(u * .045) * 14. + sin(u * .13) * 5. + sin(u * .37) * sin(u * .083) * 4.);
-        float jag = (gn(vec2(u * .9, 1.)) - .5) * 1.6 + (gn(vec2(u * 3.1, 5.)) - .5) * .6;
-        float tip = 1. - smoothstep(quakeReach - 30., quakeReach, abs(u));
-        float width = (.45 + 1.3 * gn(vec2(u * .12, 9.))) * (1. + 2.5 * quakeWave.z) * tip;
-        float main_ = (1. - smoothstep(width * .6, width + .12, abs(v + jag))) * step(.01, tip);
-        float limb = abs(gn(vGround.xz * .23 + 4.) - .5);
-        float hair = (1. - smoothstep(0., .022, limb)) * (1. - smoothstep(2., 6. + 30. * quakeWave.z + 40. * quakeChaos, abs(v))) * tip;
-        float line = max(main_, hair * .8) * quakeCrack;
-        diffuseColor.rgb *= 1. - .93 * line;
-        float pulse = .6 + .4 * sin(quakeWave.x * 4. - abs(u) * .15);
-        totalEmissiveRadiance += vec3(3.2, .55, .03) * line * pulse * (.3 + .9 * quakeWave.z + quakeChaos);
-      }
-      if (quakeWave.z > 0.) {
-        vec2 qp = vGround.xz * .11 + vec2(gn(vGround.xz * .35), gn(vGround.xz * .35 + 7.)) * .9;
-        float web = 1. - smoothstep(0., .025 + .02 * quakeWave.z, abs(gn(qp) - .5));
-        web *= smoothstep(.3, .65, gn(vGround.xz * .045 + 3.));
-        diffuseColor.rgb *= 1. - .85 * min(1., web * 1.6) * quakeWave.z;
-        totalEmissiveRadiance += vec3(4.5, .8, .05) * web * quakeWave.z * (.7 + .3 * sin(quakeWave.x * 5. + vGround.x));
-      }
-      if (vScarHeat > .01) { // parit kamehameha: pasir meleleh jadi kaca, pijar biru-putih lalu jingga saat mendingin
-        float glass = gn(vGround.xz * .7) * .6 + gn(vGround.xz * 2.3) * .4;
-        totalEmissiveRadiance += mix(vec3(2.2, .7, .12), vec3(1.4, 2.4, 3.4), smoothstep(.6, 1., vScarHeat)) * vScarHeat * (.35 + .65 * glass) * 1.4;
-      }
-      if (vDeep > .02) { // urat magma di dinding, sungai lava di dasar
-        float molten = gn(vGround.xz * .22 + vec2(quakeWave.x * .5, 0.)) * .65 + gn(vGround.xz * .9 - quakeWave.x * .8) * .35;
-        float seam = 1. - smoothstep(0., .045, abs(gn(vec2((vGround.x + vGround.z) * .16, (vGround.y - vDrop) * .3)) - .5));
-        totalEmissiveRadiance += vec3(5., 1., .04) * seam * smoothstep(10., 40., vDrop) * .45 * (.7 + .3 * sin(quakeWave.x * 4. + vGround.x));
-        totalEmissiveRadiance += vec3(1.6, .16, 0.) * smoothstep(.55, 1., vDeep) * .12;
-        totalEmissiveRadiance += mix(vec3(.5, .02, 0.), vec3(7., 1.8, .08), smoothstep(.45, .75, molten)) * smoothstep(44., 55., vDrop);
-      }
-      if (charred > .01) {
-        // dua lapis noise: retakan tipis bercabang yang hanya menyala di petak-petak tertentu
-        vec2 gp = vGround.xz * .5 + vec2(gn(vGround.xz * 1.3), gn(vGround.xz * 1.3 + 9.)) * .8;
-        float crack = 1. - smoothstep(0., .03, abs(gn(gp) - .5));
-        crack = max(crack, .7 * (1. - smoothstep(0., .022, abs(gn(gp * 2.7 + 4.) - .5))));
-        crack *= smoothstep(.35, .75, gn(vGround.xz * .07));
-        float hot = charred * exp(-blastAge / 16.);
-        totalEmissiveRadiance += vec3(4., .7, .06) * crack * hot * (1. - smoothstep(30., 190., gd));
-        totalEmissiveRadiance += vec3(3., .5, .06) * hot * exp(-blastAge / 5.) * (1. - smoothstep(0., 70., gd));
-      }`);
-  };
+  mat.onBeforeCompile = groundShader;
   const group = new THREE.Group(), n = new THREE.Vector3();
   // dipecah jadi petak supaya yang di luar layar tidak ikut digambar
   for (let cx = 0; cx < CHUNKS; cx++) for (let cz = 0; cz < CHUNKS; cz++) {

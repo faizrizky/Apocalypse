@@ -6,7 +6,7 @@ import { stepShot } from './drive.js';
 const rnd = THREE.MathUtils.randFloat;
 
 // launchSound: dipanggil tiap peluncuran, mengembalikan { stop(fade) } yang dihentikan halus saat peluru mengenai sesuatu
-export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun, launchSound }) {
+export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun, launchSound, reach = () => 1 }) {
   const fire = makeParticles({ max: 1200, color: 0xffffff, drag: 3, grow: 2.2, gravity: 2.5, swirl: 0.5, fire: true });
   const smoke = makeParticles({ max: 1200, color: 0x3a2a24, drag: 1.6, grow: 3, gravity: 1.2, swirl: 1.2 });
   const sparks = makeParticles({ max: 900, color: 0xffffff, drag: 0.7, gravity: -14, fire: true });
@@ -92,8 +92,8 @@ export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun, l
     cooldown[kind] = nuke ? 0.22 : 0.3;
     const rocket = rockets.next(), u = rocket.userData;
     u.pos.copy(from);
-    u.vel.copy(target).sub(from).normalize().multiplyScalar(nuke ? 120 : 110);
-    Object.assign(u, { life: toSun ? 1.8 : 4, nuke, toSun, meteor: false, sound: launchSound?.() });
+    u.vel.copy(target).sub(from).normalize().multiplyScalar((nuke ? 120 : 110) * (toSun ? 1 : reach()));
+    Object.assign(u, { life: toSun ? 1.8 : 4 * Math.sqrt(reach()), nuke, toSun, meteor: false, sound: launchSound?.() });
     rocket.scale.setScalar((nuke ? 3 : 1) * size);
     rocket.position.copy(from);
     rocket.lookAt(target);
@@ -156,7 +156,13 @@ export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun, l
   // kembali ke menu: peluru yang masih terbang dan desingnya ikut hilang
   const clear = () => { for (const r of rockets.items) { r.visible = false; r.userData.sound?.stop(0.2); r.userData.sound = null; } };
 
-  return { shoot, meteor, explode, update, clear, barrels };
+  // pindahkan semua drum ke titik baru (ganti peta); titik yang kurang diulang dari awal daftar
+  const DESERT_BARRELS = barrels.map(b => [b.x, b.z]);
+  const placeBarrels = (points = DESERT_BARRELS) => barrels.forEach((b, i) => {
+    if (!points.length) return; const [x, z] = points[i % points.length]; b.x = x; b.z = z; b.y = heightAt(x, z) + 0.75; b.dead = 0; b.fuse = 0;
+    b.mesh.position.set(x, b.y, z); b.mesh.visible = true;
+  });
+  return { shoot, meteor, explode, update, clear, barrels, placeBarrels };
 }
 
 const scorchMap = (() => {

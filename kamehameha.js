@@ -152,7 +152,7 @@ export function makeKamehameha(host, world) {
   const K = () => clamp(host.scale / 0.2, 0.12, 1), Kc = () => Math.max(K(), 0.2), glowK = () => K() < 1 ? 0.5 : 1; // glowK: cahaya bola tidak menelan karakter kecil
   const self = { key, kind: 'kame', busy: false, reach: null, phase: 'idle' }; // kind: karakter bisa memutar klipnya sendiri untuk skill ini (jaeger.js moves.skills)
   const lockDir = new THREE.Vector3(0, 0, 1);
-  let blastDue = 0, skipAim = 0, turn = 0, beamRad = 6, charge = 0, power = 0, big = 0, bigTarget = 0, t = 0, enter = 0, fireK = 0, cam = 0, ext = 0, endT = 0, fireDur = 0, boomDue = 0, debrisDue = 0, swirlDue = 0, arcDue = 0, flashK = 0, idleFor = 9, shockT = 9, scar = null;
+  let beamDue = 0, blastDue = 0, skipAim = 0, turn = 0, beamRad = 6, charge = 0, power = 0, big = 0, bigTarget = 0, t = 0, enter = 0, fireK = 0, cam = 0, ext = 0, endT = 0, fireDur = 0, boomDue = 0, debrisDue = 0, swirlDue = 0, arcDue = 0, flashK = 0, idleFor = 9, shockT = 9, scar = null;
   const snd = {};
   const P = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), palmR = new THREE.Vector3(), palmL = new THREE.Vector3();
   const camBase = { heading: 0 }, goal = new THREE.Vector3(), center = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, 1), hit = new THREE.Vector3(), from = new THREE.Vector3(), lookAt = new THREE.Vector3(), camPos = new THREE.Vector3(), shockAt = new THREE.Vector3();
@@ -216,7 +216,7 @@ export function makeKamehameha(host, world) {
   self.space = on => {
     if (!on) return;
     if (state.phase === 'charge') go('space');
-    else if (state.phase === 'fire' && state.hold) { bigTarget = Math.min(3, bigTarget + 0.7); shockwave(); blastRing(12 + 4 * bigTarget); }
+    else if (state.phase === 'fire' && state.hold) { bigTarget = Math.min(3, bigTarget + 0.7); shockwave(); blastRing(12 + 4 * bigTarget); world.blast?.(center.x, center.z, 200 + 120 * bigTarget, 1.2); }
   };
   self.cancel = () => { go('cancel'); hideAll(); };
   self.reset = () => { scar = null; }; // R: parit dikembalikan oleh dunia, jangan digali lagi
@@ -362,11 +362,12 @@ export function makeKamehameha(host, world) {
       const fade = state.phase === 'end' ? 1 - smoothstep(endT, 0, 0.9) : 1;
       const rad = (9 + 10 * charge) * (1 + (K() < 1 ? 2.8 : 1.8) * big) * K() * (K() < 1 ? 0.5 : 1); beamRad = rad * fade * smoothstep(t, 0.06, 0.24); // karakter kecil: sinar seramping bahu, tidak menutupi badan
       // sinar menjulur 520 m/detik sampai menabrak tanah (atau 700 m)
-      const ground = aimPoint(center.clone(), dir, heightAt, [], 700);
+      const ground = aimPoint(center.clone(), dir, world.solid ?? heightAt, [], 700 * (world.reach?.() ?? 1)); // sinar tertahan atap gedung sampai gedungnya runtuh
       hit.set(ground.x, ground.y, ground.z);
       const full = center.distanceTo(hit);
-      ext = Math.min(full, ext + dt * 520);
-      const onGround = ext >= full - 0.5 && full < 690;
+      if (state.phase === 'fire' && (beamDue -= dt) <= 0) { beamDue = 0.15; world.beam?.(center.x, center.z, center.x + dir.x * ext, center.z + dir.z * ext, Math.max(rad * 1.8, 14 * (world.mapScale?.() ?? 1)), 1.4 + big); } // menyapu gedung sepanjang sinar
+      ext = Math.min(full, ext + dt * 520 * (world.reach?.() ?? 1));
+      const onGround = ext >= full - 0.5 && full < 690 * (world.reach?.() ?? 1);
       const retract = state.phase === 'end' ? ext * smoothstep(endT, 0, 0.9) : 0; // akhir: ekor menyusul ke depan
       beam.position.copy(center); beam.quaternion.setFromUnitVectors(Z, dir);
       for (const v of [beamU, sheathU]) { v.len.value = Math.max(ext, 0.5); v.start.value = retract; v.time.value = time; }
@@ -401,8 +402,9 @@ export function makeKamehameha(host, world) {
         let i = 0; for (; i < 30; i++) { P.copy(center).addScaledVector(dir, ext * i / 30); if (P.y - heightAt(P.x, P.z) < rad * 1.1) break; }
         scar.ax = P.x; scar.az = P.z;
         scar.bx = hit.x + dir.x * rad; scar.bz = hit.z + dir.z * rad;
-        scar.width = Math.max(scar.width, rad * 1.35);
-        scar.depth = Math.min(rad * 1.2, scar.depth + dt * rad * 1.4 * (onGround ? 1 : 0.6));
+        const ms = world.mapScale?.() ?? 1; // peta kota 3,5x lebih besar: parit ikut membesar supaya tetap terlihat
+        scar.width = Math.max(scar.width, rad * 1.35 * ms);
+        scar.depth = Math.min(rad * 1.2 * ms, scar.depth + dt * rad * 1.4 * ms * (onGround ? 1 : 0.6));
         scar.heat = 1;
       }
       if (onGround && state.phase === 'fire') {

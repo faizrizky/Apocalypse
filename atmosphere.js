@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export const SUN_DIR = new THREE.Vector3(0.45, 0.2, 0.87).normalize();
 
 // uniform bersama: diubah di satu tempat, dipakai langit, partikel, dan awan
-export const SKY = { sunDir: { value: SUN_DIR }, day: { value: 1 }, sunSize: { value: 1 }, ring: { value: 0 }, ember: { value: 0 }, doom: { value: 0 }, time: { value: 0 }, storm: { value: 0 }, bolt: { value: 0 }, heaven: { value: 0 } };
+export const SKY = { sunDir: { value: SUN_DIR }, day: { value: 1 }, sunSize: { value: 1 }, ring: { value: 0 }, ember: { value: 0 }, doom: { value: 0 }, time: { value: 0 }, storm: { value: 0 }, bolt: { value: 0 }, heaven: { value: 0 }, morning: { value: 0 } };
 // gempa: (waktu, amplitudo gelombang, bukaan retakan) dan (asal x, z, arah x, z). Dipakai shader tanah.
 export const QUAKE = { quakeWave: { value: new THREE.Vector3() }, quakeFault: { value: new THREE.Vector4(0, 0, 1, 0) }, quakeReach: { value: 0 }, quakeCrack: { value: 0 }, quakeChaos: { value: 0 } };
 // ledakan terakhir: dipakai tanah dan palem untuk hangus dan roboh
@@ -19,7 +19,9 @@ vec3 applyAtmosphere(vec3 color, vec3 rel, float density, vec3 air) {  // air = 
   float amount = density * (1. + 1.3 * air.y + 1.8 * air.z) * exp(-b * max(cameraPosition.y, -3.)) * (1. - exp(-dist * ry * b)) / (ry * b);
   float sun = max(dot(rd, vec3(${SUN_DIR.toArray().map(v => v.toFixed(5))})), 0.);
   vec3 haze = mix(vec3(.50, .17, .11), vec3(.95, .36, .12), pow(sun, 8.));
-  haze = mix(vec3(.012, .014, .035), haze, air.x);
+  float morning = step(1.5, air.x), dayK = air.x - 2. * morning; // air.x > 1,5 = peta kota: pagi cerah (siang digeser +2)
+  haze = mix(haze, mix(vec3(.74, .83, .94), vec3(1., .93, .8), pow(sun, 5.)), morning);
+  haze = mix(vec3(.012, .014, .035), haze, dayK);
   haze = mix(haze, vec3(.34, .05, .02) + vec3(.3, .09, .02) * pow(sun, 8.) * air.x, air.y * .85);
   haze = mix(haze, vec3(.035, .048, .07), air.z);
   return mix(color, haze, clamp(1. - exp(-amount), 0., 1.));

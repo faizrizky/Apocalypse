@@ -105,7 +105,7 @@ function retarget(src, names, rig) {
 // takeoff = 'hammer': cara terbang Thor (putar palu dulu), tanpa itu kuda-kuda roket ala Gipsy
 // moves (opsional): awal nama klip bawaan model untuk idle/walk/run, combo = urutan klip pukulan per klik,
 // skills = { <kind skill>: [{ clip, hold, fire, up }] } klip yang menggantikan badan selama skill itu (hold = detik ditahan saat mengisi, fire = detik pose menembak, up = varian bidikan ke atas)
-export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust, onCue, boosters = true, takeoff = 'jet', moves = {}, size = 1, gaitStyle }) {
+export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust, onCue, boosters = true, takeoff = 'jet', moves = {}, size = 1, gaitStyle, collide = null, ambientDust = () => true }) {
   const S = GIPSY * size, pace = Math.sqrt(size); // size: tinggi relatif Gipsy (manusia ±0,14 = 1,9 m); langkah tidak ikut mengecil sebanyak badan supaya tetap enak dikendalikan
   const gltf = await new GLTFLoader().loadAsync(url), model = normalise(gltf.scene);
   model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; } });
@@ -306,7 +306,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     }
   };
   const dk = Math.min(1, size * 1.2); // debu mengecil bersama badan (Gipsy = 1): partikel lebih sedikit, kecil, dan pelan
-  const puffs = (x, z, count, speed, size) => { const g = floorAt(x, z), life = dk < 1 ? 0.45 : 1; speed *= dk; size *= dk * (dk < 1 ? 0.6 : 1); count = Math.ceil(count * dk * (dk < 1 ? 0.5 : 1)); for (let i = 0; i < count; i++) { const a = Math.random() * 6.28, sp = rnd(0.3, 1) * speed; dust.emit(P.set(x, g + 0.3, z), V.set(Math.cos(a) * sp, rnd(0.5, speed * 0.25), Math.sin(a) * sp), rnd(1.4, 3.4) * life, rnd(0.4, 1) * size, 0.42 * (dk < 1 ? 0.6 : 1), g); } }; // badan kecil: debu sedikit, kecil, cepat hilang (langkahnya juga lebih sering)
+  const puffs = (x, z, count, speed, size) => { if (!ambientDust()) return; const g = floorAt(x, z), life = dk < 1 ? 0.45 : 1; speed *= dk; size *= dk * (dk < 1 ? 0.6 : 1); count = Math.ceil(count * dk * (dk < 1 ? 0.5 : 1)); for (let i = 0; i < count; i++) { const a = Math.random() * 6.28, sp = rnd(0.3, 1) * speed; dust.emit(P.set(x, g + 0.3, z), V.set(Math.cos(a) * sp, rnd(0.5, speed * 0.25), Math.sin(a) * sp), rnd(1.4, 3.4) * life, rnd(0.4, 1) * size, 0.42 * (dk < 1 ? 0.6 : 1), g); } }; // badan kecil: debu sedikit, kecil, cepat hilang (langkahnya juga lebih sering)
   const blastAt = new THREE.Vector3();
   const blast = (age, ground) => { // ledakan lepas landas
     for (let i = 0; i < 260; i++) {
@@ -455,7 +455,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   const restPoints = [...JOINTS.map(rest), [0, 50, -7], [0, 50, 7]].map(p => p.map(x => x * S));
   const tri = (list, k) => list.flatMap((a, i) => list.slice(i + 1).map(b => [a, b, k]));
   const doll = makeBody({
-    points: restPoints, limit: LIMIT, gravity: 15, bounce: 0.22, friction: 0.5,
+    points: restPoints, limit: () => LIMIT, gravity: 15, bounce: 0.22, friction: 0.5,
     radius: [5, 4, 4, 5.5, 4.5, 4.5, 4, 2.6, 2.6, 2.6, 2.6, 3.2, 4.6, 3.2, 4.6, 2, 2].map(r => r * S),
     links: [...tri([0, 1, 2], 1), ...tri([3, 4, 5, 6], 1), ...[0, 1, 2].flatMap(a => [3, 4, 5].map(b => [a, b, 0.35])), ...[0, 1, 2, 3, 4, 5].flatMap(a => [[a, 15, 0.5], [a, 16, 0.5]]), [15, 16, 1], [4, 7], [7, 8], [5, 9], [9, 10], [1, 11], [11, 12], [2, 13], [13, 14]],
     mins: [[4, 8, 7], [5, 10, 7], [1, 12, 15], [2, 14, 15], [11, 13, 7], [12, 14, 8], [8, 16, 9], [10, 16, 9], [8, 15, 9], [10, 15, 9], [7, 3, 12], [9, 3, 12], [11, 3, 18], [13, 3, 18], [8, 0, 10], [10, 0, 10], [8, 6, 9], [10, 6, 9]].map(([a, b, d]) => [a, b, d * S]),
@@ -571,7 +571,8 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       const fwd = (input.up ? 1 : 0) - (input.down ? 0.55 : 0);
       walkV = approach(walkV, fwd * (input.boost && !aiming ? 24 : 9.5 * (G.walk ?? 1)) * pace, fwd ? 1.9 : 3.6, dt);
       self.heading += yawRate * dt;
-      const nx = clamp(self.x + Math.sin(self.heading) * walkV * dt, -LIMIT, LIMIT), nz = clamp(self.z + Math.cos(self.heading) * walkV * dt, -LIMIT, LIMIT);
+      let nx = clamp(self.x + Math.sin(self.heading) * walkV * dt, -LIMIT, LIMIT), nz = clamp(self.z + Math.cos(self.heading) * walkV * dt, -LIMIT, LIMIT);
+      if (collide) { const p = { x: nx, z: nz }; if (collide(p, 5 * S)) { nx = p.x; nz = p.z; walkV *= 0.6; } } // gedung (peta kota) menahan karakter, menyusuri dindingnya
       if (waterAt(nx, nz) === -Infinity || waterAt(self.x, self.z) !== -Infinity) { self.x = nx; self.z = nz; } else walkV = 0; // tidak masuk danau
       self.y = approach(self.y, floorAt(self.x, self.z), 14, dt);
       self.vx = Math.sin(self.heading) * walkV; self.vz = Math.cos(self.heading) * walkV; self.vy = 0;

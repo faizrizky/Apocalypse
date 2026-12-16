@@ -1,0 +1,450 @@
+// Peta kedua: Jakarta Pusat dari data OpenStreetMap (ekstrak peta: github.com/alexandephilia/JakSim, MIT; data asli ODbL).
+// Hanya geometrinya yang dipakai (denah gedung, tinggi, jalan, sungai, taman, pohon, elevasi); semua penyajian dibuat sendiri di sini.
+// Dunia digeser supaya pusat irisan peta ada di (0, 0). File data dibuat oleh scripts/build-city.mjs.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { QUAKE_GLSL, groundShader } from './world.js';
+import { QUAKE } from './atmosphere.js';
+
+const { clamp, smoothstep } = THREE.MathUtils;
+const K = 3.5; // pembesaran kota: karakter permainan jauh lebih besar dari manusia sungguhan, jadi seluruh kota dibesarkan sama rata supaya rumah tetap lebih besar dari orang
+const TILE = 500, STEP = 50, DW = 256, CELL = 80;
+const DRAW = { buildings: 2600, roads: 1900, ground: 3200, trees: 1300, props: 1100 }; // jarak gambar (m): di luar ini tidak dikirim ke GPU sama sekali; kabut kota sudah menelannya
+const hash = n => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
+
+// jenis bangunan -> gaya: 0 rumah, 1 menengah, 2 menara kaca, 3 sipil/ibadah, 4 gudang/industri
+const CIVIC = new Set(['mosque', 'church', 'school', 'hospital', 'government_office', 'governor_office', 'townhall', 'museum', 'university', 'kindergarten', 'police', 'fire_station', 'train_station', 'sports_centre', 'subdistrict_office', 'clinic', 'embassy', 'public', 'military']);
+const TOWER = new Set(['office', 'commercial', 'hotel', 'apartments', 'bank', 'retail']);
+const INDUSTRIAL = new Set(['warehouse', 'power_substation', 'pumping_station', 'service', 'parking', 'transportation']);
+const PAL = [
+  [[0.86, 0.78, 0.66], [0.82, 0.62, 0.5], [0.9, 0.86, 0.78], [0.78, 0.74, 0.66]],
+  [[0.68, 0.66, 0.62], [0.76, 0.72, 0.64], [0.6, 0.62, 0.64], [0.8, 0.78, 0.72]],
+  [[0.42, 0.52, 0.6], [0.5, 0.58, 0.64], [0.36, 0.42, 0.5], [0.62, 0.66, 0.7]],
+  [[0.92, 0.9, 0.84], [0.88, 0.84, 0.74], [0.95, 0.94, 0.9], [0.84, 0.8, 0.72]],
+  [[0.55, 0.52, 0.48], [0.5, 0.5, 0.52], [0.6, 0.56, 0.5], [0.46, 0.44, 0.42]]
+];
+const ROAD_COLOR = [[0.17, 0.17, 0.18], [0.17, 0.17, 0.18], [0.19, 0.19, 0.2], [0.2, 0.2, 0.21], [0.22, 0.22, 0.23], [0.25, 0.25, 0.26], [0.3, 0.29, 0.28], [0.52, 0.48, 0.42]];
+
+async function readJson(url) {
+  const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  if (buf[0] === 0x1f && buf[1] === 0x8b) return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  return JSON.parse(new TextDecoder().decode(buf)); // server sudah membuka gzip sendiri
+}
+const frame = () => new Promise(r => requestAnimationFrame(r));
+
+export async function loadCity({ url = './assets/city/city.json.gz', onProgress = () => {} } = {}) {
+  const data = await readJson(url);
+  onProgress('Menata tanah kota…', 0.1);
+  const U = data.u, [SX0, SZ0, SX1, SZ1] = data.slab, CX = (SX0 + SX1) / 2, CZ = (SZ0 + SZ1) / 2;
+  const W = (SX1 - SX0) * K, H = (SZ1 - SZ0) * K, X0 = -W / 2, Z0 = -H / 2;
+  const group = new THREE.Group();
+  const wx = v => (v / U - CX) * K, wz = v => (v / U - CZ) * K; // koordinat data -> dunia
+
+  // ---- tanah: elevasi DEM (sel ±235 m), dihaluskan ----
+  const dem = data.dem, elev = dem.elevDm, lowest = dem.minASL;
+  const demAt = (i, j) => elev[clamp(j, 0, dem.h - 1) * dem.w + clamp(i, 0, dem.w - 1)] / 10;
+  const [DX0, DZ0, DX1, DZ1] = dem.slab;
+  const ground = (x, z) => {
+    const u = clamp((x / K + CX - DX0) / (DX1 - DX0), 0, 1) * (dem.w - 1), v = clamp((z / K + CZ - DZ0) / (DZ1 - DZ0), 0, 1) * (dem.h - 1), i = Math.min(Math.floor(u), dem.w - 2), j = Math.min(Math.floor(v), dem.h - 2);
+    const fu = smoothstep(u - i, 0, 1), fv = smoothstep(v - j, 0, 1);
+    return (demAt(i, j) * (1 - fu) * (1 - fv) + demAt(i + 1, j) * fu * (1 - fv) + demAt(i, j + 1) * (1 - fu) * fv + demAt(i + 1, j + 1) * fu * fv - lowest) * K * 0.5; // lereng dilunakkan agar truk tidak terlalu miring
+  };
+
+  // ---- peta penutup lahan (taman, air, lapangan) dilukis di kanvas 6 m/piksel, dibaca shader tanah ----
+  const PX = 16, LW = Math.ceil(W / PX), LH = Math.ceil(H / PX), canvas = document.createElement('canvas'); canvas.width = LW; canvas.height = LH;
+  const g2 = canvas.getContext('2d'), toPx = (x, z) => [(x - X0) / PX, (z - Z0) / PX];
+  const LAND = ['rgba(86,112,58,1)', 'rgba(130,126,108,1)', 'rgba(52,82,92,1)', 'rgba(150,144,130,1)'];
+  const LU = data.lu, LUC = ['rgba(150,142,128,.5)', 'rgba(166,150,128,.5)', 'rgba(150,150,154,.5)', 'rgba(128,128,132,.55)', 'rgba(112,128,92,.6)', 'rgba(104,128,96,.6)', 'rgba(140,130,118,.5)', 'rgba(120,134,100,.55)', 'rgba(158,146,124,.5)', 'rgba(138,138,134,.5)'];
+  for (let i = 0; i < LU.t.length; i++) { // tata guna lahan: tint halus di bawah jalan dan taman
+    g2.fillStyle = LUC[LU.t[i] % LUC.length]; g2.beginPath();
+    for (let k = LU.o[i]; k < LU.o[i + 1]; k += 2) { const [px, pz] = toPx(wx(LU.c[k]), wz(LU.c[k + 1])); k === LU.o[i] ? g2.moveTo(px, pz) : g2.lineTo(px, pz); }
+    g2.closePath(); g2.fill();
+  }
+  for (const pass of [3, 1, 0, 2]) for (let i = 0; i < data.a.t.length; i++) {
+    if (data.a.t[i] !== pass) continue;
+    g2.fillStyle = LAND[pass]; g2.beginPath();
+    for (let k = data.a.o[i]; k < data.a.o[i + 1]; k += 2) { const [px, pz] = toPx(wx(data.a.c[k]), wz(data.a.c[k + 1])); k === data.a.o[i] ? g2.moveTo(px, pz) : g2.lineTo(px, pz); }
+    g2.closePath(); g2.fill();
+  }
+  g2.fillStyle = LAND[2]; for (let i = 0; i < data.fount.length; i += 2) { const [px, pz] = toPx(wx(data.fount[i]), wz(data.fount[i + 1])); g2.beginPath(); g2.arc(px, pz, 14 * K / PX, 0, 6.2832); g2.fill(); } // air mancur
+  g2.strokeStyle = LAND[2]; g2.lineJoin = g2.lineCap = 'round';
+  for (let i = 0; i < data.w.w.length; i++) { g2.lineWidth = Math.max(2, data.w.w[i] / PX * 1.6); g2.beginPath(); for (let k = data.w.o[i]; k < data.w.o[i + 1]; k += 2) { const [px, pz] = toPx(wx(data.w.c[k]), wz(data.w.c[k + 1])); k === data.w.o[i] ? g2.moveTo(px, pz) : g2.lineTo(px, pz); } g2.stroke(); }
+  const landTex = new THREE.CanvasTexture(canvas); landTex.flipY = false; landTex.colorSpace = THREE.SRGBColorSpace; landTex.generateMipmaps = true; landTex.minFilter = THREE.LinearMipmapLinearFilter; landTex.anisotropy = 4;
+  const landUniforms = { tLand: { value: landTex }, uLandO: { value: new THREE.Vector2(X0, Z0) }, uLandS: { value: new THREE.Vector2(W, H) } };
+  await frame();
+
+  // ---- tanah: petak 400 m, simpul tiap 20 m ----
+  const groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  groundMat.onBeforeCompile = sh => {
+    groundShader(sh); Object.assign(sh.uniforms, landUniforms);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D tLand; uniform vec2 uLandO, uLandS;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec4 lc = texture2D(tLand, (vGround.xz - uLandO) / uLandS); diffuseColor.rgb = mix(diffuseColor.rgb, lc.rgb * (.88 + .24 * fract(sin(dot(floor(vGround.xz * .5), vec2(12.9, 78.2))) * 43758.5)), lc.a); }');
+  };
+  const HALF = Math.max(W, H) / 2 + 800, GX0 = -HALF, GZ0 = -HALF, GW = HALF * 2, GH = HALF * 2; // dataran melewati tepi peta (dunia persegi karena batas permainan simetris)
+  const groundTiles = [], earth = new THREE.Color(0x8c877b), n3 = new THREE.Vector3();
+  // petak tanah: simpul tiap 25 m di kejauhan; dekat pemain diganti versi halus (2,5 m) supaya parit Kamehameha, retakan gempa, dan kawah tampak benar
+  const FINE = 2.5, FINE_NEAR = 420, FINE_KEEP = 900;
+  const groundGeo = (tx, tz, step) => {
+    const seg = Math.round(TILE / step), geo = new THREE.PlaneGeometry(TILE, TILE, seg, seg).rotateX(-Math.PI / 2).translate(GX0 + (tx + 0.5) * TILE, 0, GZ0 + (tz + 0.5) * TILE);
+    const pos = geo.attributes.position, nor = geo.attributes.normal, col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, ground(x, z));
+      n3.set(ground(x - 2, z) - ground(x + 2, z), 4, ground(x, z - 2) - ground(x, z + 2)).normalize(); nor.setXYZ(i, n3.x, n3.y, n3.z);
+      const sh = 0.92 + 0.16 * hash(Math.floor(x / 12) * 131 + Math.floor(z / 12)); col[i * 3] = earth.r * sh; col[i * 3 + 1] = earth.g * sh; col[i * 3 + 2] = earth.b * sh;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeBoundingSphere();
+    return geo;
+  };
+  for (let tx = 0; tx < Math.ceil(GW / TILE); tx++) for (let tz = 0; tz < Math.ceil(GH / TILE); tz++) {
+    const coarse = groundGeo(tx, tz, STEP), m = new THREE.Mesh(coarse, groundMat); m.receiveShadow = true; m.userData = { tx, tz, coarse, fine: null };
+    group.add(m); groundTiles.push(m);
+  }
+  onProgress('Membangun gedung…', 0.3); await frame();
+
+  // ---- gedung ----
+  const B = data.b, N = B.h.length, bx = new Float32Array(N), bz = new Float32Array(N), brad = new Float32Array(N), bbase = new Float32Array(N), bstyle = new Uint8Array(N), rings = new Array(N);
+  for (let i = 0; i < N; i++) {
+    const r = []; for (let k = B.o[i]; k < B.o[i + 1]; k += 2) r.push(wx(B.c[k]), wz(B.c[k + 1])); rings[i] = r;
+    let sx = 0, sz = 0, low = Infinity; const n = r.length / 2;
+    for (let k = 0; k < r.length; k += 2) { sx += r[k]; sz += r[k + 1]; low = Math.min(low, ground(r[k], r[k + 1])); }
+    bx[i] = sx / n; bz[i] = sz / n; let rad = 0;
+    for (let k = 0; k < r.length; k += 2) rad = Math.max(rad, Math.hypot(r[k] - bx[i], r[k + 1] - bz[i]));
+    brad[i] = rad; bbase[i] = Math.min(low, ground(bx[i], bz[i])) - 0.3;
+    const t = data.types[B.t[i]], h = B.h[i];
+    bstyle[i] = CIVIC.has(t) ? 3 : INDUSTRIAL.has(t) ? 4 : (TOWER.has(t) && h >= 35) || h >= 60 ? 2 : h >= 12 ? 1 : 0;
+  }
+  const rows = Math.ceil(N / DW), bld = new Float32Array(DW * rows * 4), dmgData = new Uint8Array(DW * rows * 4);
+  for (let i = 0; i < N; i++) { bld[i * 4] = bx[i]; bld[i * 4 + 1] = bz[i]; bld[i * 4 + 2] = bbase[i]; bld[i * 4 + 3] = B.h[i] * K; }
+  const mkTex = (arr, type) => { const t = new THREE.DataTexture(arr, DW, rows, THREE.RGBAFormat, type); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
+  const tBld = mkTex(bld, THREE.FloatType), tDmg = mkTex(dmgData, THREE.UnsignedByteType), uTime = { value: 0 };
+
+  const wallMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.04 });
+  wallMat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, QUAKE, { tBld: { value: tBld }, tDmg: { value: tDmg }, uTime });
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute float aId; attribute float aU; uniform sampler2D tBld, tDmg; uniform float uTime; varying vec4 vB; varying vec4 vD; ${QUAKE_GLSL}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float sty = floor(aId / 32768.); int bid = int(aId - sty * 32768. + .5); ivec2 tc = ivec2(bid & ${DW - 1}, bid >> 8);
+        vec4 bi = texelFetch(tBld, tc, 0), dm = texelFetch(tDmg, tc, 0);
+        float rel = transformed.y - bi.z, rnd = fract(sin(float(bid) * 12.9898) * 43758.5453);
+        vB = vec4(rel, aU, sty, rnd); vD = dm;
+        float c = dm.r, k = c * c * (3. - 2. * c);
+        vec2 qk = quake(bi.xy);
+        float ang = dm.g * 6.2831853, tilt = k * (1. - k) * (.5 + rnd);
+        transformed.y = bi.z + rel * mix(1., .05 + .07 * rnd, k) + qk.x;
+        transformed.xz += vec2(cos(ang), sin(ang)) * rel * tilt * .6 + vec2(sin(uTime * 41. + aId), cos(uTime * 37. + aId * 1.3)) * dm.a * .7 * min(rel, 12.) / 12.;
+        transformed.xz = bi.xy + (transformed.xz - bi.xy) * (1. + .3 * k);`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec4 vB; varying vec4 vD; uniform float uTime;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float win = 0.;
+        if (vB.y >= 0.) {
+          float fl = vB.z < .5 ? 3. : vB.z < 2.5 ? 3.9 : 3.5, wu = vB.z > 1.5 && vB.z < 2.5 ? 2.2 : vB.z < .5 ? 3.2 : 3.;
+          vec2 cell = vec2(vB.y / (wu * (.9 + .2 * vB.w)), vB.x / fl), f = fract(cell), fw = fwidth(cell);
+          float mx = abs(vB.z - 2.) < .5 ? .06 : .2, my = abs(vB.z - 2.) < .5 ? .18 : .3;
+          win = step(mx, f.x) * step(f.x, 1. - mx) * step(my, f.y) * step(f.y, 1. - my) * step(2.2, vB.x);
+          // jendela yang lebih kecil dari ±1,5 piksel memudar jadi warna rata-rata: tanpa ini gedung jauh berpola moire
+          win = mix(win, (1. - 2. * mx) * (1. - 2. * my), smoothstep(.2, .55, max(fw.x, fw.y)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.06, .08, .1), vec3(.22, .3, .36), vB.w) * (abs(vB.z - 2.) < .5 ? 1.4 : 1.), win * (vB.z > 3.5 ? .3 : .85));
+        }
+        float cc = vD.r, kk = cc * cc * (3. - 2. * cc);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .27, .25) * (.7 + .6 * vB.w), smoothstep(.12, .6, kk));
+        diffuseColor.rgb *= 1. - .85 * vD.b;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .12, win * (1. - kk));')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(2.6, .5, .08) * vD.b * smoothstep(.3, .9, kk) * (.4 + .6 * fract(sin(dot(vec2(vB.y * .7, vB.x * .9 + uTime * 3.), vec2(12.9, 78.2))) * 43758.5));');
+  };
+
+  const tiles = new Map();
+  for (let i = 0; i < N; i++) { const key = Math.floor((bx[i] - X0) / TILE) + ',' + Math.floor((bz[i] - Z0) / TILE); if (!tiles.has(key)) tiles.set(key, []); tiles.get(key).push(i); }
+  const buildTile = list => {
+    let nv = 0, ni = 0;
+    for (const i of list) { const n = rings[i].length / 2; nv += n * 5; ni += n * 6 + (n - 2) * 3; }
+    const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 3), col = new Uint8Array(nv * 3), aid = new Float32Array(nv), au = new Float32Array(nv), idx = new Uint32Array(ni);
+    let v = 0, t = 0;
+    const put = (x, y, z, nx, ny, nz, c, id, u) => { pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z; nor[v * 3] = nx * 127; nor[v * 3 + 1] = ny * 127; nor[v * 3 + 2] = nz * 127; col[v * 3] = c[0] * 255; col[v * 3 + 1] = c[1] * 255; col[v * 3 + 2] = c[2] * 255; aid[v] = id; au[v] = u; return v++; };
+    for (const i of list) {
+      const r = rings[i], n = r.length / 2, y0 = bbase[i] - 1.2, y1 = bbase[i] + 0.3 + B.h[i] * K, c = PAL[bstyle[i]][Math.floor(hash(i) * 4) % 4], id = bstyle[i] * 32768 + i;
+      const sh = 0.88 + 0.24 * hash(i + 91), cw = [c[0] * sh, c[1] * sh, c[2] * sh], cr = [cw[0] * 0.85, cw[1] * 0.85, cw[2] * 0.85];
+      let u = 0;
+      for (let k = 0; k < n; k++) {
+        const ax = r[k * 2], az = r[k * 2 + 1], cx = r[((k + 1) % n) * 2], cz = r[((k + 1) % n) * 2 + 1], dx = cx - ax, dz = cz - az, len = Math.hypot(dx, dz);
+        if (len < 0.05) continue;
+        const nx = dz / len, nz = -dx / len, a = put(ax, y0, az, nx, 0, nz, cw, id, u), b = put(cx, y0, cz, nx, 0, nz, cw, id, u + len), c2 = put(cx, y1, cz, nx, 0, nz, cw, id, u + len), d = put(ax, y1, az, nx, 0, nz, cw, id, u);
+        idx[t++] = a; idx[t++] = c2; idx[t++] = b; idx[t++] = a; idx[t++] = d; idx[t++] = c2; u += len;
+      }
+      const contour = []; for (let k = 0; k < n; k++) contour.push(new THREE.Vector2(r[k * 2], r[k * 2 + 1]));
+      const first = v; for (let k = 0; k < n; k++) put(r[k * 2], y1, r[k * 2 + 1], 0, 1, 0, cr, id, -1);
+      for (const [p, q, s] of THREE.ShapeUtils.triangulateShape(contour, [])) {
+        const area = (contour[q].x - contour[p].x) * (contour[s].y - contour[p].y) - (contour[q].y - contour[p].y) * (contour[s].x - contour[p].x);
+        if (area > 0) { idx[t++] = first + p; idx[t++] = first + s; idx[t++] = first + q; } else { idx[t++] = first + p; idx[t++] = first + q; idx[t++] = first + s; }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, v * 3), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor.slice(0, v * 3), 3, true));
+    geo.setAttribute('color', new THREE.BufferAttribute(col.slice(0, v * 3), 3, true));
+    geo.setAttribute('aId', new THREE.BufferAttribute(aid.slice(0, v), 1));
+    geo.setAttribute('aU', new THREE.BufferAttribute(au.slice(0, v), 1));
+    geo.setIndex(new THREE.BufferAttribute(idx.slice(0, t), 1));
+    geo.computeBoundingBox(); geo.boundingBox.expandByScalar(30); geo.boundingSphere = new THREE.Sphere(); geo.boundingBox.getBoundingSphere(geo.boundingSphere);
+    return geo;
+  };
+  const bldTiles = []; let built = 0;
+  for (const list of tiles.values()) {
+    const m = new THREE.Mesh(buildTile(list), wallMat); m.castShadow = m.receiveShadow = true; m.frustumCulled = true; group.add(m); bldTiles.push(m);
+    if (++built % 25 === 0) { onProgress('Membangun gedung…', 0.3 + 0.4 * built / tiles.size); await frame(); }
+  }
+
+  // ---- jalan: pita yang mengikuti tanah, garis marka di shader ----
+  onProgress('Mengaspal jalan…', 0.75); await frame();
+  const roadTiles = new Map(), RK = data.r;
+  for (let i = 0; i < RK.k.length; i++) {
+    const a = RK.o[i], x = wx(RK.c[a]), z = wz(RK.c[a + 1]), key = Math.floor((x - X0) / TILE) + ',' + Math.floor((z - Z0) / TILE);
+    if (!roadTiles.has(key)) roadTiles.set(key, []); roadTiles.get(key).push(i);
+  }
+  const roadMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  roadMat.onBeforeCompile = sh => {
+    groundShader(sh);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoad;').replace('#include <color_fragment>', `#include <color_fragment>
+      { float a = abs(vRoad.y), wide = vRoad.z;
+        if (wide > 0.) {
+          float dash = step(.5, fract(vRoad.x / 24.)), mid = 1. - smoothstep(.02, .045, a), edge = smoothstep(.86, .9, a) * (1. - smoothstep(.93, .97, a));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .72, .3), mid * dash * .75);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .8, .78), edge * .5 * step(1.5, wide));
+        }
+        diffuseColor.rgb *= .9 + .2 * fract(sin(dot(floor(vGround.xz * .8), vec2(12.9, 78.2))) * 43758.5); }`);
+  };
+  const roadMeshes = [];
+  for (const list of roadTiles.values()) {
+    const P = [], C = [], R = [], I = [];
+    for (const i of list) {
+      const cls = RK.k[i], hw = Math.max(RK.w[i], 1.4) * K / 2, lift = 0.1 - cls * 0.008, col = ROAD_COLOR[cls], pts = [];
+      for (let k = RK.o[i]; k < RK.o[i + 1]; k += 2) pts.push([wx(RK.c[k]), wz(RK.c[k + 1])]);
+      // titik tambahan tiap ≤6 m: pita mengikuti kontur dan ikut melesak di parit/retakan
+      const dense = [];
+      for (let k = 0; k < pts.length - 1; k++) { const [ax, az] = pts[k], [bx_, bz_] = pts[k + 1], steps = Math.max(1, Math.ceil(Math.hypot(bx_ - ax, bz_ - az) / 6)); for (let s = 0; s < steps; s++) dense.push([ax + (bx_ - ax) * s / steps, az + (bz_ - az) * s / steps]); }
+      dense.push(pts.at(-1)); if (dense.length < 2) continue;
+      const base = P.length / 3; let along = 0, wide = cls <= 4 && RK.w[i] >= 6 ? 1 : 0; if (cls <= 3) wide = 2;
+      for (let k = 0; k < dense.length; k++) {
+        const prev = dense[Math.max(0, k - 1)], next = dense[Math.min(dense.length - 1, k + 1)];
+        let dx = next[0] - prev[0], dz = next[1] - prev[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+        const [x, z] = dense[k], y = ground(x, z) + lift;
+        if (k) along += Math.hypot(x - dense[k - 1][0], z - dense[k - 1][1]);
+        P.push(x - dz * hw, y, z + dx * hw, x + dz * hw, y, z - dx * hw); C.push(...col, ...col); R.push(along, -1, wide, along, 1, wide);
+        if (k) { const q = base + (k - 1) * 2; I.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } // searah jarum jam dilihat dari atas = menghadap ke atas
+      }
+    }
+    if (!P.length) continue;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.setAttribute('aRoad', new THREE.Float32BufferAttribute(R, 3));
+    geo.setIndex(I); geo.computeVertexNormals(); geo.computeBoundingSphere();
+    // normal dari ribbon bisa terbalik tergantung arah; paksa ke atas
+    const nr = geo.attributes.normal; for (let k = 0; k < nr.count; k++) nr.setXYZ(k, 0, 1, 0);
+    const m = new THREE.Mesh(geo, roadMat); m.receiveShadow = true; group.add(m); roadMeshes.push(m);
+  }
+  await frame();
+
+  // ---- pohon ----
+  onProgress('Menanam pohon…', 0.9);
+  const trunk = new THREE.CylinderGeometry(0.22, 0.3, 2.4, 6).translate(0, 1.2, 0), crown = new THREE.IcosahedronGeometry(2.1, 0).scale(1, 1.25, 1).translate(0, 4.4, 0);
+  const paint = (g, c) => { const a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c[0]; a[i + 1] = c[1]; a[i + 2] = c[2]; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.toNonIndexed(); };
+  const treeGeo = mergeGeometries([paint(trunk, [0.3, 0.22, 0.14]), paint(crown, [0.2, 0.34, 0.16])]);
+  const TR = data.trees, treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), windU = uTime, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3();
+  // angin: tajuk pohon bergoyang pelan searah angin, makin kuat ke ujung atas
+  treeMat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = windU;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      float sway = smoothstep(1.6, 7., transformed.y) * .5, ph = uTime * 1.6 + instanceMatrix[3].x * .021 + instanceMatrix[3].z * .017;
+      transformed.x += sway * (sin(ph) + .5 * sin(ph * 2.3 + 1.7)); transformed.z += sway * .45 * cos(ph * .8);`);
+  };
+  const treeTiles = [], byTile = new Map(); // satu InstancedMesh per petak: yang di luar layar atau terlalu jauh dibuang per petak
+  for (let i = 0; i < TR.length / 3; i++) { const key = Math.floor((wx(TR[i * 3]) - X0) / TILE) + ',' + Math.floor((wz(TR[i * 3 + 1]) - Z0) / TILE); (byTile.get(key) ?? byTile.set(key, []).get(key)).push(i); }
+  for (const list of byTile.values()) {
+    const mesh = new THREE.InstancedMesh(treeGeo, treeMat, list.length);
+    list.forEach((i, n) => {
+      const x = wx(TR[i * 3]), z = wz(TR[i * 3 + 1]), sc = [0.8, 1.1, 1.5][TR[i * 3 + 2]] * (0.85 + 0.3 * hash(i)) * K * 0.7; q4.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, hash(i + 7) * 6.28);
+      mesh.setMatrixAt(n, m4.compose(p3.set(x, ground(x, z), z), q4, s3.set(sc, sc * (0.9 + 0.3 * hash(i + 3)), sc)));
+    });
+    mesh.castShadow = true; mesh.computeBoundingSphere(); group.add(mesh); treeTiles.push(mesh);
+  }
+
+  // ---- perlengkapan jalan: zebra cross, halte, lampu lalu lintas, pagar dan tembok ----
+  {
+    const decal = c => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); m.onBeforeCompile = groundShader; return m; };
+    const XW = data.xw, P = [], I = [];
+    for (let i = 0; i < XW.o.length - 1; i++) {
+      const pts = []; for (let k = XW.o[i]; k < XW.o[i + 1]; k += 2) pts.push([wx(XW.c[k]), wz(XW.c[k + 1])]);
+      for (let k = 0; k + 1 < pts.length; k++) {
+        const [ax, az] = pts[k], [bx_, bz_] = pts[k + 1], len = Math.hypot(bx_ - ax, bz_ - az); if (len < 2) continue; const ux = (bx_ - ax) / len, uz = (bz_ - az) / len, vx = -uz, vz = ux, sw = 0.5 * K, sl = 1.7 * K;
+        for (let t = sw; t < len - sw / 2; t += sw * 2) {
+          const cx = ax + ux * t, cz = az + uz * t, base = P.length / 3;
+          for (const [su, sv] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = cx + ux * su * sw / 2 + vx * sv * sl, z = cz + uz * su * sw / 2 + vz * sv * sl; P.push(x, ground(x, z) + 0.14, z); }
+          I.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+        }
+      }
+    }
+    const strip = (P_, I_, mat) => { if (!P_.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P_, 3)); g.setIndex(I_); g.computeVertexNormals(); g.computeBoundingSphere(); const nr = g.attributes.normal; for (let k = 0; k < nr.count; k++) nr.setXYZ(k, 0, 1, 0); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m); roadMeshes.push(m); };
+    strip(P, I, decal(0xdedbd2));
+    // halte: kotak biru-abu; lampu lalu lintas: tiang dengan kepala berpendar
+    const stopMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: 0x4d6f7a, roughness: 0.6, metalness: 0.2 }), data.stop.length / 2);
+    for (let i = 0; i < data.stop.length / 2; i++) { const x = wx(data.stop[i * 2]), z = wz(data.stop[i * 2 + 1]); q4.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, hash(i + 40) * 3.14); stopMesh.setMatrixAt(i, m4.compose(p3.set(x, ground(x, z), z), q4, s3.set(4.5 * K * 0.6, 2.6 * K * 0.7, 1.6 * K * 0.6))); }
+    stopMesh.castShadow = true; stopMesh.frustumCulled = false; group.add(stopMesh);
+    const pole = new THREE.CylinderGeometry(0.12 * K, 0.16 * K, 1, 6).translate(0, 0.5, 0).scale(1, 6 * K, 1), head = new THREE.BoxGeometry(0.5 * K, 1.4 * K, 0.5 * K).translate(0, 6 * K, 0);
+    const sigGeo = mergeGeometries([paint(pole, [0.25, 0.25, 0.27]), paint(head, [1.4, 0.4, 0.2])]), nS = data.sig.length / 2;
+    const sigMesh = new THREE.InstancedMesh(sigGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0x331108 }), nS);
+    for (let i = 0; i < nS; i++) { const x = wx(data.sig[i * 2]), z = wz(data.sig[i * 2 + 1]); sigMesh.setMatrixAt(i, m4.compose(p3.set(x, ground(x, z), z), q4.identity(), s3.set(1, 1, 1))); }
+    sigMesh.frustumCulled = false; group.add(sigMesh);
+    // pagar, tembok, pagar tanaman: dinding tipis dua sisi
+    const BR = data.bar, BH = [1.8, 2.3, 1.6, 1.3], BC = [[0.36, 0.38, 0.36], [0.74, 0.7, 0.62], [0.55, 0.52, 0.48], [0.22, 0.36, 0.18]], BP = [], BCOL = [], BI = [];
+    for (let i = 0; i < BR.k.length; i++) {
+      const kind = BR.k[i], h = (BR.h[i] || BH[kind]) * K; let prev = -1;
+      for (let k = BR.o[i]; k < BR.o[i + 1]; k += 2) {
+        const x = wx(BR.c[k]), z = wz(BR.c[k + 1]), y = ground(x, z), a = BP.length / 3;
+        BP.push(x, y - 0.3, z, x, y + h, z); BCOL.push(...BC[kind], ...BC[kind]);
+        if (prev >= 0) BI.push(prev, prev + 1, a, prev + 1, a + 1, a); prev = a;
+      }
+    }
+    if (BP.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(BP, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(BCOL, 3)); g.setIndex(BI); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide })); m.castShadow = true; m.frustumCulled = false; group.add(m); }
+  }
+
+  // ---- rel kereta: garis gelap di atas tanah ----
+  {
+    const P = [], I = []; const L = data.l;
+    for (let i = 0; i < L.o.length - 1; i++) {
+      const pts = []; for (let k = L.o[i]; k < L.o[i + 1]; k += 2) pts.push([wx(L.c[k]), wz(L.c[k + 1])]); const base = P.length / 3;
+      for (let k = 0; k < pts.length; k++) {
+        const prev = pts[Math.max(0, k - 1)], next = pts[Math.min(pts.length - 1, k + 1)]; let dx = next[0] - prev[0], dz = next[1] - prev[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+        const [x, z] = pts[k], y = ground(x, z) + 0.14; P.push(x - dz * 1.6 * K, y, z + dx * 1.6 * K, x + dz * 1.6 * K, y, z - dx * 1.6 * K); if (k) { const q = base + (k - 1) * 2; I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+      }
+    }
+    if (P.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x3a3532, roughness: 0.9, side: THREE.DoubleSide })); m.receiveShadow = true; group.add(m); roadMeshes.push(m); }
+  }
+
+  // ---- grid ruang untuk pencarian cepat ----
+  const grid = new Map(), cellKey = (cx, cz) => cx * 100003 + cz;
+  for (let i = 0; i < N; i++) {
+    for (let cx = Math.floor((bx[i] - brad[i]) / CELL); cx <= Math.floor((bx[i] + brad[i]) / CELL); cx++) for (let cz = Math.floor((bz[i] - brad[i]) / CELL); cz <= Math.floor((bz[i] + brad[i]) / CELL); cz++) {
+      const k = cellKey(cx, cz); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(i);
+    }
+  }
+  const near = (x, z, r, fn) => {
+    const seen = near.seen = (near.seen ?? 0) + 1;
+    for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++) for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++) {
+      const a = grid.get(cellKey(cx, cz)); if (!a) continue;
+      for (const i of a) { if (stamp[i] === seen) continue; stamp[i] = seen; fn(i); }
+    }
+  };
+  const stamp = new Int32Array(N);
+
+  // ---- kerusakan: tiap gedung punya target runtuh, nilai sekarang, arah roboh, api, getar ----
+  const cur = new Float32Array(N), tgt = new Float32Array(N), lean = new Float32Array(N), burn = new Float32Array(N), shake = new Float32Array(N), delay = new Float32Array(N), live = new Set();
+  let dirty = false;
+  const state = { onCollapse: null };
+  const damage = (x, z, r, power, { delay: delayFn = null, away = true } = {}) => {
+    near(x, z, r + 120, i => {
+      const d = Math.max(0, Math.hypot(bx[i] - x, bz[i] - z) - brad[i] * 0.6); if (d >= r) return;
+      const f = 1 - d / r, hit = power * f * f * (1 + 0.5 * f), resist = 0.18 + Math.min(B.h[i] * K, 700) / 1700;
+      if (hit > resist && tgt[i] < 1) { tgt[i] = 1; delay[i] = delayFn ? delayFn(d) : 0; lean[i] = (away ? Math.atan2(bz[i] - z, bx[i] - x) : hash(i) * 6.28) / 6.2831853 + 1; lean[i] -= Math.floor(lean[i]); live.add(i); }
+      else if (hit > 0.05) { shake[i] = Math.max(shake[i], Math.min(1, hit * 1.5)); burn[i] = Math.max(burn[i], Math.min(0.7, hit * 0.8)); live.add(i); }
+    });
+  };
+  const damageLine = (ax, az, bx_, bz_, r, power) => { // sinar: ruas garis (Kamehameha)
+    const len = Math.hypot(bx_ - ax, bz_ - az), n = Math.max(1, Math.ceil(len / (r * 0.8)));
+    for (let k = 0; k <= n; k++) damage(ax + (bx_ - ax) * k / n, az + (bz_ - az) * k / n, r, power, { delay: () => 0 });
+  };
+  let cullTick = 0; const fwd = new THREE.Vector3();
+  const update = (dt, time, camera) => {
+    uTime.value = time;
+    for (const i of live) {
+      if (delay[i] > 0) { delay[i] -= dt; if (delay[i] > 0) { shake[i] = Math.max(shake[i], 0.6); dirty = true; continue; } }
+      if (cur[i] < tgt[i]) {
+        const before = cur[i], rate = 1 / (1.3 + B.h[i] * K / 22);
+        cur[i] = Math.min(tgt[i], cur[i] + rate * dt); burn[i] = Math.min(1, burn[i] + dt * 0.5);
+        if (before < 0.04 && cur[i] >= 0.04) state.onCollapse?.({ i, x: bx[i], y: bbase[i], z: bz[i], h: B.h[i], r: brad[i] });
+        dirty = true;
+      }
+      shake[i] = Math.max(0, shake[i] - dt * 0.35);
+      if (cur[i] >= tgt[i] && shake[i] <= 0 && burn[i] < 0.02) live.delete(i); else if (cur[i] >= tgt[i] && cur[i] > 0.99) shake[i] = 0;
+      dirty = true;
+    }
+    if (dirty) {
+      for (const i of live) { dmgData[i * 4] = cur[i] * 255; dmgData[i * 4 + 1] = lean[i] * 255; dmgData[i * 4 + 2] = burn[i] * 255; dmgData[i * 4 + 3] = shake[i] * 255; }
+      tDmg.needsUpdate = true; dirty = live.size > 0;
+    }
+    if (camera && (cullTick = (cullTick + 1) % 3) === 0) { // pembuangan objek: tiap 3 frame cukup
+      const cx = camera.position.x, cz = camera.position.z; camera.getWorldDirection(fwd); const fl = Math.hypot(fwd.x, fwd.z) || 1, fx = fwd.x / fl, fz = fwd.z / fl;
+      // tidak digambar bila di luar jarak, atau seluruhnya di belakang kamera (bidang tegak lurus arah pandang); frustum three.js membuang sisanya yang di luar layar
+      const cull = (list, max, sphere) => { for (const m of list) { const s = sphere(m), dx = s.center.x - cx, dz = s.center.z - cz, d = Math.hypot(dx, dz); m.visible = d - s.radius < max && (d < s.radius + 40 || dx * fx + dz * fz > -s.radius - 40); } };
+      cull(bldTiles, DRAW.buildings, m => m.geometry.boundingSphere); cull(roadMeshes, DRAW.roads, m => m.geometry.boundingSphere); cull(treeTiles, DRAW.trees, m => m.boundingSphere);
+      let built = 0;
+      for (const m of groundTiles) {
+        const s = m.userData.coarse.boundingSphere, dx = s.center.x - cx, dz = s.center.z - cz, d = Math.hypot(dx, dz);
+        m.visible = d - s.radius < DRAW.ground && (d < s.radius + 40 || dx * fx + dz * fz > -s.radius - 40);
+        if (d < FINE_NEAR + TILE / 2) { if (!m.userData.fine && built < 1) { m.userData.fine = groundGeo(m.userData.tx, m.userData.tz, FINE); built++; } if (m.userData.fine) m.geometry = m.userData.fine; }
+        else if (d > FINE_KEEP) { if (m.userData.fine) { m.userData.fine.dispose(); m.userData.fine = null; } m.geometry = m.userData.coarse; }
+        else if (m.userData.fine && d > FINE_NEAR + TILE) m.geometry = m.userData.coarse;
+      }
+    }
+  };
+  const restore = () => { cur.fill(0); tgt.fill(0); burn.fill(0); shake.fill(0); delay.fill(0); live.clear(); dmgData.fill(0); tDmg.needsUpdate = true; dirty = false; };
+  const collapseAll = (power = 2) => { for (let i = 0; i < N; i++) { tgt[i] = 1; delay[i] = hash(i) * 6; lean[i] = hash(i + 5); live.add(i); } void power; };
+
+  // ---- tabrakan: titik/lingkaran terhadap denah gedung yang masih berdiri ----
+  const inside = (i, x, z) => { const r = rings[i]; let c = false; for (let a = 0, b = r.length - 2; a < r.length; b = a, a += 2) if ((r[a + 1] > z) !== (r[b + 1] > z) && x < (r[b] - r[a]) * (z - r[a + 1]) / (r[b + 1] - r[a + 1]) + r[a]) c = !c; return c; };
+  const buildingAt = (x, z) => { let hit = -1; near(x, z, 2, i => { if (hit < 0 && cur[i] < 0.5 && inside(i, x, z)) hit = i; }); return hit; };
+  // rintangan bulat kecil: batang pohon, tiang lampu, halte, dan titik-titik sepanjang pagar/tembok (tiap ≤2 m)
+  const OC = 24, obs = new Map(), addOb = (x, z, rr) => { const k = Math.floor(x / OC) * 4096 + Math.floor(z / OC); (obs.get(k) ?? obs.set(k, []).get(k)).push(x, z, rr); };
+  for (let i = 0; i < TR.length / 3; i++) addOb(wx(TR[i * 3]), wz(TR[i * 3 + 1]), [0.8, 1.1, 1.5][TR[i * 3 + 2]] * (0.85 + 0.3 * hash(i)) * K * 0.7 * 0.35);
+  for (let i = 0; i < data.sig.length; i += 2) addOb(wx(data.sig[i]), wz(data.sig[i + 1]), 0.6);
+  for (let i = 0; i < data.stop.length; i += 2) addOb(wx(data.stop[i]), wz(data.stop[i + 1]), 2.2);
+  { const BR = data.bar; for (let i = 0; i < BR.k.length; i++) for (let k = BR.o[i]; k + 3 < BR.o[i + 1]; k += 2) {
+    const ax = wx(BR.c[k]), az = wz(BR.c[k + 1]), bx = wx(BR.c[k + 2]), bz = wz(BR.c[k + 3]), n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
+    for (let j = 0; j <= n; j++) addOb(ax + (bx - ax) * j / n, az + (bz - az) * j / n, 0.5);
+  } }
+  const pushOut = (p, r) => {
+    let moved = false; const cx = Math.floor(p.x / OC), cz = Math.floor(p.z / OC);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = obs.get((cx + a) * 4096 + cz + b); if (!l) continue;
+      for (let i = 0; i < l.length; i += 3) { const dx = p.x - l[i], dz = p.z - l[i + 1], d = Math.hypot(dx, dz), m = r + l[i + 2]; if (d < m) { const ux = d > 1e-4 ? dx / d : 1, uz = d > 1e-4 ? dz / d : 0; p.x = l[i] + ux * m; p.z = l[i + 1] + uz * m; moved = true; } } }
+    return moved;
+  };
+  // dorong p ({x, z}) keluar dari gedung dan rintangan bila terlalu dekat (r = jari-jari benda); true kalau bergeser
+  const resolve = (p, r) => {
+    let moved = pushOut(p, r); const lx = W / 2 + 400; if (Math.abs(p.x) > lx) { p.x = Math.sign(p.x) * lx; moved = true; } // dinding tak terlihat di tepi peta (dunia persegi, irisan data persegi panjang)
+    near(p.x, p.z, r + 4, i => {
+      if (cur[i] >= 0.5) return;
+      const ring = rings[i]; let best = Infinity, nx = 0, nz = 0, px_ = 0, pz_ = 0;
+      for (let a = 0, b = ring.length - 2; a < ring.length; b = a, a += 2) {
+        const ax = ring[b], az = ring[b + 1], ex = ring[a] - ax, ez = ring[a + 1] - az, l2 = ex * ex + ez * ez || 1e-6, t = clamp(((p.x - ax) * ex + (p.z - az) * ez) / l2, 0, 1), qx = ax + ex * t, qz = az + ez * t, d = Math.hypot(p.x - qx, p.z - qz);
+        if (d < best) { best = d; px_ = qx; pz_ = qz; const l = Math.sqrt(l2); nx = ez / l; nz = -ex / l; }
+      }
+      const inn = inside(i, p.x, p.z);
+      if (inn) { p.x = px_ + nx * (r + 0.05); p.z = pz_ + nz * (r + 0.05); moved = true; }
+      else if (best < r) { const l = Math.hypot(p.x - px_, p.z - pz_) || 1; p.x = px_ + (p.x - px_) / l * (r + 0.02); p.z = pz_ + (p.z - pz_) / l * (r + 0.02); moved = true; }
+    });
+    return moved;
+  };
+
+  // tinggi atap gedung yang masih berdiri di titik ini (-Infinity kalau tidak ada); dipakai peluru dan sinar supaya mengenai gedung
+  const roofAt = (x, z) => {
+    let top = -Infinity;
+    near(x, z, 2, i => { if (inside(i, x, z)) { const c = cur[i], k = c * c * (3 - 2 * c); top = Math.max(top, bbase[i] + 0.3 + B.h[i] * K * (1 + (0.05 + 0.07 * hash(i) - 1) * k)); } });
+    return top;
+  };
+
+  // ---- titik mulai: jalan besar terdekat dari Monas ----
+  const monas = data.art.find(a => /Nasional|Monas/i.test(a[2])) ?? data.art[0], mx = wx(monas[0]), mz = wz(monas[1]);
+  let spawn = { x: 0, z: 0, heading: 0 }, bestD = Infinity;
+  for (let i = 0; i < RK.k.length; i++) {
+    if (RK.k[i] > 3 || RK.w[i] < 7) continue;
+    for (let k = RK.o[i]; k + 3 < RK.o[i + 1]; k += 2) {
+      const x = wx(RK.c[k]), z = wz(RK.c[k + 1]), d = Math.hypot(x - mx, z - mz);
+      if (d < bestD && d > 60 && buildingAt(x, z) < 0) { bestD = d; spawn = { x, z, heading: Math.atan2(wx(RK.c[k + 2]) - x, wz(RK.c[k + 3]) - z) }; }
+    }
+  }
+  const scatter = (cx, cz, n = 12) => { const out = []; for (let k = 0; out.length < n && k < 400; k++) { const a = hash(k * 3 + 1) * 6.28, d = 40 + hash(k * 5 + 2) * 160, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (buildingAt(x, z) < 0 && buildingAt(x + 3 * K, z) < 0 && buildingAt(x, z + 3 * K) < 0) out.push([x, z]); } return out; };
+  onProgress('Kota siap', 1);
+  return { group, heightAt: ground, half: { x: W / 2, z: H / 2 }, K, N, spawn, barrels: scatter(spawn.x, spawn.z), damage, damageLine, update, restore, collapseAll, buildingAt, roofAt, resolve, state, heightOf: i => B.h[i] * K, centre: i => [bx[i], bz[i]], stats: () => ({ buildings: N, roads: RK.k.length, trees: TR.length / 3, live: live.size, tiles: bldTiles.length }) };
+}

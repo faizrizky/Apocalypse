@@ -1,5 +1,6 @@
 // Fisika arcade tanpa library, dipisah supaya bisa dites di Node.
-export const LIMIT = 280; // setengah lebar area main
+export let LIMIT = 280; // setengah lebar area main; peta lain (kota) memakai batas sendiri lewat setLimit (impor ES adalah ikatan hidup, jadi semua modul ikut berubah)
+export const setLimit = v => { LIMIT = v; };
 
 export const TOP = 23, BOOST_TOP = 45, CEILING = 40; // m/s, m/s, m
 
@@ -103,8 +104,8 @@ export function stepDrone(d, input, dt, ground, home) {
 
 // ---- tembakan ----
 // majukan roket sedikit demi sedikit supaya tidak menembus sasaran; kembalikan titik benturan atau null
-export function stepShot(pos, vel, dt, heightAt, targets) {
-  const steps = Math.ceil(Math.hypot(vel.x, vel.y, vel.z) * dt / 0.5) || 1;
+export function stepShot(pos, vel, dt, heightAt, targets, res = 0.5) {
+  const steps = Math.ceil(Math.hypot(vel.x, vel.y, vel.z) * dt / res) || 1;
   for (let i = 0; i < steps; i++) {
     pos.x += vel.x * dt / steps; pos.y += vel.y * dt / steps; pos.z += vel.z * dt / steps;
     for (const t of targets) if (!t.dead && Math.hypot(t.x - pos.x, t.y - pos.y, t.z - pos.z) < t.r) return { ...t };
@@ -117,7 +118,7 @@ export function stepShot(pos, vel, dt, heightAt, targets) {
 // titik yang dibidik: telusuri sinar kamera sampai kena sasaran atau tanah
 export function aimPoint(origin, dir, heightAt, targets, range = 250) {
   const pos = { ...origin };
-  return stepShot(pos, { x: dir.x * range, y: dir.y * range, z: dir.z * range }, 1, heightAt, targets) ?? pos;
+  return stepShot(pos, { x: dir.x * range, y: dir.y * range, z: dir.z * range }, 1, heightAt, targets, Math.max(0.5, range / 1500)) ?? pos; // jarak jauh: langkah lebih lebar supaya tetap murah
 }
 
 // ---- ledakan jamur ----

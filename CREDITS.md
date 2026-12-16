@@ -22,3 +22,8 @@ Game ini memakai model dan suara dari pihak lain. Semuanya dipakai sesuai lisens
 - **Apocalypse** oleh Grand_Project — [pixabay.com](https://pixabay.com/music/build-up-scenes-apocalypse-128378/) — Pixabay Content License (bebas dipakai, tanpa kewajiban kredit). Musik latar Abhaya Mudra.
 - **Gipsy Danger/Pacific Rim** oleh Elite Big Speakerman — [sketchfab.com](https://sketchfab.com/3d-models/gipsy-dangerpacific-rim-efcc74441fe148ac9f2c5e56b2ed7455) — lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Tekstur dikecilkan (WebP 1024 px), dipose lewat kode untuk mode terbang.
 - **jci21-rocket-launch-sfx** — efek suara roket meluncur, dipakai saat Gipsy Danger terbang (diberikan pemilik game; sumber dan lisensi aslinya belum dipastikan, periksa sebelum dibagikan).
+
+## Peta kota Jakarta
+
+- **Geometri Jakarta Pusat** (denah dan tinggi gedung, jalan, sungai, taman, pohon): data **OpenStreetMap contributors**, lisensi [ODbL](https://www.openstreetmap.org/copyright). Ekstrak peta dan elevasi (Copernicus DEM GLO-90 lewat Open-Meteo) diambil dari proyek **JakSim** oleh alexandephilia ([github.com/alexandephilia/JakSim](https://github.com/alexandephilia/JakSim), lisensi MIT). Seluruh irisan data dipakai (±5,6 x 9,1 km: gedung, jalan, sungai, rel, taman, tata guna lahan, zebra cross, halte, air mancur, pagar/tembok, lampu lalu lintas, pohon), dipadatkan oleh `scripts/build-city.mjs` menjadi `assets/city/city.json.gz`. Kode penyajian kota (`city.js`), tekstur prosedural, bentuk gedung, jalan, dan efek runtuh dibuat sendiri; gambar tekstur, logo, model landmark, dan kode JakSim tidak disalin.
+
