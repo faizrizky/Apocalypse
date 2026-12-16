@@ -70,7 +70,10 @@ export async function loadCity({ url = './assets/city/city.json.gz', onProgress 
   g2.strokeStyle = LAND[2]; g2.lineJoin = g2.lineCap = 'round';
   for (let i = 0; i < data.w.w.length; i++) { g2.lineWidth = Math.max(2, data.w.w[i] / PX * 1.6); g2.beginPath(); for (let k = data.w.o[i]; k < data.w.o[i + 1]; k += 2) { const [px, pz] = toPx(wx(data.w.c[k]), wz(data.w.c[k + 1])); k === data.w.o[i] ? g2.moveTo(px, pz) : g2.lineTo(px, pz); } g2.stroke(); }
   const landTex = new THREE.CanvasTexture(canvas); landTex.flipY = false; landTex.colorSpace = THREE.SRGBColorSpace; landTex.generateMipmaps = true; landTex.minFilter = THREE.LinearMipmapLinearFilter; landTex.anisotropy = 4;
-  const landUniforms = { tLand: { value: landTex }, uLandO: { value: new THREE.Vector2(X0, Z0) }, uLandS: { value: new THREE.Vector2(W, H) } };
+  // atlas tanah (rumput, rumput gelap, tanah berlumut, tanah kering): 4 petak 512 px tersusun ke bawah; dari repo JakSim (MIT), lihat CREDITS.md
+  const atlas = await new Promise(r => new THREE.TextureLoader().load(url.replace(/city\.json\.gz.*$/, 'ground_albedo.webp'), r, undefined, () => r(null)));
+  if (atlas) { atlas.flipY = false; atlas.wrapS = atlas.wrapT = THREE.RepeatWrapping; atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 8; atlas.generateMipmaps = true; atlas.minFilter = THREE.LinearMipmapLinearFilter; }
+  const landUniforms = { tAtlas: { value: atlas }, tLand: { value: landTex }, uLandO: { value: new THREE.Vector2(X0, Z0) }, uLandS: { value: new THREE.Vector2(W, H) } };
   await frame();
 
   // ---- tanah: petak 400 m, simpul tiap 20 m ----
@@ -78,8 +81,19 @@ export async function loadCity({ url = './assets/city/city.json.gz', onProgress 
   groundMat.onBeforeCompile = sh => {
     groundShader(sh); Object.assign(sh.uniforms, landUniforms);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D tLand; uniform vec2 uLandO, uLandS;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec4 lc = texture2D(tLand, (vGround.xz - uLandO) / uLandS); diffuseColor.rgb = mix(diffuseColor.rgb, lc.rgb * (.88 + .24 * fract(sin(dot(floor(vGround.xz * .5), vec2(12.9, 78.2))) * 43758.5)), lc.a); }');
+      .replace('#include <common>', `#include <common>
+uniform sampler2D tLand, tAtlas; uniform vec2 uLandO, uLandS;
+vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f.x, (t + f.y) * .25), dFdx(p) * vec2(1., .25), dFdy(p) * vec2(1., .25)).rgb; }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{ vec4 lc = texture2D(tLand, (vGround.xz - uLandO) / uLandS); vec3 flatC = lc.rgb * (.88 + .24 * fract(sin(dot(floor(vGround.xz * .5), vec2(12.9, 78.2))) * 43758.5));
+  vec3 base = mix(diffuseColor.rgb, flatC, lc.a);
+  float fade = 1. - smoothstep(140., 520., length(vGround.xz - cameraPosition.xz)); // jauh: warna rata (tanpa pengulangan pola)
+  vec2 p = vGround.xz;
+  vec3 grass = mix(atl(0., p / 7.), atl(1., p / 23.), .45), dirt = mix(atl(3., p / 9.), atl(2., p / 31.), .35);
+  float isGrass = lc.a > .5 && lc.g > lc.r * 1.15 && lc.g > lc.b * 1.2 ? 1. : 0.;
+  float dl = dot(dirt, vec3(.3, .55, .15));
+  vec3 detail = mix(base * (.55 + 1.1 * dl), mix(base, grass * 1.15, .8), isGrass);
+  diffuseColor.rgb = mix(base, detail, fade * ${atlas ? '1.' : '0.'}); }`);
   };
   const HALF = Math.max(W, H) / 2 + 800, GX0 = -HALF, GZ0 = -HALF, GW = HALF * 2, GH = HALF * 2; // dataran melewati tepi peta (dunia persegi karena batas permainan simetris)
   const groundTiles = [], earth = new THREE.Color(0x8c877b), n3 = new THREE.Vector3();

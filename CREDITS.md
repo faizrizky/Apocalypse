@@ -27,3 +27,7 @@ Game ini memakai model dan suara dari pihak lain. Semuanya dipakai sesuai lisens
 
 - **Geometri Jakarta Pusat** (denah dan tinggi gedung, jalan, sungai, taman, pohon): data **OpenStreetMap contributors**, lisensi [ODbL](https://www.openstreetmap.org/copyright). Ekstrak peta dan elevasi (Copernicus DEM GLO-90 lewat Open-Meteo) diambil dari proyek **JakSim** oleh alexandephilia ([github.com/alexandephilia/JakSim](https://github.com/alexandephilia/JakSim), lisensi MIT). Seluruh irisan data dipakai (±5,6 x 9,1 km: gedung, jalan, sungai, rel, taman, tata guna lahan, zebra cross, halte, air mancur, pagar/tembok, lampu lalu lintas, pohon), dipadatkan oleh `scripts/build-city.mjs` menjadi `assets/city/city.json.gz`. Kode penyajian kota (`city.js`), tekstur prosedural, bentuk gedung, jalan, dan efek runtuh dibuat sendiri; gambar tekstur, logo, model landmark, dan kode JakSim tidak disalin.
 
+
+### Tekstur tanah kota
+
+`assets/city/ground_albedo.webp` dan `assets/city/ground_data.webp` diambil dari **JakSim** (alexandephilia, [github.com/alexandephilia/JakSim](https://github.com/alexandephilia/JakSim), lisensi MIT, Copyright (c) 2026 0xNihilist). Dipakai untuk rumput dan tanah di peta kota (`city.js`). Pemberitahuan lisensi MIT tetap berlaku untuk berkas-berkas itu. Logo merek dan model landmark JakSim tidak disertakan.
