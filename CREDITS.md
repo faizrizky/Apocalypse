@@ -10,6 +10,9 @@ Game ini memakai model dan suara dari pihak lain. Semuanya dipakai sesuai lisens
 
 - **The Buddha statue in a mountain** oleh AshSkag — [sketchfab.com](https://sketchfab.com/3d-models/the-buddha-statue-in-a-mountain-53d144d6c081439f9aa5dc1b753ce1ce) — lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Dipakai untuk adegan Abhaya Mudra.
 
+- **Goku (goku_animaciones)**, **Naruto (naruto_animaciones)**, **Mint swimsuit animated (Neverness to Everness)** — unduhan Sketchfab; pembuat dan lisensi belum dicatat, lengkapi sebelum dibagikan. Karakter milik pemegang haknya masing-masing.
+- **Thor (Marvel Rivals)** dan **Iron Man Mark VII** — unduhan Sketchfab (thor__marvel_rivals.glb, iron-man-with_no_rig.glb); pembuat dan lisensi belum dicatat, lengkapi sebelum dibagikan. Karakter milik Marvel. Thor: animasi yang tidak dipakai dibuang, tekstur jadi WebP. Iron Man: rangka Mixamo dan skinning dibuat otomatis (jarak ke ruas tulang).
+
 ## Musik dan efek suara (CC0, tanpa kewajiban kredit)
 
 - rain-thunder.ogg, shake.flac, rumble.wav, explosion.wav (Muffled Distant Explosion oleh NenadSimic), roar.wav (monster roar), laugh.ogg (evil laugh), charge.wav, crackle.wav — dari [opengameart.org](https://opengameart.org).

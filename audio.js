@@ -3,8 +3,8 @@ import { engineRpm, TOP } from './drive.js';
 
 const BASE_RPM = 1000;
 const MASTER = 1.5; // 3x lebih keras dari sebelumnya (0,5)
-const LAZY = ['theme', 'kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs']; // 5,8 MB: jangan dimuat di HP kalau Abhaya Mudra tidak dipakai
-const SAMPLES = { rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3', rocket: 'rocket-launch.mp3', kameVoice: 'kame-voice.m4a', kamePower: 'kame-power.mp3', ultra: 'ultra-instinct.m4a', sunSong: 'sun-song.m4a', ssbVoice: 'ssb-voice.m4a', dbs: 'dbs-theme.m4a' };
+const LAZY = ['theme', 'kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup']; // 5,8 MB: jangan dimuat di HP kalau Abhaya Mudra tidak dipakai
+const SAMPLES = { rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3', rocket: 'rocket-launch.mp3', kameVoice: 'kame-voice.m4a', kamePower: 'kame-power.mp3', ultra: 'ultra-instinct.m4a', sunSong: 'sun-song.m4a', ssbVoice: 'ssb-voice.m4a', dbs: 'dbs-theme.m4a', powerup: 'powerup.flac' };
 
 // V8 diesel: 8 ledakan per 2 putaran, tiap silinder sedikit beda supaya "bergelombang"
 export function engineSamples(rate) {
@@ -40,7 +40,6 @@ export function makeAudio() {
     g.connect(to);
     return g;
   };
-  const quiet = gain(0.15);
   const filter = (type, frequency, q, to) => {
     const f = ctx.createBiquadFilter();
     Object.assign(f, { type });
@@ -145,14 +144,14 @@ export function makeAudio() {
   })();
   const playing = new Set();
   // suara kamehameha 2,2x lebih keras, dan selama skill aktif suara lain (ledakan, dll.) diredam supaya kamehameha selalu paling dominan
-  const KAME = new Set(['kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs']);
-  let duck = 1;
+  const KAME = new Set(['kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup']);
+  const others = gain(1); // semua suara selain kamehameha/musik; dim() meredamnya, termasuk yang sedang berbunyi
   // putar rekaman; rate < 1 = lebih berat dan lambat, wet = porsi gema
   const play = (name, { volume = 1, rate = 1, delay = 0, wet = 0, length, loop = false, reverse = false, offset = 0, loopStart, loopEnd, until } = {}) => {
     if (!buffers[name]) return;
-    const k = name === 'theme' ? 3.2 : KAME.has(name) ? 2.4 : name === 'sunSong' ? 1 : duck; // musik Abhaya dan Ultra Instinct paling besar
+    const k = name === 'theme' ? 3.2 : name === 'kameVoice' ? 3.6 : name === 'kamePower' ? 1.2 : KAME.has(name) ? 2.4 : 1; // chant dan "HA" paling depan
     volume *= k;
-    const source = ctx.createBufferSource(), g = gain(volume), start = ctx.currentTime + delay;
+    const source = ctx.createBufferSource(), g = gain(volume, KAME.has(name) || name === 'theme' || name === 'sunSong' ? master : others), start = ctx.currentTime + delay;
     source.buffer = reverse ? backwards(name) : buffers[name];
     source.playbackRate.value = rate;
     source.loop = loop;
@@ -176,7 +175,7 @@ export function makeAudio() {
   };
   return {
     play,
-    duck: v => { duck = v; },
+    dim: v => { others.gain.setTargetAtTime(v, ctx.currentTime, 0.1); },
     preload: name => buffers[name] ? Promise.resolve() : (loading[name] ??= load(name)), // satu unduhan saja walau dipanggil berulang
     stopAll() { for (const source of playing) source.stop(); },
     update(speed, gas, boost, airborne, inWater) {
@@ -202,8 +201,8 @@ export function makeAudio() {
       [1, 1.032, 2.01].forEach((ratio, i) => set(blades[i].frequency, base * ratio));
       motors.forEach((m, i) => set(m.frequency, base * (11.8 + i * 0.35)));
     },
-    // saat menerbangkan drone, truk yang parkir terdengar pelan
-    duck(on) { truckBus.forEach(g => g.disconnect()); truckBus.forEach(g => g.connect(on ? quiet : master)); },
+    // truk tidak dipakai: mesinnya diam (karakter lain tidak ada di dunia)
+    duck(on) { truckBus.forEach(g => g.disconnect()); if (!on) truckBus.forEach(g => g.connect(master)); },
     // ledakan: dentum sub turun nada + letupan noise yang meredup; makin jauh makin teredam
     boom(distance) {
       const near = 25 / (25 + distance), now = ctx.currentTime;

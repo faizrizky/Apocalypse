@@ -134,14 +134,24 @@ export function makeSuperSaiyanBlue(host, world) {
     { inflate: 2.2, lift: 8, edge: 1.3, white: 0.1, crisp: 0.05, tint: [0.0, 0.1, 1.4], power: 0.18 }
   ].map(o => ({ ...o, uniforms: { time: { value: 0 }, power: { value: 0 }, inflate: { value: o.inflate }, lift: { value: o.lift }, edge: { value: o.edge }, white: { value: o.white }, crisp: { value: o.crisp }, tint: { value: new THREE.Color(...o.tint) } } }));
   const shells = [];
-  host.root.traverse(o => { if (o.isMesh && !o.userData.aura) for (const l of layers) {
+  // aura hanya di mesh terbesar (maks. 4): model dengan belasan potongan mesh (Goku 17) kalau semuanya diberi lapisan, layar ditimpa puluhan lapis transparan dan FPS jatuh
+  const bodyMeshes = []; host.root.traverse(o => { if (o.isMesh && !o.userData.aura) bodyMeshes.push(o); });
+  bodyMeshes.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count);
+  for (const o of bodyMeshes.slice(0, 4)) for (const l of layers) {
     const m = o.clone(); // SkinnedMesh.clone memakai rangka yang sama, jadi aura ikut bergerak
-    m.material = new THREE.ShaderMaterial({ uniforms: l.uniforms, vertexShader: BODY_VERT, fragmentShader: BODY_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+    m.material = new THREE.ShaderMaterial({ uniforms: l.uniforms, vertexShader: BODY_VERT, fragmentShader: BODY_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide, fog: false }); // satu sisi: separuh lapisan transparan
     m.castShadow = m.receiveShadow = false; m.userData.aura = true; m.visible = false; m.frustumCulled = false; m.layers.set(1);
     shells.push({ m, parent: o.parent });
-  } });
+  }
   for (const s of shells) s.parent.add(s.m);
   const parts = [pillar, spikes, ring, shards];
+  // karakter yang punya mesh rambut terpisah (Goku): rambutnya jadi biru toska SSB. Tekstur asli hitam, jadi diganti warna polos
+  const hair = [];
+  host.root.traverse(o => { if (o.isMesh && !o.userData.aura && /hair/i.test(o.name + ' ' + (o.parent?.name ?? ''))) {
+    const blue = new THREE.MeshStandardMaterial({ color: 0x2fd0e6, emissive: 0x0a5f86, roughness: 0.55, side: THREE.DoubleSide });
+    hair.push({ o, black: o.material, blue });
+  } });
+  const paintHair = on => { for (const h of hair) h.o.material = on ? h.blue : h.black; };
   for (const m of parts) { m.layers.set(1); m.frustumCulled = false; m.visible = false; scene.add(m); }
   rocks.frustumCulled = false; rocks.visible = false; scene.add(rocks);
   const arcs = makeBoltMesh(scene, [3, 6, 14]);
@@ -154,12 +164,13 @@ export function makeSuperSaiyanBlue(host, world) {
   // ---- keadaan ----
   // phase: idle (biasa) · rise (sedang berubah, badan terkunci) · blue (sudah berubah, bebas bergerak) · down (kembali normal)
   const self = { key, busy: false, reach: null, phase: 'idle', blue: false };
-  let t = 0, enter = 0, aura = 0, pillarK = 0, burstK = 0, flashK = 0, ringT = 9, shardDue = 0, sparkDue = 0, dustDue = 0, arcDue = 0, scar = null, warmed = false, music = null, voice = null;
+  let t = 0, enter = 0, aura = 0, pillarK = 0, burstK = 0, flashK = 0, ringT = 9, shardDue = 0, sparkDue = 0, dustDue = 0, arcDue = 0, scar = null, warmed = false, music = null, voice = null, hum = null;
   const start = pose(), tmp = pose();
   const feet = new THREE.Vector3(), P = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S3 = new THREE.Vector3(), camPos = new THREE.Vector3(), look = new THREE.Vector3(), from = new THREE.Vector3();
   let cam = 0, camYaw = 0;
   const size = () => host.hip * host.scale * 1.65; // tinggi karakter (m)
-  const warm = () => Promise.all(['ssbVoice', 'dbs'].map(n => audio()?.preload(n))).catch(() => {});
+  const dk = () => Math.min(1, size() / 13.5); // efek mengecil bersama karakter (Gipsy = 1)
+  const warm = () => Promise.all(['ssbVoice', 'dbs', 'powerup'].map(n => audio()?.preload(n))).catch(() => {});
 
   const can = () => host.active && (host.mode === 'stand' || host.mode === 'fly');
   self.press = () => {
@@ -172,7 +183,7 @@ export function makeSuperSaiyanBlue(host, world) {
 
   function begin() {
     self.phase = 'rise'; t = 0; start.set(host.lastPose ?? start); camYaw = host.heading;
-    audio()?.duck(0.4);
+    audio()?.dim(0.4);
     warm().then(() => { if (self.phase === 'rise') voice = audio()?.play('ssbVoice', { offset: t, volume: 1.5 }); }); // disusulkan bila baru selesai dimuat
     for (const r of rockS) { // batu di sekeliling mulai terangkat
       const a = Math.random() * 6.28, d = rnd(0.6, 2) * size();
@@ -182,6 +193,7 @@ export function makeSuperSaiyanBlue(host, world) {
   }
   function burst() {
     const h = size();
+    paintHair(true);
     world.flash(0.6); world.shake(3); flashK = 1; ringT = 0; host.kick({ hy: -30, sp: -3 });
     music = music ?? audio()?.play('dbs', { offset: 0, volume: 1.3, loop: true, loopStart: 9.4, loopEnd: 69.2 }); // suara berubah lalu tema DBS, menyambung
     audio()?.play('nuclear', { volume: 0.7, wet: 0.5 }); audio()?.play('bassDrop', { volume: 2.5, wet: 0.3 });
@@ -189,16 +201,16 @@ export function makeSuperSaiyanBlue(host, world) {
     const low = feet.y - heightAt(feet.x, feet.z) < 4; // di udara: tanah tidak berkawah
     if (low) scar = SCARS.find(s => s.depth === 0) ?? SCARS.reduce((a, b) => a.heat < b.heat ? a : b);
     if (scar) Object.assign(scar, { ax: host.x, az: host.z, bx: host.x, bz: host.z + 0.01, width: h * 1.1, depth: 0, heat: 0.35 });
-    for (let i = 0; i < 420; i++) { const a = Math.random() * 6.28, sp = rnd(40, 120); dust.emit(P.set(feet.x + Math.cos(a) * 4, feet.y + 0.5, feet.z + Math.sin(a) * 4), V.set(Math.cos(a) * sp, rnd(2, 14), Math.sin(a) * sp), rnd(1.4, 3), rnd(6, 16), 0.5, feet.y); }
+    for (let i = 0, n = Math.ceil(420 * dk() ** 1.5), k = dk(); i < n; i++) { const a = Math.random() * 6.28, sp = rnd(40, 120) * k; dust.emit(P.set(feet.x + Math.cos(a) * 4 * k, feet.y + 0.5, feet.z + Math.sin(a) * 4 * k), V.set(Math.cos(a) * sp, rnd(2, 14) * k, Math.sin(a) * sp), rnd(1.4, 3), rnd(6, 16) * k, 0.5, feet.y); }
     for (const r of rockS) if (r.state === 'rise') { // batu terlempar keluar
       N.set(r.p.x - host.x, 0, r.p.z - host.z).normalize();
-      r.v.set(N.x * rnd(25, 60), rnd(18, 45), N.z * rnd(25, 60)); r.state = 'fly';
+      r.v.set(N.x * rnd(25, 60) * dk(), rnd(18, 45) * Math.sqrt(dk()), N.z * rnd(25, 60) * dk()); r.state = 'fly';
     }
   }
-  function powerDown() { self.phase = 'down'; music?.stop(3); music = null; host.music = null; }
+  function powerDown() { self.phase = 'down'; music?.stop(3); music = null; hum?.stop(2.5); hum = null; host.music = null; }
   self.cancel = () => {
     if (self.phase === 'idle') return;
-    voice?.stop(0.3); voice = null; music?.stop(1.5); music = null; host.music = null; self.phase = 'down'; audio()?.duck(1);
+    voice?.stop(0.3); voice = null; music?.stop(1.5); music = null; hum?.stop(1.2); hum = null; host.music = null; self.phase = 'down'; audio()?.dim(1);
   };
   self.reset = () => { scar = null; };
 
@@ -229,7 +241,7 @@ export function makeSuperSaiyanBlue(host, world) {
     if (rise) {
       const before = t; t += dt;
       if (before < SSB.burst && t >= SSB.burst) burst();
-      if (t >= SSB.done) { self.phase = 'blue'; self.blue = true; host.music = 'dbs'; audio()?.duck(1); }
+      if (t >= SSB.done) { self.phase = 'blue'; self.blue = true; host.music = 'dbs'; audio()?.dim(1); hum?.stop(0.2); hum = audio()?.play('powerup', { volume: 1.2, loop: true, loopStart: 3.0, loopEnd: 8.2431 }); } // selesai berubah: suara aura diulang (bagian 3,0 dtk sampai akhir sudah disambung halus) selama masih mode SSB
     }
     const gather = rise ? smoothstep(t, 0.3, SSB.burst) : 0;
     const after = rise ? smoothstep(t, SSB.burst, SSB.burst + 0.4) : 0;
@@ -239,13 +251,13 @@ export function makeSuperSaiyanBlue(host, world) {
     pillarK = approach(pillarK, rise && t >= SSB.burst && t < SSB.settle ? 1 : 0, rise && t < SSB.settle ? 6 : 0.9, dt);
     burstK = rise ? Math.exp(-Math.max(0, t - SSB.burst) * 1.6) * (t >= SSB.burst - 0.05 ? 1 : 0) : 0;
     flashK = approach(flashK, 0, 3, dt);
-    if (self.phase === 'down' && aura < 0.01 && pillarK < 0.01) { self.phase = 'idle'; self.blue = false; }
+    if (self.phase === 'down' && aura < 0.01 && pillarK < 0.01) { self.phase = 'idle'; self.blue = false; paintHair(false); }
 
     const on = aura > 0.005 || pillarK > 0.005;
     for (const s of shells) s.m.visible = on;
     if (on) for (const l of layers) { // api makin tinggi dan lebar saat pilar/ledakan
       const u = l.uniforms; u.time.value = time; u.power.value = aura * l.power * (1 + 0.4 * burstK);
-      u.inflate.value = l.inflate * (1 + 0.8 * pillarK); u.lift.value = l.lift * (1 + 1.2 * pillarK);
+      u.inflate.value = l.inflate * (1 + 0.8 * pillarK) * dk(); u.lift.value = l.lift * (1 + 1.2 * pillarK) * dk(); // dalam meter: ikut tinggi karakter, kalau tidak aura manusia 1,9 m menjulang 7 m dan menutupi layar
     }
     pillar.visible = pillarK > 0.005;
     if (pillar.visible) { // pilar aura raksasa menembus langit (video 16-17)
@@ -259,7 +271,7 @@ export function makeSuperSaiyanBlue(host, world) {
     // cincin kejut di tanah
     ringT += dt;
     ring.visible = ringT < 2.4;
-    if (ring.visible) { const r = ringT / 2.4; ring.position.set(feet.x, heightAt(feet.x, feet.z) + 0.5, feet.z); ring.scale.setScalar(4 + h * 18 * (1 - (1 - r) ** 3)); ring.material.opacity = (1 - r) ** 2; }
+    if (ring.visible) { const r = ringT / 2.4; ring.position.set(feet.x, heightAt(feet.x, feet.z) + 0.5, feet.z); ring.scale.setScalar(4 * dk() + h * 18 * (1 - (1 - r) ** 3)); ring.material.opacity = (1 - r) ** 2; }
 
     // kawah tumbuh cepat lalu panasnya mereda
     if (scar) {
@@ -271,17 +283,17 @@ export function makeSuperSaiyanBlue(host, world) {
 
     // percikan naik (sudah berubah: berkilau pelan; saat berubah: deras), debu berputar ke dalam, petir kecil saat menegang
     const rate = self.phase === 'blue' ? 40 : rise ? 60 + 500 * Math.max(gather * 0.4, pillarK) : 0;
-    for (sparkDue += dt * rate; sparkDue >= 1; sparkDue--) {
+    for (sparkDue += dt * rate * Math.max(0.3, dk()); sparkDue >= 1; sparkDue--) {
       const a = Math.random() * 6.28, d = rnd(0.1, 0.45) * h * (1 + pillarK);
-      sparks.emit(N.set(feet.x + Math.cos(a) * d, feet.y + rnd(0, h * 1.1), feet.z + Math.sin(a) * d), V.set(rnd(-1, 1), rnd(6, 18) * (1 + 2 * pillarK), rnd(-1, 1)), rnd(0.8, 2), rnd(0.15, 0.45), 1, -1e3);
+      sparks.emit(N.set(feet.x + Math.cos(a) * d, feet.y + rnd(0, h * 1.1), feet.z + Math.sin(a) * d), V.set(rnd(-1, 1), rnd(6, 18) * (1 + 2 * pillarK) * dk(), rnd(-1, 1)), rnd(0.8, 2), rnd(0.15, 0.45) * dk(), 1, -1e3);
     }
     if (rise) {
-      for (dustDue += dt * (40 + 160 * gather); dustDue >= 1; dustDue--) { // angin berputar ke arah badan
+      for (dustDue += dt * (40 + 160 * gather) * dk(); dustDue >= 1; dustDue--) { // angin berputar ke arah badan
         const a = Math.random() * 6.28, d = rnd(1, 2.6) * h;
         N.set(feet.x + Math.cos(a) * d, 0, feet.z + Math.sin(a) * d); N.y = heightAt(N.x, N.z) + 0.3;
-        dust.emit(N, V.set(-Math.sin(a) * 14 - Math.cos(a) * 6, rnd(0.5, 4), Math.cos(a) * 14 - Math.sin(a) * 6), rnd(1.5, 3), rnd(4, 10), 0.35 * (0.4 + gather), N.y);
+        dust.emit(N, V.set(-Math.sin(a) * 14 - Math.cos(a) * 6, rnd(0.5, 4), Math.cos(a) * 14 - Math.sin(a) * 6).multiplyScalar(dk()), rnd(1.5, 3), rnd(4, 10) * dk(), 0.35 * (0.4 + gather), N.y);
       }
-      for (let i = 0; i < 3; i++) glow.emit(N.set(feet.x + rnd(-1, 1) * h * 0.3, feet.y + rnd(0.1, 1) * h, feet.z + rnd(-1, 1) * h * 0.3), V.set(0, rnd(3, 9), 0), rnd(0.6, 1.2), rnd(1.5, 4), 0.25 * Math.max(gather, pillarK), -1e3);
+      for (let i = 0; i < 3; i++) glow.emit(N.set(feet.x + rnd(-1, 1) * h * 0.3, feet.y + rnd(0.1, 1) * h, feet.z + rnd(-1, 1) * h * 0.3), V.set(0, rnd(3, 9), 0), rnd(0.6, 1.2), rnd(1.5, 4) * dk(), 0.25 * Math.max(gather, pillarK), -1e3);
     }
     arcs.visible = false;
     if (rise && t > 1.2 && t < SSB.settle && (arcDue -= dt) <= 0) {
@@ -289,7 +301,7 @@ export function makeSuperSaiyanBlue(host, world) {
       const out = [];
       for (let i = 0; i < 2 + Math.floor(3 * Math.max(gather, pillarK)); i++) {
         const a = Math.random() * 6.28, y = feet.y + rnd(0.15, 1) * h, d = h * rnd(0.25, 0.5);
-        ribbon(jagged(N.set(feet.x + Math.cos(a) * d * 0.4, y, feet.z + Math.sin(a) * d * 0.4), V.set(feet.x + Math.cos(a + rnd(-0.6, 0.6)) * d, y + rnd(-2, 4), feet.z + Math.sin(a + rnd(-0.6, 0.6)) * d), d * 0.3, 4), 0.07, world.camera, out);
+        ribbon(jagged(N.set(feet.x + Math.cos(a) * d * 0.4, y, feet.z + Math.sin(a) * d * 0.4), V.set(feet.x + Math.cos(a + rnd(-0.6, 0.6)) * d, y + rnd(-2, 4) * dk(), feet.z + Math.sin(a + rnd(-0.6, 0.6)) * d), d * 0.3, 4), 0.07 * Math.max(dk(), 0.25), world.camera, out); // petir seukuran badan
       }
       arcs.set(out);
     } else if (rise && t > 1.2 && t < SSB.settle) arcs.visible = true;
@@ -330,7 +342,7 @@ export function makeSuperSaiyanBlue(host, world) {
 
     // cahaya biru yang menerangi badan dan tanah
     light.position.copy(mid);
-    light.intensity = aura * 80 + pillarK * 300 + flashK * 500;
+    light.intensity = (aura * 80 + pillarK * 300 + flashK * 500) * dk() ** 1.5; light.distance = 160 * Math.max(dk(), 0.2); // seukuran karakter
 
     // layar: hanya saat berubah (kamehameha mengurus layarnya sendiri)
     if (!rise) world.screen.dim = 0;
@@ -354,7 +366,7 @@ export function makeSuperSaiyanBlue(host, world) {
     const want = self.phase === 'rise' && t < SSB.done - 0.8 ? 1 : 0;
     cam = approach(cam, want, want ? 1.6 : 1.4, dt);
     if (cam < 0.002) return;
-    const h = size(), f = host.focus, k = rise01(), yaw = camYaw + Math.PI * 0.82 + t * 0.06;
+    const h = size(), f = host.focus, k = rise01(), yaw = camYaw + 0.18 + t * 0.025; // kamera di depan karakter, menatap wajahnya, bergeser pelan
     const dist = h * (2.1 - 0.5 * smoothstep(t, 0, SSB.burst) + 3.2 * k), up = -h * 0.15 + h * 1.6 * k;
     camPos.set(f.x + Math.sin(yaw) * dist, Math.max(heightAt(f.x, f.z) + 2, f.y + up), f.z + Math.cos(yaw) * dist);
     look.copy(f).y += h * (0.1 + 1.8 * k);

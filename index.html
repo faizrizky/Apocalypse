@@ -4,23 +4,88 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Apocalypse</title>
+<link rel="icon" type="image/png" href="./assets/ui/favicon.png">
+<link rel="apple-touch-icon" href="./assets/ui/favicon.png">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; }
   body { background: #24164a; font: 14px system-ui, sans-serif; color: #fff; }
   canvas { display: block; }
   body::after { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(transparent 55%, #1a062899); }
-  #load { position: fixed; top: 45%; width: 100%; text-align: center; }
-  #swap { position: fixed; right: 130px; top: 12px; z-index: 1; padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; }
+  /* ---- tema UI (referensi: menu karakter game gacha): abu-abu terang, garis tipis, aksen merah, panel bersudut ---- */
+  [hidden] { display: none !important; }
+  :root { --ink: #232326; --paper: #ececee; --line: #c9c9ce; --red: #c8322a; }
+  .screen { position: fixed; inset: 0; z-index: 10; color: var(--ink); background:
+      repeating-linear-gradient(115deg, transparent 0 46px, #0000000a 46px 47px), linear-gradient(160deg, #f4f4f6, #dcdce0); overflow: hidden; }
+  .screen::before { content: ''; position: absolute; inset: 0; background: conic-gradient(from 200deg at 70% 40%, transparent 0 20deg, #ffffff99 20deg 24deg, transparent 24deg 70deg, #ffffff77 70deg 72deg, transparent 72deg); pointer-events: none; }
+  #load { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+  #load img { width: min(560px, 80vw); }
+  #load .bar { width: min(420px, 70vw); height: 4px; background: var(--line); position: relative; }
+  #load .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--red); transition: width .4s; }
+  #load p { margin: 0; font: 600 12px system-ui, sans-serif; letter-spacing: .25em; text-transform: uppercase; color: #6b6b72; }
+  #load .tag, #select .tag { position: absolute; font: 600 10px ui-monospace, monospace; letter-spacing: .3em; color: #9a9aa2; }
+  #load .tag.a { left: 24px; top: 20px; } #load .tag.b { right: 24px; bottom: 20px; }
+  #select header { position: relative; display: flex; align-items: center; gap: 10px; padding: 14px 18px; }
+  #select header h1, #back { display: flex; align-items: center; gap: 10px; margin: 0; height: 34px; padding: 0 18px 0 10px; background: #2b2b2e; color: #fff; font: 700 15px system-ui, sans-serif; letter-spacing: .1em; clip-path: polygon(0 0, 100% 0, 100% 70%, calc(100% - 10px) 100%, 0 100%); }
+  #select header h1 b, #back b { font-size: 22px; font-weight: 400; }
+  #select .ico { width: 34px; height: 34px; border: 0; background: #2b2b2e; color: #fff; font-size: 16px; }
+  #select .right { margin-left: auto; display: flex; gap: 12px; }
+  #select .right button { height: 34px; padding: 0 22px; border: 0; background: #2b2b2e; color: #fff; font: 600 14px system-ui, sans-serif; letter-spacing: .1em; cursor: pointer; }
+  #select .right button.red { background: var(--red); }
+  #select .right button:hover, #select .ico:hover { filter: brightness(1.25); }
+  #select .logo { position: absolute; left: 50%; top: 10px; width: 240px; transform: translateX(-50%); pointer-events: none; }
+  #select .sub { position: relative; display: flex; align-items: flex-end; margin: 4px 7vw 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  #select .sub span { font: 13px system-ui, sans-serif; } #select .sub b { font-size: 26px; margin: 0 4px 0 6px; } #select .sub small { color: #888; }
+  #select nav { margin-left: auto; display: flex; gap: 28px; }
+  #select nav button { border: 0; background: none; padding: 4px 2px 8px; font: 600 15px system-ui, sans-serif; color: #9b9ba2; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -7px; }
+  #select nav button[aria-pressed=true] { color: var(--ink); border-color: var(--red); }
+  #select .cards { position: relative; display: grid; grid-template-columns: repeat(auto-fit, 210px); gap: 30px 28px; justify-content: center; padding: 6vh 5vw; }
+  .card { position: relative; width: 210px; height: 300px; padding: 0; border: 1px solid #d6d6da; background: #fff; box-shadow: 0 4px 10px #0002; cursor: pointer; overflow: hidden; text-align: left; transition: transform .15s, box-shadow .15s; }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 10px 20px #0003; }
+  .card[aria-pressed=true] { outline: 3px solid var(--red); outline-offset: 2px; }
+  .card { background: #e6e9ed; } /* sela di atas gambar yang digeser turun menyatu dengan pita atas gambar */
+  .card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; transform: var(--fit, none); transform-origin: var(--fo, 50% 100%); }
+  .card .band { position: absolute; left: 0; right: 0; top: 35%; height: 22px; display: none; align-items: center; justify-content: center; background: #2b2b2ecc; color: #fff; font: 600 12px system-ui, sans-serif; letter-spacing: .2em; }
+  .card[aria-pressed=true] .band { display: flex; }
+  .card .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; padding: 6px 8px; background: linear-gradient(transparent, #fffffff2 35%); }
+  .card .name { position: absolute; left: 8px; right: 78px; bottom: 22px; font: 700 14px system-ui, sans-serif; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* tidak menabrak tulisan LEVEL */
+  .card .plus { position: absolute; left: 8px; bottom: 40px; padding: 0 4px; background: #2b2b2e; color: #fff; font: 600 10px system-ui, sans-serif; }
+  .card .lv { position: absolute; right: 8px; bottom: 8px; font: 300 34px/1 system-ui, sans-serif; color: var(--ink); }
+  .card .lv::before { content: 'LEVEL'; position: absolute; right: 100%; top: 2px; margin-right: 4px; font: 700 8px system-ui, sans-serif; }
+  .card .stars { position: absolute; left: 8px; bottom: 9px; font-size: 8px; letter-spacing: 1px; color: var(--ink); }
+  .card .meter { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
+  #select .hint { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; font: 600 11px system-ui, sans-serif; letter-spacing: .2em; color: #8a8a92; }
+  /* ---- UI di dalam game, gaya yang sama ---- */
+  #back { position: fixed; z-index: 2; left: 12px; top: 12px; border: 0; cursor: pointer; }
+  /* layar sempit (HP tegak): menu karakter satu kolom tombol, dua kolom kartu, petunjuk menempel di bawah */
+  @media (max-width: 700px) {
+    #select { overflow-y: auto; }
+    #select header { flex-wrap: wrap; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 12px 8px; }
+    #select header h1 { font-size: 13px; padding-right: 14px; } #select .ico { display: none; }
+    #select .right { gap: 8px; } #select .right button { padding: 0 12px; font-size: 13px; letter-spacing: .04em; }
+    #select .sub { margin: 2px 12px 0; flex-wrap: wrap; row-gap: 6px; }
+    #select nav { gap: 16px; max-width: 100%; overflow-x: auto; scrollbar-width: none; } #select nav button { font-size: 13px; white-space: nowrap; }
+    #select .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px 12px calc(56px + env(safe-area-inset-bottom)); }
+    .card { width: auto; height: auto; aspect-ratio: 7 / 10; } .card .name { font-size: 13px; right: 44px; } .card .lv { font-size: 28px; } .card .lv::before { right: 0; top: -11px; margin: 0; } /* LEVEL di atas angka: nama dapat ruang */
+    #select .hint { position: fixed; bottom: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: #f2f2f4f2; font-size: 10px; letter-spacing: .08em; }
+  }
+  #swap, #jaeger { display: none !important; } /* ganti karakter hanya lewat menu karakter */
+  #skills { position: fixed; z-index: 2; left: 7vw; top: 42%; display: none; flex-direction: column; gap: 6px; pointer-events: none; }
+  #skills.on { display: flex; }
+  #skills div { display: flex; align-items: center; gap: 10px; width: 260px; padding: 5px 10px; color: #fff; font: 600 15px system-ui, sans-serif; letter-spacing: .03em; text-shadow: 0 1px 2px #000; background: linear-gradient(90deg, #000000b0, #00000055 70%, transparent); border-bottom: 1px solid #ffffff55; }
+  #skills b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 13px; }
+  #skills div.busy { opacity: .45; }
+  #swap { position: fixed; right: 150px; top: 12px; z-index: 1; padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; }
   #flash { position: fixed; inset: 0; background: #fff6e0; opacity: 0; pointer-events: none; }
   #disasters { position: fixed; right: 12px; top: 52px; z-index: 1; display: flex; flex-direction: column; gap: 6px; }
-  #disasters button { padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; text-align: left; cursor: pointer; }
-  #disasters button[aria-pressed='true'] { background: #b3261a; }
+  #disasters button { min-width: 150px; padding: 7px 14px; border: 0; border-left: 3px solid transparent; background: #f2f2f4e0; color: var(--ink); font: 600 13px system-ui, sans-serif; text-align: left; cursor: pointer; box-shadow: 0 2px 6px #0003; }
+  #disasters button:hover { border-left-color: var(--red); }
+  #disasters button[aria-pressed='true'] { background: var(--red); color: #fff; }
   #disasters button.busy::after { content: ' · memuat…'; opacity: .7; }
   #jaeger { position: fixed; right: 250px; top: 12px; z-index: 1; padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; }
   #jaeger[aria-pressed=true] { background: #c0301f; }
   #jaeger.busy { opacity: .6; }
   #jfly { display: none; }
-  #mute { position: fixed; right: 12px; top: 12px; z-index: 1; padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; }
+  #mute { position: fixed; right: 12px; top: 12px; z-index: 1; height: 32px; padding: 0 16px; border: 0; background: #2b2b2e; color: #fff; font: 600 13px system-ui, sans-serif; letter-spacing: .05em; cursor: pointer; }
   canvas { touch-action: none; cursor: none; }
   .space #aim, .space #hud { display: none; }
   #rewind { display: none; position: fixed; left: 0; right: 0; bottom: 14%; text-align: center; font-size: 20px; letter-spacing: .2em; text-transform: uppercase; text-shadow: 0 0 12px #6cf, 0 0 3px #000; pointer-events: none; }
@@ -29,7 +94,8 @@
   #aim { position: fixed; z-index: 1; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 4px #000; pointer-events: none; }
   #aim::after { content: ''; position: absolute; left: 15px; top: 15px; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
   #aim.hot { border-color: #ff3b2f; transform: scale(0.8); }
-  #hud { white-space: pre-line; right: 12px; width: fit-content; z-index: 1; position: fixed; left: 12px; bottom: 12px; padding: 8px 12px; border-radius: 8px; background: #0008; }
+  #hud { white-space: pre-line; right: 12px; width: fit-content; z-index: 1; position: fixed; left: 12px; bottom: 12px; padding: 8px 14px; border-left: 4px solid var(--red); background: #f2f2f4e6; color: var(--ink); font: 13px/1.5 system-ui, sans-serif; box-shadow: 0 2px 8px #0003; }
+  #hud::first-line { font-weight: 700; letter-spacing: .05em; }
   #touch, #menu { display: none; }
   /* kontroler sentuh: muncul otomatis di HP/tablet. Sedikit kontrol, transparan, dan menu dilipat supaya layar tetap lega */
   @media (pointer: coarse) {
@@ -41,16 +107,32 @@
     #swap { left: auto; right: calc(60px + env(safe-area-inset-right)); }
     #jaeger { left: auto; right: calc(108px + env(safe-area-inset-right)); }
     #mute { right: calc(12px + env(safe-area-inset-right)); }
-    #hud { top: calc(12px + env(safe-area-inset-top)); left: calc(60px + env(safe-area-inset-left)); bottom: auto; right: auto; max-width: calc(100% - 230px); padding: 4px 8px; font-size: 11px; background: #0005; pointer-events: none; }
+    #back { left: calc(60px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); height: 40px; }
+    #select .cards { grid-template-columns: repeat(auto-fill, 140px); gap: 16px; padding: 16px; } .card { width: 140px; height: 200px; } #select .logo { display: none; }
+    #hud { top: calc(60px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); bottom: auto; right: auto; max-width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)); padding: 4px 8px; font-size: 11px; background: #0005; pointer-events: none; }
     #touch { display: contents; }
     .pad { position: fixed; z-index: 1; bottom: calc(14px + env(safe-area-inset-bottom)); touch-action: none; opacity: .5; transition: opacity .15s; }
     .pad:active, .pad.on { opacity: .9; }
     #left { left: calc(14px + env(safe-area-inset-left)); }
     #right { right: calc(14px + env(safe-area-inset-right)); }
-    body.jag #right { right: calc(144px + env(safe-area-inset-right)); } /* geser ke kiri: joystick kanan dipakai naik/turun di mode Gipsy */
+    body.jag #right { right: calc(14px + env(safe-area-inset-right)); bottom: calc(146px + env(safe-area-inset-bottom)); } /* di atas joystick kanan (dipakai naik/turun di mode karakter), tidak menimpa joystick kiri */
     .stick { width: 116px; height: 116px; border: 2px solid #fff; border-radius: 50%; background: #0003; }
     .stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: #fffc; pointer-events: none; }
     #fly, body.jag #jfly { display: flex; flex-direction: column; gap: 8px; }
+    /* panel karakter: dua tombol skill bulat (tahan = mengisi, lepas = tembak) dan dua tombol kecil, di atas joystick kanan */
+    body.jag #right { opacity: 1; }
+    body.jag #jfly { display: grid; grid-template-columns: repeat(2, 72px); gap: 10px 10px; justify-items: center; }
+    #jfly .sk { position: relative; width: 72px; height: 72px; min-width: 0; padding: 0; border: 2px solid #ffffffd0; border-radius: 50%; display: grid; place-items: center; align-content: center; gap: 1px; color: #fff; text-shadow: 0 1px 2px #0008; box-shadow: 0 4px 14px #0006, inset 0 0 14px #fff3; transition: transform .08s, filter .15s; }
+    #jfly .sk.one { background: radial-gradient(circle at 35% 30%, #8fd0ff, #2f7de1 55%, #183f8f); }
+    #jfly .sk.two { background: radial-gradient(circle at 35% 30%, #9ff6ff, #17b3c8 55%, #0b5d6b); }
+    #jfly .sk b { font: 800 22px/1 system-ui, sans-serif; }
+    #jfly .sk span { max-width: 64px; font: 700 9px/1.1 system-ui, sans-serif; letter-spacing: .03em; text-align: center; text-transform: uppercase; }
+    #jfly .sk:active { transform: scale(.9); filter: brightness(1.35); background-color: transparent; }
+    #jfly .sk::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid transparent; }
+    #jfly .sk:active::after { border-color: #fff8; animation: ring .5s ease-out infinite; }
+    @keyframes ring { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
+    #jfly .mini { width: 72px; min-width: 0; height: 34px; padding: 0; border: 1px solid #ffffff90; border-radius: 17px; background: #0007; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); font-size: 12px; letter-spacing: .04em; }
+    body.busy #jfly .sk:not(:active) { filter: grayscale(.6) brightness(.8); }
     #fly button, #jfly button, #extra button { min-width: 64px; height: 48px; border: 1px solid #fff; border-radius: 24px; background: #0004; color: #fff; font: 600 13px system-ui, sans-serif; touch-action: none; }
     #fly button:active, #jfly button:active, #extra button:active { background: #b3261acc; }
     #extra { position: fixed; z-index: 1; right: calc(14px + env(safe-area-inset-right)); bottom: calc(146px + env(safe-area-inset-bottom)); display: flex; gap: 6px; opacity: .6; }
@@ -66,7 +148,23 @@
 </script>
 </head>
 <body>
-<div id="load" role="status">Memuat truk…</div>
+<div id="load" class="screen" role="status">
+<span class="tag a">APOCALYPSE // SYSTEM BOOT</span><span class="tag b">SURVIVE THE END</span>
+<img src="./assets/ui/logo.png" alt="Apocalypse">
+<div class="bar"><i></i></div>
+<p>Memuat truk…</p>
+</div>
+<div id="select" class="screen" hidden role="dialog" aria-label="Pilih karakter">
+<header><h1><b>‹</b>Karakter</h1><button type="button" class="ico" aria-label="Beranda">⌂</button><button type="button" class="ico" aria-label="Info">i</button>
+<img class="logo" src="./assets/ui/logo.png" alt="">
+<div class="right"><button type="button" class="red" id="resetWorld">✦ Pulihkan</button><button type="button" id="deploy">◈ Mulai</button></div></header>
+<div class="sub"><span>Dimiliki<b>5</b><small>/5</small></span><nav aria-label="Filter karakter">
+<button type="button" data-f="all" aria-pressed="true">▦ Semua</button><button type="button" data-f="land" aria-pressed="false">Darat</button><button type="button" data-f="air" aria-pressed="false">Udara</button><button type="button" data-f="mecha" aria-pressed="false">Mecha</button></nav></div>
+<div class="cards"></div>
+<div class="hint">KLIK KARTU UNTUK MEMILIH · KLIK DUA KALI ATAU ENTER UNTUK MULAI</div>
+</div>
+<button id="back" type="button" hidden aria-label="Pilih karakter"><b>‹</b>KARAKTER</button>
+<div id="skills" aria-hidden="true"></div>
 <div id="disasters" role="group" aria-label="Bencana">
 <button type="button" data-d="nuke">1 · Nuklir</button>
 <button type="button" data-d="tornado" aria-pressed="false">2 · Tornado</button>
@@ -91,8 +189,10 @@
 <button type="button" data-code="ShiftLeft">NOS</button>
 <button type="button" data-code="Space">Rem</button>
 </div><div id="jfly">
-<button type="button" data-code="ShiftLeft">Turbo</button>
-<button type="button" data-code="KeyG">Nuklir</button>
+<button type="button" class="sk one" data-code="Digit1" data-ctrl><b>1</b><span>Kamehameha</span></button>
+<button type="button" class="sk two" data-code="Digit2" data-ctrl><b>2</b><span>Super Saiyan</span></button>
+<button type="button" class="mini" data-code="ShiftLeft">Turbo</button>
+<button type="button" class="mini" data-code="KeyG">Nuklir</button>
 </div></div>
 <div id="extra"><button type="button" data-code="ShiftLeft">Sport</button><button type="button" data-code="KeyF">FPV</button><button type="button" data-code="KeyR">Pulang</button></div>
 </div>
@@ -158,12 +258,21 @@ scene.add(sun, sun.target);
 const shadowDir = SUN_DIR.clone().multiplyScalar(80).add(new THREE.Vector3(0, 16, 0)).normalize();
 const shadowRight = new THREE.Vector3(0, 1, 0).cross(shadowDir).normalize(), shadowUp = shadowDir.clone().cross(shadowRight).normalize(), SHADOW_TEXEL = 70 / 2048;
 
-const load = document.getElementById('load');
-const { truck, body, wheels } = await loadTruck('./assets/ural.glb').catch(e => { load.textContent = 'Gagal memuat truk: ' + e.message; throw e; });
-const { drone, rotors } = await loadDrone('./assets/drone.glb').catch(e => { load.textContent = 'Gagal memuat drone: ' + e.message; throw e; });
-load.textContent = 'Merakit tulang Zeus…';
-const zeus = await makeZeus({ scene, url: './assets/zeus.glb' }).catch(e => { load.textContent = 'Gagal memuat Zeus: ' + e.message; throw e; });
-load.remove();
+// layar muat lalu menu pilih karakter; selama keduanya terbuka tombol game tidak diteruskan ke permainan
+const load = document.getElementById('load'), loadText = load.querySelector('p'), loadBar = load.querySelector('.bar i');
+const loading = (text, k) => { loadText.textContent = text; loadBar.style.width = k * 100 + '%'; };
+const selectEl = document.getElementById('select');
+for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
+  if (load.isConnected || !selectEl.hidden) { e.stopImmediatePropagation(); if (type === 'keydown' && !load.isConnected) menuKey(e); }
+  else if (type === 'keydown' && e.code === 'Escape') openSelect();
+}, true);
+loading('Memuat truk…', 0.1);
+const { truck, body, wheels } = await loadTruck('./assets/ural.glb').catch(e => { loadText.textContent = 'Gagal memuat truk: ' + e.message; throw e; });
+loading('Memuat drone…', 0.25);
+const { drone, rotors } = await loadDrone('./assets/drone.glb').catch(e => { loadText.textContent = 'Gagal memuat drone: ' + e.message; throw e; });
+loading('Merakit tulang Zeus…', 0.4);
+const zeus = await makeZeus({ scene, url: './assets/zeus.glb' }).catch(e => { loadText.textContent = 'Gagal memuat Zeus: ' + e.message; throw e; });
+loading('Menyiapkan dunia…', 0.55);
 scene.add(drone);
 const oasis = makeOasis(), tracks = makeTracks();
 const dust = makeParticles({ max: 1400, color: 0xa8683a, drag: 1.3, grow: 5, gravity: 0.2, swirl: 0.9 });
@@ -281,7 +390,7 @@ const storm = makeStorm({ scene, heightAt, spray, calm, zeus, onCue, onStrike: (
   for (const b of weapons.barrels) if (!b.dead && !b.fuse && Math.hypot(b.x - at.x, b.z - at.z) < 12) b.fuse = 0.05;
 } });
 const abhaya = makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, preload: () => audio?.preload('theme'), onCue: (cue, at, k) => {
-  if (cue === 'start') { audio?.duck(0.45); setTimeout(() => audio?.duck(1), 80000); theme = audio?.play('theme', { volume: 0.85, length: 80, wet: 0.2, offset: 4 }); audio?.play('rumble', { volume: 1.3, rate: 0.4, loop: true, length: 18 }); }
+  if (cue === 'start') { audio?.dim(0.45); setTimeout(() => audio?.dim(1), 80000); theme = audio?.play('theme', { volume: 0.85, length: 80, wet: 0.2, offset: 4 }); audio?.play('rumble', { volume: 1.3, rate: 0.4, loop: true, length: 18 }); }
   else if (cue === 'rise') { audio?.play('massive', { volume: 0.9, rate: 0.35, wet: 1 }); audio?.play('shake', { volume: 0.6, rate: 0.4 }); }
   else if (cue === 'quake') audio?.play('blast', { volume: 1, rate: 0.3, wet: 1 });
   else if (cue === 'build') { audio?.play('rumble', { volume: 3, rate: 0.7, loop: true, length: 26 }); audio?.play('shake', { volume: 1.2, rate: 0.5, loop: true, length: 24 }); }
@@ -313,7 +422,28 @@ const skillWorld = {
 // Gipsy Danger: terbang ala Iron Man (J). Gagal memuat tidak boleh merusak game.
 // di HP model (8,6 MB + tekstur) baru dimuat saat J ditekan pertama kali, supaya awal permainan ringan
 const coarse = matchMedia('(pointer: coarse)').matches;
-const makeJaeger = () => loadJaeger('./assets/gipsy.glb', { scene, heightAt, waterAt, weapons, dust, onCue: (cue, at_) => {
+// karakter humanoid: satu pengendali (jaeger.js) dan satu set skill untuk semuanya; yang bukan Gipsy tanpa booster
+// kamehameha semua karakter memakai klip Goku: terbang = hit 6 (tangan di pinggang lalu didorong), di tanah = hit 8 (tangan diangkat lalu didorong).
+// hold = detik pose mengisi (diikuti suku kata ka-me-ha-me), fire = detik pose menembak. Karakter lain mengambilnya dari kame.glb (rangka Goku tanpa tekstur, 1 MB) lewat retarget.
+const KAME = { kame: [{ clip: 'rt:hit 6_', hold: 1.15, fire: 2.4, air: true, fixed: true }, { clip: 'rt:hit 8_', hold: 0.58, fire: 1.44, yaw: 0.39, fixed: true }] }; // rt: = hasil retarget
+const BORROW = { borrow: { url: './assets/kame.glb', clips: ['hit 6_', 'hit 8_'] }, skills: KAME };
+const HUMANOIDS = {
+  jaeger: { name: 'GIPSY DANGER', url: './assets/gipsy.glb', boosters: true, moves: BORROW },
+  goku: { name: 'GOKU', url: './assets/goku.glb', size: 0.14, moves: { // urutan combo dipilih dari isi klipnya: pukulan ringan -> tendangan -> uppercut -> hantaman dua tangan sebagai penutup
+    idle: 'idle_', idleYaw: 1.2, walk: 'walk_', run: 'rt:run_', comboSpeed: 1.8, // diam: kuda-kuda petarung menyamping; lari: klip lari Naruto lewat retarget
+     combo: ['hit 4_', 'hit 2_', 'kick 1_', 'hit 10_', 'kick 2_', 'hit 5_', 'kick 4_', 'hit 1_', 'kick 3_', 'hit 7_', 'kick 5_', 'kick 6_', 'kick 7_', 'hit 9_', 'kick 8_', 'hit 3_'], skills: KAME, borrow: [BORROW.borrow, { url: './assets/run.glb', clips: ['run_'] }] } }, // Goku juga lewat retarget: pinggulnya dihaluskan
+  naruto: { name: 'NARUTO', url: './assets/naruto.glb', size: 0.13, moves: { idle: 'idle_', walk: 'walk_', run: 'run_', comboSpeed: 2.2, combo: ['punch_', 'pocket knife kick_', 'pocket knife kick2_'], ...BORROW } },
+  mint: { name: 'MINT', url: './assets/mint.glb', size: 0.13, gait: 'female', moves: { idle: 'player_019', ...BORROW } },
+  thor: { name: 'THOR', url: './assets/thor.glb', size: 0.15, takeoff: 'hammer', moves: BORROW },
+  ironman: { name: 'IRON MAN', url: './assets/ironman.glb', size: 0.15, boosters: true, moves: BORROW }
+};
+const fighters = {};
+// lampu titik milik karakter (booster, kamehameha, SSB): hanya karakter yang dipakai yang lampunya ada di scene.
+// Tiap lampu dihitung shader di setiap piksel; 6 karakter x 4 lampu membuat FPS turun walau karakternya tidak dipakai.
+// Jumlah lampu selalu sama untuk karakter mana pun, jadi shader yang sudah dikompilasi terus dipakai ulang.
+const sceneLights = () => { const out = new Set(); scene.traverse(o => { if (o.isLight) out.add(o); }); return out; };
+const useLightsOf = who => { for (const f of Object.values(fighters)) if (f?.lights) for (const l of f.lights) { if (f === who) { if (!l.parent) l.userData.home.add(l); } else l.removeFromParent(); } };
+const makeFighter = id => { const before = sceneLights(); return loadJaeger(HUMANOIDS[id].url, { scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, gaitStyle: HUMANOIDS[id].gait, onCue: (cue, at_) => {
   const at = jaeger;
   if (cue === 'prep') audio?.play('charge', { volume: 1.6, rate: 0.8, wet: 0.2 });
   else if (cue === 'strain') { audio?.play('rumble', { volume: 1.4, rate: 0.6, length: 4, wet: 0.3 }); audio?.play('crackle', { volume: 1.2, rate: 0.5, length: 3 }); }
@@ -337,15 +467,18 @@ const makeJaeger = () => loadJaeger('./assets/gipsy.glb', { scene, heightAt, wat
     shock = Math.max(shock, calm ? 0.2 : 9);
     for (const b of weapons.barrels) if (!b.dead && !b.fuse && Math.hypot(b.x - at.x, b.z - at.z) < 120) b.fuse = rnd(0.05, 0.5);
   }
+  else if (cue === 'swing') { audio?.play('shake', { volume: 0.7, rate: 1.7 }); shock = Math.max(shock, calm ? 0.02 : 0.25); } // pukulan combo
   else if (cue === 'step') { audio?.play('shake', { volume: 0.5 + 1.3 * at_, rate: 0.7 - 0.2 * at_ }); shock = Math.max(shock, calm ? 0.02 : 0.1 + 0.9 * at_); }
   else if (cue === 'land') { audio?.play('blast', { rate: 0.5, volume: 1.4, wet: 0.8 }); shock = Math.max(shock, calm ? 0.2 : 3); }
-} }).then(j => j.equip(skillSet([makeKamehameha(j, skillWorld), makeSuperSaiyanBlue(j, skillWorld)]))).catch(e => { console.warn('Gipsy Danger tidak dimuat:', e); return null; }); // skill dipasang di sini: plug n play
-let jaeger = coarse ? null : await makeJaeger(), loadingJaeger = false;
+} }).then(j => (fighters[id] = Object.assign(j.equip(skillSet([makeKamehameha(j, skillWorld), makeSuperSaiyanBlue(j, skillWorld)])), { id, name: HUMANOIDS[id].name, lights: [...sceneLights()].filter(l => !before.has(l)).map(l => { l.userData.home = l.parent; return l; }) }))).catch(e => { console.warn(HUMANOIDS[id].name, 'tidak dimuat:', e); return null; }); }; // skill dipasang di sini: plug n play
+loading('Memuat Gipsy Danger…', 0.7);
+let jaeger = coarse ? null : await makeFighter('jaeger');
+loading('Hampir siap…', 0.9);
 bindSkills(window, () => jaeger?.active && jaeger.skill ? jaeger.skill.list : []); // Ctrl+1 tahan/lepas, Spasi memperbesar
 const jaegerButton = document.getElementById('jaeger');
 // pemanasan di latar belakang: unduh patung, unggah tekstur satu per frame, kompilasi shader tanpa menahan frame
 // (tanpa ini menekan 6 atau ganti Gipsy pertama kali terasa lag)
-setTimeout(async () => { try { await jaeger?.warm(renderer, scene, camera); if (!coarse) await abhaya.warm(renderer, scene, camera); } // di HP tidak mengunduh patung dan musik (17 MB) sebelum dipakai
+setTimeout(async () => { try { await jaeger?.warm(renderer, scene, camera); if (jaeger) jaeger.warmed = true; if (!coarse) await abhaya.warm(renderer, scene, camera); } // di HP tidak mengunduh patung dan musik (17 MB) sebelum dipakai
    catch (e) { console.warn('pemanasan gagal:', e); } }, 1200);
 if (!jaeger && !coarse) jaegerButton.hidden = true;
 let theme = null;
@@ -419,7 +552,7 @@ addEventListener('pointerdown', wake);
 addEventListener('pointerup', wake); // iOS baru membuka suara saat jari diangkat
 // tombol sentuh mengirim tombol keyboard yang sama, jadi semua logikanya satu jalur
 for (const button of document.querySelectorAll('#touch button')) {
-  const send = type => { for (const code of button.dataset.code.split(' ')) dispatchEvent(new KeyboardEvent(type, { code })); };
+  const send = type => { for (const code of button.dataset.code.split(' ')) dispatchEvent(new KeyboardEvent(type, { code, ctrlKey: 'ctrl' in button.dataset })); }; // data-ctrl: skill (Ctrl+angka), bukan bencana
   button.addEventListener('pointerdown', e => { button.setPointerCapture(e.pointerId); send('keydown'); });
   button.addEventListener('lostpointercapture', () => send('keyup'));
   button.addEventListener('contextmenu', e => e.preventDefault());
@@ -469,7 +602,6 @@ const swap = () => {
 swapButton.addEventListener('click', e => { swap(); e.currentTarget.blur(); });
 addEventListener('keydown', e => {
   if (e.repeat) return;
-  if (e.code === 'KeyV') swap();
   if (piloting && e.code === 'KeyF') { fpv = !fpv; first = true; }
   if (piloting && e.code === 'KeyR' && !e.metaKey && !e.ctrlKey && !d.landed) d.rth = true;
   if (!piloting && e.code === 'KeyR' && !e.metaKey && !e.ctrlKey) restoreWorld();
@@ -484,14 +616,7 @@ const restoreWorld = () => {
   jaeger?.skill?.reset?.();
 };
 const toggleJaeger = async () => {
-  if (!jaeger) { // HP: muat sekarang, lalu panaskan supaya masuk pertama tidak tersendat
-    if (!coarse || loadingJaeger) return;
-    loadingJaeger = true; jaegerButton.classList.add('busy');
-    jaeger = await makeJaeger();
-    if (jaeger) await jaeger.warm(renderer, scene, camera).catch(() => {}); else jaegerButton.hidden = true;
-    loadingJaeger = false; jaegerButton.classList.remove('busy');
-    if (!jaeger) return;
-  }
+  if (!jaeger) return;
   wake();
   if (jaeger.active) { jaeger.leave(); if (jaeger.active) return; }
   else {
@@ -503,12 +628,92 @@ const toggleJaeger = async () => {
   view.yaw = jaeger.active ? 0 : -0.32; follow = jaeger.active ? jaeger.heading : car.heading; first = true;
   jaegerButton.setAttribute('aria-pressed', jaeger.active);
   document.body.classList.toggle('jag', jaeger.active);
+  audio.duck(jaeger.active || piloting); // mesin truk diam selama Gipsy dipakai
   for (const k in input) input[k] = false;
 };
 jaegerButton.addEventListener('click', e => { toggleJaeger(); e.currentTarget.blur(); });
-addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat) toggleJaeger(); });
+
+// ---- menu pilih karakter (gaya referensi): pilih kartu, Mulai / klik dua kali / Enter masuk ke game; Esc atau tombol kiri atas kembali ----
+const CHARS = [
+  { id: 'truck', name: 'Truk Ural', level: 34, plus: 2, f: 'land', color: '#8a62d0' },
+  { id: 'drone', name: 'Drone Elang', level: 33, plus: 1, f: 'air', color: '#3d8bd8' },
+  { id: 'jaeger', name: 'Gipsy Danger', level: 33, plus: 1, f: 'mecha', color: '#e08a2c' },
+  { id: 'goku', name: 'Goku', level: 34, plus: 2, f: 'land', color: '#e0612c', fit: 'scale(1.17)', fo: '50% 82%' },
+  { id: 'naruto', name: 'Naruto', level: 34, plus: 2, f: 'land', color: '#f08a24', fit: 'translateY(11%)' },
+  { id: 'mint', name: 'Mint', level: 33, plus: 1, f: 'land', color: '#5fd3c0', fit: 'translateY(15%)' },
+  { id: 'thor', name: 'Thor', level: 35, plus: 2, f: 'air', color: '#3a6fd8', fit: 'translateY(11%)' },
+  { id: 'ironman', name: 'Iron Man', level: 35, plus: 2, f: 'air', color: '#c8322a', fit: 'scale(1.19)' }
+];
+const cardsEl = selectEl.querySelector('.cards'), backButton = document.getElementById('back');
+cardsEl.innerHTML = CHARS.map(c => `<button type="button" class="card" data-id="${c.id}" data-f="${c.f}" aria-pressed="false"><img src="./assets/ui/${c.id}.webp" alt="" style="${c.fit ? `--fit: ${c.fit}; --fo: ${c.fo ?? '50% 100%'}` : ''}"><span class="band">— DIPILIH —</span><span class="foot"></span><span class="plus">+${c.plus}</span><span class="name">${c.name}</span><span class="stars">★★★★★★★</span><span class="lv">${c.level}</span><span class="meter" style="background: linear-gradient(90deg, ${c.color} 82%, #cfcfd4 82%)"></span></button>`).join('');
+selectEl.querySelector('.sub b').textContent = CHARS.length; selectEl.querySelector('.sub small').textContent = '/' + CHARS.length;
+let chosen = 'truck', deploying = false;
+const pick = id => { chosen = id; for (const b of cardsEl.children) b.setAttribute('aria-pressed', b.dataset.id === id); };
+const current = () => jaeger?.active ? jaeger.id : piloting ? 'drone' : 'truck';
+// kembali ke menu: dunia dipulihkan dan karakter dimatikan, supaya karakter apa pun bisa langsung dipilih (tidak tertahan karena sedang terbang/terpental)
+const resetGame = () => {
+  if (jaeger?.active) { jaeger.kill(); view.yaw = -0.32; follow = car.heading; first = true; jaegerButton.setAttribute('aria-pressed', false); document.body.classList.remove('jag'); audio?.duck(piloting); }
+  restoreWorld();
+};
+const openSelect = () => { const was = current(); resetGame(); pick(was); selectEl.hidden = false; backButton.hidden = true; skillsEl.classList.remove('on'); for (const k in input) input[k] = false; };
+const deploy = async () => {
+  if (deploying) return;
+  const id = chosen; // pilihan bisa berubah selama model dimuat
+  wake();
+  if (HUMANOIDS[id]) {
+    if (jaeger?.active && jaeger.id !== id) { await toggleJaeger(); if (jaeger.active) return; } // sedang terbang/terpental: belum bisa ditinggal
+    if (!fighters[id]) { // dimuat saat pertama dipilih
+      const button = document.getElementById('deploy'); deploying = true; button.textContent = '◈ Memuat…';
+      const f = await makeFighter(id);
+      useLightsOf(f); // susunan lampu sama seperti saat dimainkan, baru dipanaskan: shader yang dikompilasi langsung terpakai
+      await f?.warm(renderer, scene, camera).catch(() => {}); if (f) f.warmed = true;
+      deploying = false; button.textContent = '◈ Mulai';
+    }
+    if (!fighters[id]) return; // gagal dimuat: tetap di menu
+    useLightsOf(fighters[id]);
+    if (!fighters[id].warmed) { fighters[id].warmed = true; await fighters[id].warm(renderer, scene, camera).catch(() => {}); } // pemanasan ulang sekali: objek yang dimuat setelah pemanasan awal (Zeus, patung) ikut dikompilasi
+    jaeger = fighters[id];
+    document.querySelector('#jfly .one span').textContent = HUMANOIDS[id].skill1 ?? 'Kamehameha'; // nama skill di tombol HP dan menu Ctrl
+    if (!jaeger.active) await toggleJaeger();
+    if (!jaeger.active) return;
+  }
+  else {
+    if (jaeger?.active) { await toggleJaeger(); if (jaeger.active) return; } // Gipsy sedang terbang/terpental: belum bisa ditinggal
+    if ((id === 'drone') !== piloting) swap();
+  }
+  selectEl.hidden = true; backButton.hidden = false; backButton.dataset.ready = '1';
+};
+const menuKey = e => {
+  const i = CHARS.findIndex(c => c.id === chosen);
+  if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); deploy(); }
+  else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') pick(CHARS[(i + (e.code === 'ArrowRight' ? 1 : CHARS.length - 1)) % CHARS.length].id);
+  else if (e.code === 'Escape' && backButton.dataset.ready) { selectEl.hidden = true; backButton.hidden = false; } // kembali ke game tanpa ganti karakter
+};
+cardsEl.addEventListener('click', e => { const c = e.target.closest('.card'); if (c) pick(c.dataset.id); });
+cardsEl.addEventListener('dblclick', e => { if (e.target.closest('.card')) deploy(); });
+document.getElementById('deploy').addEventListener('click', deploy);
+document.getElementById('resetWorld').addEventListener('click', () => restoreWorld());
+backButton.addEventListener('click', e => { openSelect(); e.currentTarget.blur(); });
+for (const t of selectEl.querySelectorAll('nav button')) t.addEventListener('click', () => {
+  for (const u of selectEl.querySelectorAll('nav button')) u.setAttribute('aria-pressed', u === t);
+  for (const c of cardsEl.children) c.hidden = t.dataset.f !== 'all' && c.dataset.f !== t.dataset.f;
+});
+// menu skill (referensi gambar 2): tahan Ctrl saat memakai Gipsy, daftar skill muncul; tekan angkanya
+const skillsEl = document.getElementById('skills');
+const showSkills = on => {
+  const ok = on && jaeger?.active && selectEl.hidden && (jaeger.mode === 'stand' || jaeger.mode === 'fly');
+  if (ok) skillsEl.innerHTML = [['1', HUMANOIDS[jaeger.id]?.skill1 ?? 'Kamehameha', '#2f7de1'], ['2', jaeger.skill?.list[1]?.blue ? 'Kembali normal' : 'Super Saiyan Blue', '#17b3c8']]
+    .map(([k, n, c]) => `<div class="${jaeger.skill?.busy ? 'busy' : ''}"><b style="background: ${c}">${k}</b>${n}</div>`).join('');
+  skillsEl.classList.toggle('on', !!ok);
+};
+addEventListener('keydown', e => { if (e.key === 'Control') showSkills(true); else if (e.ctrlKey && /^Digit[12]$/.test(e.code)) showSkills(false); }); // skill dipilih: menu ditutup
+addEventListener('keyup', e => { if (e.key === 'Control') showSkills(false); });
+addEventListener('blur', () => showSkills(false));
+loading('Siap', 1);
+setTimeout(() => { load.remove(); openSelect(); }, 450);
 
 const muteButton = document.getElementById('mute');
+if (handheld.matches) selectEl.querySelector('.hint').textContent = 'KETUK KARTU UNTUK MEMILIH · KETUK MULAI UNTUK MASUK';
 if (handheld.matches) { jaegerButton.textContent = '🤖'; jaegerButton.setAttribute('aria-label', 'Gipsy Danger'); swapButton.textContent = '🛸'; muteButton.textContent = '🔊'; swapButton.setAttribute('aria-label', 'Ganti truk/drone'); muteButton.setAttribute('aria-label', 'Suara'); }
 const toggleSound = () => { wake(); const muted = audio.toggle(); muteButton.setAttribute('aria-pressed', muted); muteButton.textContent = handheld.matches ? (muted ? '🔇' : '🔊') : muted ? 'Suara mati (M)' : 'Suara (M)'; };
 muteButton.addEventListener('click', e => { toggleSound(); e.currentTarget.blur(); });
@@ -677,6 +882,8 @@ renderer.setAnimationLoop(() => {
   oasis.water.position.y = WATER_Y - 60 * quake.state.open; // danau tersedot ke jurang
 
   const ground2 = heightAt(d.x, d.z);
+  // yang sedang dipakai diperbarui paling akhir: skill karakter lain yang diam tidak boleh menimpa efek layarnya
+  for (const f of Object.values(fighters)) if (f !== jaeger) f.update(dt, {}, time);
   jaeger?.update(dt, jaeger.active && !watching ? input : {}, time);
   stepDrone(d, piloting && !watching && !droneWreck.active ? input : {}, dt, Math.max(ground2, waterAt(d.x, d.z)), car);
   drone.position.set(d.x, d.y, d.z);
@@ -707,7 +914,7 @@ renderer.setAnimationLoop(() => {
 
   view.yaw += ((input.camRight ? 1 : 0) - (input.camLeft ? 1 : 0)) * 1.8 * dt;
   const focus = jag ? jaeger.focus : piloting ? drone.position : truck.position;
-  jagReach += ((jag ? 30 + 10 * jaeger.boost + 14 * jaeger.punch - 5 * jaeger.charge + (jaeger.mode === 'rag' ? 8 : 0) : 30) - jagReach) * (1 - Math.exp(-2.6 * dt));
+  jagReach += ((jag ? 30 * Math.max(0.3, jaeger.scale / 0.2) + 10 * jaeger.boost + 14 * jaeger.punch - 5 * jaeger.charge + (jaeger.mode === 'rag' ? 8 : 0) : 30) - jagReach) * (1 - Math.exp(-2.6 * dt));
   const lookY = focus.y + (jag ? 1 : piloting ? 0.3 : 2.2), reach = jag ? jagReach : piloting ? 5.5 : 14.4;
   const followed = follow;
   follow += ((jag ? jaeger.heading : piloting ? d.heading : car.heading) - follow) * (1 - Math.exp(-3.5 * dt));
@@ -716,7 +923,8 @@ renderer.setAnimationLoop(() => {
   if (jag && (jaeger.mode === 'stand' || jaeger.mode === 'fly') && (jaeger.aim > 0.02 || jaeger.skill?.busy)) { view.yaw -= follow - followed; aimShift += follow - followed; } // kamera diam, badan yang menoleh ke kursor
   else if (!jag) aimShift = 0;
   else if (Math.hypot(jaeger.vx, jaeger.vz) > 3) { const back = aimShift * (1 - Math.exp(-1.4 * dt)); view.yaw += back; aimShift -= back; }
-  drone.visible = !(piloting && fpv);
+  // hanya karakter yang dipilih yang ada di dunia
+  truck.visible = !piloting && !jag; drone.visible = piloting && !fpv; for (const f of Object.values(fighters)) f.root.visible = f.active;
   let shake = 0;
   if (piloting && fpv) { // kamera gimbal di hidung drone: tetap rata, miringkan dengan mouse
     const a = d.heading + view.yaw, tilt = 0.12 - view.pitch;
@@ -780,7 +988,7 @@ renderer.setAnimationLoop(() => {
   if (jag && (jaeger.aim > 0.001 || jaeger.skill?.busy)) { if (atSun) jaeger.target.copy(jaeger.focus).addScaledVector(SUN_DIR, 1000); else jaeger.target.set(goal.x, goal.y, goal.z); } // bidikan mengikuti kursor
   if (jag) { // Gipsy mengangkat lengan dan membidik dulu; pelurunya keluar dari kepalan kanannya sendiri (jaeger.js)
     if (atSun) P.copy(jaeger.focus).addScaledVector(SUN_DIR, 1000); else P.set(goal.x, goal.y, goal.z);
-    if (firing) jaeger.fire(P, { toSun: atSun });
+    if (firing && !jaeger.melee()) jaeger.fire(P, { toSun: atSun }); // karakter berkombo (Goku, Naruto) memukul, bukan menembak
     if (nukeRequested || input.nuke) jaeger.fire(P, { nuke: true, toSun: atSun });
     firing = nukeRequested = false;
   } else if (firing || nukeRequested || input.nuke) {
@@ -921,12 +1129,13 @@ renderer.setAnimationLoop(() => {
   audio?.update(car.speed, !!(ctl.up || ctl.down), boost, !!car.airborne, !car.airborne && heightAt(car.x, car.z) < waterAt(car.x, car.z));
   audio?.drone(rpm, camera.position.distanceTo(drone.position));
   const text = jag
-    ? `GIPSY DANGER · ${{ stand: jaeger.aim > 0.3 ? 'membidik' : 'siap', brace: 'mengumpulkan tenaga', launch: 'LEPAS LANDAS', fly: jaeger.charge > 0.3 ? 'mengumpulkan tenaga' : jaeger.boost > 0.5 ? 'TURBO' : 'terbang', land: 'mendarat', touch: 'mendarat', rag: 'TERPENTAL', getup: 'bangkit' }[jaeger.mode]} · tinggi ${Math.max(0, jaeger.y - heightAt(jaeger.x, jaeger.z)).toFixed(0)} m · ${Math.round(Math.hypot(jaeger.vx, jaeger.vy, jaeger.vz) * 3.6)} km/j\n${jaeger.mode === 'stand' ? (jaeger.skill?.busy ? (jaeger.skill.hud() || `KAMEHAMEHA · ${{ charge: 'ka-me-ha-me…', fire: 'HAAA!', end: 'selesai', idle: '' }[jaeger.skill.phase]} · lepas 1: tembak · Spasi (1 masih ditahan): perbesar`) : 'W/S: jalan · Shift: lari · A/D: belok · Spasi: lepas landas · Klik: tembak · Ctrl+1: Kamehameha · Ctrl+2: Super Saiyan Blue') : 'W/S: maju/mundur · A/D: putar · Spasi/X: naik/turun · Shift: turbo · X dekat tanah: mendarat'} · Q/E/drag: kamera · 1-6: bencana · R: pulihkan · J: keluar`
+    ? `${jaeger.name} · ${{ stand: jaeger.aim > 0.3 ? 'membidik' : 'siap', brace: 'mengumpulkan tenaga', launch: 'LEPAS LANDAS', fly: jaeger.charge > 0.3 ? 'mengumpulkan tenaga' : jaeger.boost > 0.5 ? 'TURBO' : 'terbang', land: 'mendarat', touch: 'mendarat', rag: 'TERPENTAL', getup: 'bangkit' }[jaeger.mode]} · tinggi ${Math.max(0, jaeger.y - heightAt(jaeger.x, jaeger.z)).toFixed(0)} m · ${Math.round(Math.hypot(jaeger.vx, jaeger.vy, jaeger.vz) * 3.6)} km/j\n${jaeger.mode === 'stand' ? (jaeger.skill?.busy ? (jaeger.skill.hud() || `KAMEHAMEHA · ${{ charge: 'ka-me-ha-me…', fire: 'HAAA!', end: 'selesai', idle: '' }[jaeger.skill.phase]} · lepas 1: tembak · Spasi (1 masih ditahan): perbesar`) : 'W/S: jalan · Shift: lari · A/D: belok · Spasi: lepas landas · Klik: tembak · Ctrl: skill')  : 'W/S: maju/mundur · A/D: putar · Spasi/X: naik/turun · Shift: turbo · X dekat tanah: mendarat'} · Q/E/drag: kamera · 1-6: bencana · R: pulihkan`
     : piloting
-    ? `DRONE · tinggi ${Math.max(0, d.y - ground2 - DRONE.skid).toFixed(0)} m · ${Math.round(Math.hypot(d.vx, d.vz) * 3.6)} km/j · jarak ${Math.hypot(d.x - car.x, d.z - car.z).toFixed(0)} m · baterai ${Math.ceil(d.battery)}%${d.rth ? ' · PULANG OTOMATIS' : d.battery <= DRONE.lowBattery ? ' · BATERAI LEMAH' : ''}\nSpasi/X: naik/turun · W/S: maju/mundur · A/D: putar · Z/C: geser · Shift: sport · R: pulang · F: kamera FPV · Q/E/drag: lihat · Klik: roket · G: nuklir · 1-6: bencana · bidik matahari! · V: truk`
-    : `TRUK · ${Math.round(speed * 3.6)} km/j\nWASD: setir · Spasi: rem · Shift: NOS · Shift+Spasi: terbang · Q/E/drag: kamera · Klik: roket · G: nuklir · 1-6: bencana · R: pulihkan · bidik matahari! · V: drone`;
+    ? `DRONE · tinggi ${Math.max(0, d.y - ground2 - DRONE.skid).toFixed(0)} m · ${Math.round(Math.hypot(d.vx, d.vz) * 3.6)} km/j · jarak ${Math.hypot(d.x - car.x, d.z - car.z).toFixed(0)} m · baterai ${Math.ceil(d.battery)}%${d.rth ? ' · PULANG OTOMATIS' : d.battery <= DRONE.lowBattery ? ' · BATERAI LEMAH' : ''}\nSpasi/X: naik/turun · W/S: maju/mundur · A/D: putar · Z/C: geser · Shift: sport · R: pulang · F: kamera FPV · Q/E/drag: lihat · Klik: roket · G: nuklir · 1-6: bencana · bidik matahari!`
+    : `TRUK · ${Math.round(speed * 3.6)} km/j\nWASD: setir · Spasi: rem · Shift: NOS · Shift+Spasi: terbang · Q/E/drag: kamera · Klik: roket · G: nuklir · 1-6: bencana · R: pulihkan · bidik matahari!`;
   const shown = handheld.matches ? text.split('\n')[0] : text; // di HP daftar tombol keyboard tidak perlu
   if (hud.textContent !== shown) hud.textContent = shown;
+  document.body.classList.toggle('busy', !!(jag && jaeger.skill?.busy)); // tombol skill meredup selama skill berjalan
   const sp = screenPass.uniforms; // efek layar dari skill
   sp.chroma.value = screenState.chroma; sp.vignette.value = screenState.vignette; sp.lines.value = calm ? 0 : screenState.lines; sp.dim.value = screenState.dim ?? 0;
   sp.center.value.copy(screenState.center); sp.wave.value.copy(screenState.wave); sp.time.value = time; sp.aspect.value = camera.aspect;

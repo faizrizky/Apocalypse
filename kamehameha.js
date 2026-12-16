@@ -20,8 +20,8 @@ const Z = new THREE.Vector3(0, 0, 1);
 // pose badan (kanal rig.js, ukuran Gipsy; rig menskalakannya ke karakter lain). Tangan diatur IK (reach).
 const STANCE = pose({ hy: -5, sp: 0.05, np: -0.04, curl: 0.3, hp: 0.4, R: { a: [11, 5.6, -5], kn: 0.3, ty: 0.4 }, L: { a: [10, 5.6, 7], kn: 0.25, ty: 0.15 } });
 const DRAW = pose({ hy: -7, bp: -0.03, by: -0.25, sp: 0.08, sy: -0.3, np: 0.02, ny: 0.5, curl: 0.4, hp: 0.5, R: { a: [12, 5.6, -7], kn: 0.33, ty: 0.5 }, L: { a: [10, 5.6, 8], kn: 0.28, ty: 0.15 } });
-const CHARGE = pose({ hy: -9, bp: -0.05, by: -0.4, sp: 0.12, sy: -0.5, np: 0.06, ny: 0.85, curl: 0.45, hp: 0.6, R: { a: [12, 5.6, -8], kn: 0.35, ty: 0.55 }, L: { a: [10, 5.6, 9], kn: 0.3, ty: 0.15 } });
-const DEEP = pose({ hy: -11.5, bp: -0.02, by: -0.45, sp: 0.18, sy: -0.55, np: 0.12, ny: 0.9, curl: 0.5, hp: 0.65, R: { a: [13, 5.6, -9], kn: 0.4, ty: 0.55 }, L: { a: [11, 5.6, 10], kn: 0.34, ty: 0.15 } });
+const CHARGE = pose({ hy: -9, bp: -0.05, by: -0.4, sp: 0.12, sy: -0.5, np: 0.06, ny: 0.85, curl: 0.75, hp: 0.6, R: { a: [12, 5.6, -8], kn: 0.35, ty: 0.55 }, L: { a: [10, 5.6, 9], kn: 0.3, ty: 0.15 } });
+const DEEP = pose({ hy: -11.5, bp: -0.02, by: -0.45, sp: 0.18, sy: -0.55, np: 0.12, ny: 0.9, curl: 0.8, hp: 0.65, R: { a: [13, 5.6, -9], kn: 0.4, ty: 0.55 }, L: { a: [11, 5.6, 10], kn: 0.34, ty: 0.15 } });
 const FIRE = pose({ hy: -10, hz: 1, bp: 0.15, by: 0.05, sp: 0.1, sy: 0.04, np: -0.1, ny: 0, curl: 0.12, hp: 1.15, R: { a: [11, 5.6, -11], kn: 0.35, ty: 0.45 }, L: { a: [10, 5.6, 11], kn: 0.3, ty: 0.12 } });
 // di udara: kaki menggantung, satu lutut sedikit ditekuk ke belakang, badan sedikit condong ke belakang menahan dorongan sinar
 const AIR = pose({ air: 1, R: { a: [6, 13, 3], tp: 0.75, kn: 0.2 }, L: { a: [6, 17, -5], tp: 1, kn: 0.2 } });
@@ -38,9 +38,9 @@ const additive = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
 const ORB = `uniform float time, power, ring; varying vec2 p;
   void main(){
     float r = length(p);
-    float core = exp(-r * r * 22.), glow = exp(-r * 4.5), shell = exp(-pow((r - .5) * 24., 2.));
-    vec3 col = vec3(4.) * core + vec3(.3, .75, 1.8) * glow * 1.6 + vec3(.7, 1., 2.) * shell * ring;
-    col += vec3(1.6, .35, .5) * exp(-pow((r - .55) * 30., 2.)) * .7 * ring + vec3(.3, .5, 2.4) * exp(-pow((r - .45) * 30., 2.)) * .7 * ring;
+    // warna kamehameha anime/game: inti putih kecil, badan cyan terang, pendar luar biru tua (kanal merah hampir nol agar tidak memutih)
+    float core = exp(-r * r * 55.), body = exp(-r * r * 9.), glow = exp(-r * 3.8), shell = exp(-pow((r - .5) * 24., 2.));
+    vec3 col = vec3(2.2, 3., 3.2) * core + vec3(0., 1., 1.7) * body * 1.1 + vec3(0., .16, 1.35) * glow * 1.3 + vec3(.05, .8, 1.9) * shell * ring;
     gl_FragColor = vec4(col * power * (.94 + .06 * sin(time * 9.)), 1.);
   }`;
 // sinar jari-jari dari bola (Fortnite): panjang tiap sinar berubah halus, berputar pelan
@@ -50,7 +50,7 @@ const SPOKES = `uniform float time, power, seed; varying vec2 p;
     float r = length(p), a = atan(p.y, p.x), u = (a + time * .35) / 6.2831853 * 24.;
     float id = floor(u), f = abs(fract(u) - .5), len = .3 + .6 * (.5 + .5 * sin(time * (1.3 + h(id) * 2.) + h(id + 1.) * 6.28));
     float ray = (1. - smoothstep(0., (.08 + .14 * h(id + 3.)) * (1. - r * .8), f)) * smoothstep(len, len * .15, r) * step(.3, h(id + 5.));
-    vec3 col = vec3(.4, .85, 1.7) * ray * 1.6 + vec3(.25, .55, 1.4) * exp(-r * 7.) * .6;
+    vec3 col = vec3(.03, .75, 1.7) * ray * 1.5 + vec3(0., .25, 1.4) * exp(-r * 7.) * .6;
     gl_FragColor = vec4(col * power * (1. - smoothstep(.85, 1., r)), 1.);
   }`;
 // suar mendatar di telapak (anamorfik)
@@ -112,8 +112,8 @@ export function makeKamehameha(host, world) {
 
   // ---- benda efek ----
   const u = seed => ({ time: { value: 0 }, power: { value: 0 }, ring: { value: 1 }, seed: { value: seed } });
-  const orbU = u(0), spokeU = u(0), tipU = u(3), tipSpokeU = u(3), flareU = u(0);
-  const orb = new THREE.Mesh(QUAD, additive(ORB, orbU)), spokes = new THREE.Mesh(QUAD, additive(SPOKES, spokeU));
+  const orbU = u(0), haloU = u(0), spokeU = u(0), tipU = u(3), tipSpokeU = u(3), flareU = u(0);
+  const orb = new THREE.Mesh(QUAD, additive(ORB, orbU)), halo = new THREE.Mesh(QUAD, additive(ORB, haloU)), spokes = new THREE.Mesh(QUAD, additive(SPOKES, spokeU));
   const tip = new THREE.Mesh(QUAD, additive(ORB, tipU)), tipSpokes = new THREE.Mesh(QUAD, additive(SPOKES, tipSpokeU)), flare = new THREE.Mesh(QUAD, additive(FLARE, flareU));
   const flat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const squash = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 96), flat(new THREE.Color(2.2, 3.4, 6)));
@@ -133,24 +133,30 @@ export function makeKamehameha(host, world) {
     vertexShader: 'varying vec3 n, e; void main(){ vec4 w = modelMatrix * vec4(position, 1.); n = normalize(mat3(modelMatrix) * normal); e = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: 'uniform float strength; varying vec3 n, e; void main(){ float rim = pow(1. - abs(dot(normalize(n), normalize(e))), 3.); gl_FragColor = vec4(vec3(.8, 1.6, 3.) * rim * strength, 1.); }'
   }));
-  const parts = [orb, spokes, tip, tipSpokes, flare, squash, beam, shockRing, dome];
+  // gelombang kejut di udara: cincin tegak lurus sinar (vertikal saat sinar mendatar) memancar keluar dari bola, tiap tembakan dan tiap Spasi
+  const blasts = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 96), flat(new THREE.Color(2.6, 3.8, 6.5))); m.visible = false; m.layers.set(1); m.frustumCulled = false; scene.add(m); return { m, age: 9, size: 1 }; });
+  const blastRing = size => { const b = blasts.reduce((a, c) => a.age > c.age ? a : c); b.age = 0; b.size = size; };
+  const parts = [orb, halo, spokes, tip, tipSpokes, flare, squash, beam, shockRing, dome, ...blasts.map(b => b.m)];
   for (const m of [...parts, core, sheath]) { m.layers.set(1); m.frustumCulled = false; }
   for (const m of parts) { m.visible = false; scene.add(m); }
   core.visible = sheath.visible = true;
-  const arcs = makeBoltMesh(scene, [2.2, 4.4, 11]), coils = makeBoltMesh(scene, [1.4, 2.8, 7]);
-  const sparks = makeParticles({ max: 2600, color: 0xa6e6ff, drag: 0.001, fire: true });
+  const arcs = makeBoltMesh(scene, [0.1, 3.6, 10]), coils = makeBoltMesh(scene, [1.4, 2.8, 7]);
+  const sparks = makeParticles({ max: 2600, color: 0x35d2ff, drag: 0.001, fire: true });
   const mist = makeParticles({ max: 1400, color: 0x8fd8ff, drag: 1.2, grow: 3, swirl: 0.8, fire: true });
   scene.add(sparks.mesh, mist.mesh);
-  const light = new THREE.PointLight(0x7fd6ff, 0, 90, 1.6), tipLight = new THREE.PointLight(0x8fdcff, 0, 240, 1.4);
+  const light = new THREE.PointLight(0x12b4ff, 0, 160, 1.4), tipLight = new THREE.PointLight(0x8fdcff, 0, 240, 1.4);
   scene.add(light, tipLight);
 
   // ---- keadaan ----
-  const self = { key, busy: false, reach: null, phase: 'idle' };
+  // ukuran relatif Gipsy (1 = Gipsy 13,5 m, manusia ±0,14): sinar, gelombang kejut, dan kamera mengikuti besar karakter
+  const K = () => clamp(host.scale / 0.2, 0.12, 1), Kc = () => Math.max(K(), 0.2), glowK = () => K() < 1 ? 0.5 : 1; // glowK: cahaya bola tidak menelan karakter kecil
+  const self = { key, kind: 'kame', busy: false, reach: null, phase: 'idle' }; // kind: karakter bisa memutar klipnya sendiri untuk skill ini (jaeger.js moves.skills)
   const lockDir = new THREE.Vector3(0, 0, 1);
-  let skipAim = 0, turn = 0, beamRad = 6, charge = 0, power = 0, big = 0, bigTarget = 0, t = 0, enter = 0, fireK = 0, cam = 0, ext = 0, endT = 0, fireDur = 0, boomDue = 0, debrisDue = 0, swirlDue = 0, arcDue = 0, flashK = 0, idleFor = 9, shockT = 9, scar = null;
+  let blastDue = 0, skipAim = 0, turn = 0, beamRad = 6, charge = 0, power = 0, big = 0, bigTarget = 0, t = 0, enter = 0, fireK = 0, cam = 0, ext = 0, endT = 0, fireDur = 0, boomDue = 0, debrisDue = 0, swirlDue = 0, arcDue = 0, flashK = 0, idleFor = 9, shockT = 9, scar = null;
   const snd = {};
   const P = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), palmR = new THREE.Vector3(), palmL = new THREE.Vector3();
   const camBase = { heading: 0 }, goal = new THREE.Vector3(), center = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, 1), hit = new THREE.Vector3(), from = new THREE.Vector3(), lookAt = new THREE.Vector3(), camPos = new THREE.Vector3(), shockAt = new THREE.Vector3();
+  const faceR = { f: new THREE.Vector3(), n: new THREE.Vector3() }, faceL = { f: new THREE.Vector3(), n: new THREE.Vector3() };
   const reachR = new THREE.Vector3(), reachL = new THREE.Vector3(), tmp = pose(), start = pose();
   const keysR = Array.from({ length: 5 }, () => [0, new THREE.Vector3()]), keysL = Array.from({ length: 5 }, () => [0, new THREE.Vector3()]);
   const audio = () => world.audio();
@@ -163,7 +169,7 @@ export function makeKamehameha(host, world) {
     shockT = 0; shockAt.copy(host.focus); shockAt.y = heightAt(shockAt.x, shockAt.z);
     shout(1.7, 0.92); audio()?.play('kamePower', { offset: 40.3, volume: 1, length: 3.6 }); audio()?.play('nuclear', { volume: 0.9, wet: 0.4 });
     world.flash(0.25); world.shake(2.2); flashK = 1; host.kick({ hz: -30, hy: -26 });
-    for (let i = 0; i < 360; i++) { const a = Math.random() * 6.28, sp = rnd(50, 140); dust.emit(P.set(shockAt.x + Math.cos(a) * 6, shockAt.y + 0.4, shockAt.z + Math.sin(a) * 6), V.set(Math.cos(a) * sp, rnd(2, 16), Math.sin(a) * sp), rnd(1.4, 3), rnd(6, 16), 0.5, shockAt.y); }
+    for (let i = 0, k = Kc(), n = Math.ceil(360 * k); i < n; i++) { const a = Math.random() * 6.28, sp = rnd(50, 140) * k; dust.emit(P.set(shockAt.x + Math.cos(a) * 6 * k, shockAt.y + 0.4, shockAt.z + Math.sin(a) * 6 * k), V.set(Math.cos(a) * sp, rnd(2, 16) * k, Math.sin(a) * sp), rnd(1.4, 3), rnd(6, 16) * k, 0.5, shockAt.y); }
   };
 
   const go = event => {
@@ -171,7 +177,7 @@ export function makeKamehameha(host, world) {
     state = skillInput(state, event);
     if (state.phase === before) return;
     self.phase = state.phase; t = 0;
-    audio()?.duck(state.phase === 'idle' ? 1 : 0.4); // suara lain diredam selama skill aktif
+    audio()?.dim(state.phase === 'idle' ? 1 : 0.2); // suara lain diredam selama skill aktif
     if (state.phase === 'charge') {
       charge = power = big = bigTarget = 0; idleFor = 0;
       goal.set(host.focus.x + Math.sin(host.heading) * 220, 0, host.focus.z + Math.cos(host.heading) * 220); // sasaran: tanah di depan, dikunci saat mulai
@@ -210,7 +216,7 @@ export function makeKamehameha(host, world) {
   self.space = on => {
     if (!on) return;
     if (state.phase === 'charge') go('space');
-    else if (state.phase === 'fire' && state.hold) { bigTarget = Math.min(3, bigTarget + 0.7); shockwave(); }
+    else if (state.phase === 'fire' && state.hold) { bigTarget = Math.min(3, bigTarget + 0.7); shockwave(); blastRing(12 + 4 * bigTarget); }
   };
   self.cancel = () => { go('cancel'); hideAll(); };
   self.reset = () => { scar = null; }; // R: parit dikembalikan oleh dunia, jangan digali lagi
@@ -246,7 +252,11 @@ export function makeKamehameha(host, world) {
     setKeys(keysL, [[0, -sh.x * 0.6, hip + 0.15 * L, sh.z + 0.2 * L], [CHANT.ka, gap * L, sh.y - 0.22 * L, sh.z + 0.6 * L], [CHANT.me, sh.x * 0.55, hip + 0.52 * L, sh.z + 0.2 * L], [CHANT.ha, sh.x * 0.9, hip + (0.3 + 0.08 * charge) * L, sh.z - 0.2 * L], [CHANT.me2, sh.x * 0.92, hip + 0.4 * L, sh.z - 0.22 * L]]);
     keyVec(keysR, ct, reachR).lerp(A.set(-0.05 * L, sh.y - 0.1 * L, sh.z + 1.05 * L), fireK);
     keyVec(keysL, ct, reachL).lerp(B.set(0.05 * L, sh.y - 0.1 * L, sh.z + 1.05 * L), fireK);
-    self.reach = { k: enter, R: reachR, L: reachL, pole: [0.7, -1, -0.3] };
+    // telapak (referensi): saat mengisi, kedua telapak menangkup bola (kanan di bawah menghadap atas, kiri di atas menghadap bawah, jari ke depan);
+    // saat "HA", kedua telapak didorong menghadap ke depan, pangkal telapak bertemu, jari kanan ke bawah dan jari kiri ke atas
+    faceR.f.set(-0.25, 0, 1).lerp(P.set(0, -1, 0.35), fireK); faceR.n.set(0, 1, 0).lerp(N.set(0, 0, 1), fireK);
+    faceL.f.set(-0.25, 0, 1).lerp(P.set(0, 1, 0.35), fireK); faceL.n.set(0, -1, 0).lerp(N.set(0, 0, 1), fireK);
+    self.reach = { k: enter, R: reachR, L: reachL, pole: [0.7, -1, -0.3], palm: { R: faceR, L: faceL } };
     // badan menghadap ke arah kursor (kamera diam): setelah skill selesai tombol W berjalan ke arah itu
     if (state.phase === 'charge' && skipAim <= 0) { // hanya selama mengisi: begitu dilepas, arah terkunci
       const want = Math.atan2(goal.x - host.focus.x, goal.z - host.focus.z), diff = Math.atan2(Math.sin(want - host.heading), Math.cos(want - host.heading));
@@ -287,35 +297,45 @@ export function makeKamehameha(host, world) {
 
     // --- mengumpulkan tenaga, pelan mengikuti suku kata ---
     if (state.phase === 'charge') charge = chargeAt(t);
-    const gather = state.phase === 'charge' ? charge : 0, ballR = armM * (0.02 + 0.16 * gather);
+    self.progress = charge; // dipakai karakter berklip: pose mengisi ikut suku kata ka-me-ha-me
+    const gather = state.phase === 'charge' ? charge : 0, ballR = armM * (0.04 + 0.3 * gather);
     orb.visible = (state.phase === 'charge' && charge > 0.02) || (state.phase === 'fire' && t < 0.3);
-    if (orb.visible) { billboard(orb, center, ballR * 2.2 * (state.phase === 'fire' ? 1 - 0.85 * smoothstep(t, 0, 0.12) : 1)); orbU.time.value = time; orbU.power.value = 0.5 + 0.9 * gather; orbU.ring.value = smoothstep(gather, 0.25, 0.7); }
-    spokes.visible = state.phase === 'charge' && charge > 0.3;
-    if (spokes.visible) { billboard(spokes, center, armM * (1 + 5 * smoothstep(charge, 0.3, 1))); spokeU.time.value = time; spokeU.power.value = smoothstep(charge, 0.3, 0.9); }
+    if (orb.visible) { billboard(orb, center, ballR * 3.2 * (state.phase === 'fire' ? 1 - 0.85 * smoothstep(t, 0, 0.12) : 1)); orbU.time.value = time; orbU.power.value = 0.7 + 0.8 * gather; orbU.ring.value = smoothstep(gather, 0.25, 0.7); }
+    // pendar raksasa di sekitar bola: makin penuh tenaga makin besar, menyelimuti badan
+    halo.visible = orb.visible;
+    if (halo.visible) { billboard(halo, center, armM * glowK() * (1.2 + 5 * gather * gather) * (state.phase === 'fire' ? 1 - smoothstep(t, 0, 0.25) : 1)); haloU.time.value = time; haloU.power.value = 0.12 + 0.22 * gather; haloU.ring.value = 0; }
+    spokes.visible = state.phase === 'charge' && charge > 0.12;
+    if (spokes.visible) { billboard(spokes, center, armM * glowK() * (2 + 11 * smoothstep(charge, 0.12, 1))); spokeU.time.value = time; spokeU.power.value = 1.6 * smoothstep(charge, 0.12, 0.8); }
     if (state.phase === 'charge') {
-      for (let i = Math.floor(dt * (20 + 380 * charge * charge) + Math.random()); i > 0; i--) { // percikan tersedot ke bola
+      for (let i = Math.floor(dt * (40 + 700 * charge * charge) + Math.random()); i > 0; i--) { // percikan tersedot ke bola
         const life = rnd(0.35, 0.8); P.copy(center).add(N.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(armM * rnd(0.6, 2.2) * (0.4 + charge)));
-        sparks.emit(P, V.copy(center).sub(P).divideScalar(life), life, rnd(0.1, 0.4) * (0.5 + charge), 0.9, -1e3);
+        sparks.emit(P, V.copy(center).sub(P).divideScalar(life), life, rnd(0.15, 0.6) * (0.6 + charge) * Kc(), 1, -1e3);
       }
-      if (charge > 0.55 && (arcDue -= dt) <= 0) { // petir kecil di sekitar bola (Ha, Me)
+      if (charge > 0.35 && (arcDue -= dt) <= 0) { // petir kecil di sekitar bola (Ha, Me)
         arcDue = 0.07; const out = [];
         for (let i = 0; i < 1 + Math.floor(smoothstep(charge, 0.55, 1) * 4); i++) ribbon(jagged(center.clone(), center.clone().add(N.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(ballR * rnd(1.6, 3.5))), ballR * 0.5, 4), 0.05, world.camera, out);
         arcs.set(out);
       }
       if (charge > 0.6 && Math.random() < dt * 25 * charge) { // pasir di kaki berputar terangkat
-        const a = Math.random() * 6.28, r = rnd(4, 14), g = heightAt(host.focus.x + Math.cos(a) * r, host.focus.z + Math.sin(a) * r);
-        dust.emit(P.set(host.focus.x + Math.cos(a) * r, g + 0.3, host.focus.z + Math.sin(a) * r), V.set(-Math.sin(a) * 9, rnd(1, 6), Math.cos(a) * 9), rnd(1, 2.4), rnd(1.5, 4), 0.35, g);
+        const a = Math.random() * 6.28, r = rnd(4, 14) * Kc(), g = heightAt(host.focus.x + Math.cos(a) * r, host.focus.z + Math.sin(a) * r);
+        dust.emit(P.set(host.focus.x + Math.cos(a) * r, g + 0.3, host.focus.z + Math.sin(a) * r), V.set(-Math.sin(a) * 9, rnd(1, 6), Math.cos(a) * 9).multiplyScalar(Kc()), rnd(1, 2.4), rnd(1.5, 4) * Kc(), 0.35, g);
       }
       snd.whine?.level?.(0.15 + 0.6 * charge);
       world.shake(0.1 + 0.5 * charge * charge);
     }
-    arcs.visible = state.phase === 'charge' && charge > 0.55;
+    arcs.visible = state.phase === 'charge' && charge > 0.35;
     light.position.copy(center);
-    light.intensity = state.phase === 'charge' ? 20 + 380 * charge : Math.max(0, 50 * power * (1 + big) * (state.phase === 'end' ? 1 - endT / 0.7 : 1));
+    light.intensity = (state.phase === 'charge' ? 40 + 700 * charge : Math.max(0, 50 * power * (1 + big) * (state.phase === 'end' ? 1 - endT / 0.7 : 1))) * K() ** 1.5; light.distance = 160 * Kc(); // lampu seukuran karakter: kalau tidak, tanah di sekitar karakter kecil terbakar putih
 
     // --- menciut lalu meledak: cincin singkat saat "HA" ---
+    for (const b of blasts) { // cincin mengembang dan memudar dalam 0,7 detik
+      b.age += dt; b.m.visible = b.age < 0.7;
+      if (b.m.visible) { const k = 1 - (1 - b.age / 0.7) ** 3; b.m.position.copy(center); b.m.quaternion.setFromUnitVectors(Z, dir); b.m.scale.setScalar(armM * (0.5 + b.size * k)); b.m.material.opacity = (1 - b.age / 0.7) ** 1.5 * 0.9; }
+    }
+    if (state.phase === 'fire' && (blastDue -= dt) <= 0) { blastDue = big > 0.05 ? 0.45 : 9; blastRing(big > 0.05 ? 9 + 5 * big : 7); } // tiap tembakan, lalu berulang selama sinar besar ditahan
+    if (state.phase !== 'fire') blastDue = 0;
     squash.visible = state.phase === 'fire' && t < 0.35;
-    if (squash.visible) { squash.position.copy(center); squash.quaternion.setFromUnitVectors(Z, dir); squash.scale.setScalar(2 + 50 * smoothstep(t, 0.08, 0.35)); squash.material.opacity = 1 - smoothstep(t, 0.1, 0.35); }
+    if (squash.visible) { squash.position.copy(center); squash.quaternion.setFromUnitVectors(Z, dir); squash.scale.setScalar((2 + 50 * smoothstep(t, 0.08, 0.35)) * K()); squash.material.opacity = 1 - smoothstep(t, 0.1, 0.35); }
 
     // --- sinar ---
     const firing = state.phase === 'fire' || state.phase === 'end';
@@ -330,7 +350,7 @@ export function makeKamehameha(host, world) {
     beam.visible = flare.visible = firing && t > 0.06;
     if (beam.visible) {
       const fade = state.phase === 'end' ? 1 - smoothstep(endT, 0, 0.9) : 1;
-      const rad = (9 + 10 * charge) * (1 + 1.8 * big); beamRad = rad * fade * smoothstep(t, 0.06, 0.24);
+      const rad = (9 + 10 * charge) * (1 + (K() < 1 ? 2.8 : 1.8) * big) * K() * (K() < 1 ? 0.5 : 1); beamRad = rad * fade * smoothstep(t, 0.06, 0.24); // karakter kecil: sinar seramping bahu, tidak menutupi badan
       // sinar menjulur 520 m/detik sampai menabrak tanah (atau 700 m)
       const ground = aimPoint(center.clone(), dir, heightAt, [], 700);
       hit.set(ground.x, ground.y, ground.z);
@@ -356,13 +376,13 @@ export function makeKamehameha(host, world) {
         ribbon(pts, rad * 0.05, world.camera, out);
       }
       coils.set(out); coils.visible = true;
-      billboard(flare, center, armM * (0.5 + 0.6 * big), 7);
+      billboard(flare, center, armM * glowK() * (0.5 + 0.6 * big), 7);
       flareU.power.value = 0.8 * fade;
       P.copy(center).addScaledVector(dir, ext);
       tip.visible = tipSpokes.visible = true;
       billboard(tip, P, rad * 3.2 * smoothstep(ext, 6, 40)); tipU.time.value = time; tipU.power.value = 1.1 * fade;
       billboard(tipSpokes, P, rad * 8); tipSpokeU.time.value = time; tipSpokeU.power.value = (onGround ? 1 : 0.4) * fade;
-      tipLight.position.copy(P).addScaledVector(dir, -4); tipLight.intensity = 1800 * power * (1 + big) * fade;
+      tipLight.position.copy(P).addScaledVector(dir, -4); tipLight.intensity = 1800 * power * (1 + big) * fade * K(); tipLight.distance = 240 * Kc();
       for (let i = Math.floor(dt * 60 * (1 + big) + Math.random()); i > 0; i--) { P.copy(center).addScaledVector(dir, rnd(0, ext)); mist.emit(P.add(N.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(rad)), N.multiplyScalar(3), rnd(0.4, 0.9), rad * rnd(0.5, 1.1), 0.12, -1e3); }
 
       // --- parit U di sepanjang jalur sinar, ledakan dan bongkahan di ujungnya ---
@@ -382,17 +402,17 @@ export function makeKamehameha(host, world) {
           A.set(hit.x + Math.cos(a) * r, 0, hit.z + Math.sin(a) * r); A.y = heightAt(A.x, A.z);
           weapons.meteor(B.copy(hit).add(N.set(rnd(-6, 6), rnd(50, 120), rnd(-6, 6))), A);
         }
-        for (let i = Math.floor(dt * 140 * (1 + big) + Math.random()); i > 0; i--) { const a = Math.random() * 6.28, sp = rnd(20, 70) * (0.7 + 0.4 * big); dust.emit(P.set(hit.x, hit.y + 0.5, hit.z), V.set(Math.cos(a) * sp, rnd(4, 30), Math.sin(a) * sp), rnd(1.5, 3.5), rnd(4, 12) * (0.8 + 0.4 * big), 0.5, hit.y); }
+        for (let i = Math.floor(dt * 140 * (1 + big) + Math.random()); i > 0; i--) { const a = Math.random() * 6.28, sp = rnd(20, 70) * (0.7 + 0.4 * big); dust.emit(P.set(hit.x, hit.y + 0.5, hit.z), V.set(Math.cos(a) * sp, rnd(4, 30), Math.sin(a) * sp), rnd(1.5, 3.5), rnd(4, 12) * (0.8 + 0.4 * big) * Kc(), 0.5, hit.y); }
         for (let i = Math.floor(dt * 200 + Math.random()); i > 0; i--) sparks.emit(P.copy(hit), V.set(rnd(-1, 1), rnd(0.2, 1.4), rnd(-1, 1)).normalize().multiplyScalar(rnd(20, 90)), rnd(0.4, 1.1), rnd(0.3, 1.1), 1, hit.y - 2);
       }
     } else { for (const m of [tip, tipSpokes, flare]) m.visible = false; coils.visible = false; tipLight.intensity = 0; for (const r of swirls) r.m.visible = false; }
 
     // --- gelombang kejut mode besar ---
     shockT += dt;
-    const sk = shockT / 2.2, grow = 4 + 150 * (1 - (1 - Math.min(1, sk * 1.6)) ** 2);
+    const sk = shockT / 2.2, grow = (4 + 150 * (1 - (1 - Math.min(1, sk * 1.6)) ** 2)) * Kc();
     shockRing.visible = dome.visible = sk < 1;
     if (sk < 1) {
-      shockRing.position.copy(shockAt).y += 0.6; shockRing.scale.setScalar(4 + 260 * (1 - (1 - sk) ** 3)); shockRing.material.opacity = (1 - sk) ** 2;
+      shockRing.position.copy(shockAt).y += 0.6; shockRing.scale.setScalar((4 + 260 * (1 - (1 - sk) ** 3)) * Kc()); shockRing.material.opacity = (1 - sk) ** 2;
       dome.position.copy(shockAt); dome.scale.setScalar(grow); dome.material.uniforms.strength.value = 0.5 * (1 - Math.min(1, sk * 1.6)) ** 2;
       P.copy(shockAt).project(world.camera);
       A.copy(shockAt).addScaledVector(N.set(1, 0, 0).applyQuaternion(world.camera.quaternion), grow).project(world.camera);
@@ -415,10 +435,10 @@ export function makeKamehameha(host, world) {
     if (cam < 0.002) return;
     // saat menembak kamera naik di atas bahu kanan supaya sinar terlihat memanjang ke kejauhan, bukan cuma ujungnya
     // kamera tetap di belakang arah semula (camBase), mundur sesuai besar sinar supaya semuanya masuk layar
-    const f = host.focus, fx = Math.sin(camBase.heading), fz = Math.cos(camBase.heading), back = 26 + 10 * fireK + 1.2 * beamRad, side = 6 + 4 * fireK;
-    camPos.set(f.x - fx * back - fz * side, f.y + 5 + 9 * fireK + 0.5 * beamRad, f.z - fz * back + fx * side);
+    const f = host.focus, fx = Math.sin(camBase.heading), fz = Math.cos(camBase.heading), back = (26 + 10 * fireK) * Kc() + 1.2 * beamRad, side = (6 + 4 * fireK) * Kc();
+    camPos.set(f.x - fx * back - fz * side, f.y + (5 + 9 * fireK) * Kc() + 0.5 * beamRad, f.z - fz * back + fx * side);
     // menatap arah semula, bukan arah sinar: kalau kamera ikut sinar, ray kursor ikut bergeser dan sinar berputar terus (umpan balik)
-    lookAt.set(f.x + fx * (55 + 60 * fireK), f.y + 2 - 6 * fireK + 0.3 * beamRad * fireK, f.z + fz * (55 + 60 * fireK));
+    lookAt.set(f.x + fx * (55 + 60 * fireK), f.y + (2 - 6 * fireK) * Kc() + 0.3 * beamRad * fireK, f.z + fz * (55 + 60 * fireK));
     camera.getWorldDirection(from).multiplyScalar(30).add(camera.position);
     camera.position.lerp(camPos, cam);
     camera.lookAt(from.lerp(lookAt, cam));

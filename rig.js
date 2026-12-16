@@ -74,12 +74,15 @@ export const VALVE = PROFILES.valve;
 // names kosong = profil dideteksi otomatis dari nama tulang model.
 // Semua kanal posisi (hx/hy/hz, ax/ay/az) ditulis dalam ukuran Gipsy (pinggul setinggi HIP) lalu diskalakan ke tinggi pinggul
 // karakter ini, jadi pose dan skill yang dibuat untuk Gipsy langsung pas di karakter yang lebih kecil atau besar.
+// nama terpendek yang memuat kunci: 'LeftArm' memilih LeftArm_09, bukan LeftArmBend1 atau LeftArm_09_scaleCompensation
+export const shortest = (bones, key) => bones.filter(b => b.name.includes(key)).sort((a, b) => a.name.length - b.name.length)[0];
+
 export function makeRig(model, names) {
   model.updateMatrixWorld(true);
-  let skinned; model.traverse(o => { if (o.isSkinnedMesh) skinned ??= o; });
+  let skinned; model.traverse(o => { if (o.isSkinnedMesh && (!skinned || o.skeleton.bones.length > skinned.skeleton.bones.length)) skinned = o; }); // rangka utama = yang tulangnya paling banyak
   const bones = skinned.skeleton.bones;
   names ??= detectProfile(bones.map(b => b.name));
-  const find = key => { const b = bones.find(b => b.name.includes(key)); if (!b) throw new Error('tulang tidak ditemukan: ' + key); return b; };
+  const find = key => { const b = shortest(bones, key); if (!b) throw new Error('tulang tidak ditemukan: ' + key); return b; };
   const at = b => b.getWorldPosition(new THREE.Vector3());
   const data = new Map(bones.map(b => {
     const P = b.parent.getWorldQuaternion(new THREE.Quaternion());
@@ -90,10 +93,18 @@ export function makeRig(model, names) {
   const side = s => {
     const clav = find(names.clavicle(s)), up = find(names.upperArm(s)), fore = find(names.forearm(s)), wrist = find(names.hand(s)), thigh = find(names.thigh(s)), calf = find(names.calf(s)), ankle = find(names.ankle(s)), sole = find(names.sole(s));
     const fingers = [], palms = [...fore.children].filter(b => b.isBone);
-    fore.traverse(b => { if (b.isBone && names.finger.test(b.name) && !names.notFinger?.test(b.name)) fingers.push(b); });
+    let thumb = null;
+    fore.traverse(b => { if (b.isBone && names.finger.test(b.name) && !names.notFinger?.test(b.name)) fingers.push(b); if (!thumb && b.isBone && names.thumb?.test(b.name)) thumb = b; });
+    // arah telapak saat istirahat: jari (pergelangan -> rata-rata jari) dan normal telapak (sisi dalam), dari posisi ibu jari
+    let palmF = null, palmN = null;
+    if (thumb && fingers.length) {
+      palmF = fingers.reduce((v, b) => v.add(data.get(b).at), new THREE.Vector3()).divideScalar(fingers.length).sub(data.get(wrist).at).normalize();
+      const t = data.get(thumb).at.clone().sub(data.get(wrist).at); t.addScaledVector(palmF, -t.dot(palmF)).normalize();
+      palmN = t.cross(palmF).multiplyScalar(s === 'R' ? 1 : -1).normalize();
+    }
     const a = data.get(up).at, b = data.get(fore).at, c = data.get(wrist).at, h = data.get(thigh).at, k = data.get(calf).at, f = data.get(ankle).at;
     return {
-      sign: s === 'R' ? -1 : 1, clav, up, fore, wrist, palms, fingers, thigh, calf, ankle, sole,
+      palmF, palmN, sign: s === 'R' ? -1 : 1, lift: names.hip ? 0 : f.y - ANKLE * u, clav, up, fore, wrist, palms, fingers, thigh, calf, ankle, sole,
       uDir: b.clone().sub(a).normalize(), fDir: c.clone().sub(b).normalize(), uLen: a.distanceTo(b), fLen: b.distanceTo(c),
       tDir: k.clone().sub(h).normalize(), cDir: f.clone().sub(k).normalize(), tLen: h.distanceTo(k), cLen: k.distanceTo(f), hip: h.clone().sub(new THREE.Vector3(0, hipY, 0))
     };
@@ -129,7 +140,7 @@ export function makeRig(model, names) {
     out2.copy(dir).multiplyScalar(dist).addScaledVector(out1, -l1).normalize();
   };
 
-  const rig = { R, L, bones, data, hip: hipY, unit: u, profile: names.name, chest: new THREE.Quaternion(), leanQ: new THREE.Quaternion(), offset: new THREE.Quaternion() };
+  const rig = { chestBone: spine.at(-1), headBone: neck.at(-1), spine, neck, R, L, bones, data, hip: hipY, unit: u, profile: names.name, chest: new THREE.Quaternion(), leanQ: new THREE.Quaternion(), offset: new THREE.Quaternion() };
   const ua = new THREE.Vector3(), fa = new THREE.Vector3(), foot = new THREE.Vector3(), local = new THREE.Vector3(), hip = new THREE.Vector3(), t = new THREE.Vector3(), c = new THREE.Vector3(), pole = new THREE.Vector3(), ik1 = new THREE.Vector3(), ik2 = new THREE.Vector3();
   // jangkauan lengan dan tinggi bahu saat berdiri (satuan model): skill memakai ini supaya pose tangannya pas di karakter mana pun
   rig.armLength = R.uLen + R.fLen;
@@ -188,11 +199,22 @@ export function makeRig(model, names) {
       armDirs(A, ua, fa);
       q4.setFromEuler(e.set(0, 0, A.sign * g('hp' + s)));
       for (const b of A.palms) turn(b, q4);
+      // reach.palm[s] = { f, n }: arah jari dan arah hadap telapak (kerangka root). Hanya karakter yang punya tulang ibu jari.
+      const want = reach?.k > 0.001 && reach.palm?.[s];
+      if (want && A.palmF) {
+        A.up.updateMatrixWorld(true);
+        const Wc = A.wrist.getWorldQuaternion(q1), d = q2.copy(Wc).multiply(q3.copy(data.get(A.wrist).w).invert()), rootQ = lean.parent.getWorldQuaternion(qS);
+        v1.copy(A.palmF).applyQuaternion(d); v2.copy(A.palmN).applyQuaternion(d);
+        v3.copy(want.f).applyQuaternion(rootQ).normalize(); v4.copy(want.n).applyQuaternion(rootQ).normalize();
+        orient(q4, v1, v2, v3, v4);
+        q4.multiply(Wc); q3.copy(Wc).slerp(q4, reach.k);
+        A.wrist.quaternion.copy(A.fore.getWorldQuaternion(q4).invert().multiply(q3));
+      }
       q4.setFromEuler(e.set(0, 0, -A.sign * g('curl' + s)));
       for (const b of A.fingers) turn(b, q4);
 
       // kaki: sasaran pergelangan di kerangka tanah, di udara ikut kerangka badan
-      foot.set(g('ax' + s) * A.sign * u, g('ay' + s) * u, g('az' + s) * u);
+      foot.set(g('ax' + s) * A.sign * u, g('ay' + s) * u + A.lift, g('az' + s) * u);
       local.copy(foot); local.y -= hipY; local.applyQuaternion(rig.leanQ).add(lean.position);
       if (drop && air < 1) foot.y += drop(A.sign, foot.x, foot.z);
       foot.lerp(local, air);

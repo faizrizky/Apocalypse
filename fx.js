@@ -142,6 +142,8 @@ export class SunPass extends Pass {
         float disc(vec2 c, float r){ return smoothstep(r, r * .6, length((vUv - c) * vec2(aspect, 1.))); }
         void main(){
           vec3 col = texture2D(tDiffuse, vUv).rgb;
+          // lampu ledakan sangat terang bisa melewati batas half-float (Inf/NaN): bloom lalu menyebarkannya jadi kotak/kilat hitam. Dijinakkan di sini sebelum bloom
+          col = any(notEqual(col, col)) ? vec3(0.) : min(col, vec3(4000.));
           if (visible > 0.) {
             col += vec3(1., .62, .28) * texture2D(tRays, vUv).r * .6 * visible;
             float open = clamp(dot(texture2D(tDiffuse, clamp(sun, 0., 1.)).rgb, vec3(.3,.6,.1)) - 1.1, 0., 1.) * visible;
