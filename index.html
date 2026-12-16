@@ -429,8 +429,8 @@ const KAME = { kame: [{ clip: 'rt:hit 6_', hold: 1.15, fire: 2.4, air: true, fix
 const BORROW = { borrow: { url: './assets/kame.glb', clips: ['hit 6_', 'hit 8_'] }, skills: KAME };
 const HUMANOIDS = {
   jaeger: { name: 'GIPSY DANGER', url: './assets/gipsy.glb', boosters: true, moves: BORROW },
-  goku: { name: 'GOKU', url: './assets/goku.glb', size: 0.14, moves: { // urutan combo dipilih dari isi klipnya: pukulan ringan -> tendangan -> uppercut -> hantaman dua tangan sebagai penutup
-    idle: 'idle_', idleYaw: 1.2, walk: 'walk_', run: 'rt:run_', comboSpeed: 1.8, // diam: kuda-kuda petarung menyamping; lari: klip lari Naruto lewat retarget
+  goku: { name: 'GOKU', url: './assets/goku.glb', size: 0.14, gait: 'hero', moves: { // urutan combo dipilih dari isi klipnya: pukulan ringan -> tendangan -> uppercut -> hantaman dua tangan sebagai penutup
+    idle: 'idle_', idleYaw: 1.2, walk: false, run: 'rt:run_', comboSpeed: 1.8, // diam: kuda-kuda menyamping; jalan: langkah prosedural Gipsy (gaya 'hero'); lari: klip lari lewat retarget
      combo: ['hit 4_', 'hit 2_', 'kick 1_', 'hit 10_', 'kick 2_', 'hit 5_', 'kick 4_', 'hit 1_', 'kick 3_', 'hit 7_', 'kick 5_', 'kick 6_', 'kick 7_', 'hit 9_', 'kick 8_', 'hit 3_'], skills: KAME, borrow: [BORROW.borrow, { url: './assets/run.glb', clips: ['run_'] }] } }, // Goku juga lewat retarget: pinggulnya dihaluskan
   naruto: { name: 'NARUTO', url: './assets/naruto.glb', size: 0.13, moves: { idle: 'idle_', walk: 'walk_', run: 'run_', comboSpeed: 2.2, combo: ['punch_', 'pocket knife kick_', 'pocket knife kick2_'], ...BORROW } },
   mint: { name: 'MINT', url: './assets/mint.glb', size: 0.13, gait: 'female', moves: { idle: 'player_019', ...BORROW } },

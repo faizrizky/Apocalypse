@@ -405,7 +405,9 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   // ---- siklus langkah: telapak yang menapak bergerak mundur persis secepat badan maju, jadi tidak meluncur di pasir ----
   // gaya langkah: bawaan (Gipsy, Iron Man) atau 'female' (Mint): telapak menapak hampir segaris di tengah, pinggul bergoyang ke samping dan berputar,
   // badan atas tenang dan tegak, lengan dekat badan dengan ayunan kecil; saat lari siku menekuk dan tangan menyilang sedikit ke depan badan
-  const G = gaitStyle === 'female'
+  const G = gaitStyle === 'hero' // langkah Gipsy untuk badan manusia atletis: telapak selebar pinggul (bukan kaki robot), goyang dan lengan lebih rapat, langkah lebih ringan
+    ? { feet: [4.2, 3], sway: 1, roll: 0.03, hipYaw: 0.11, chest: -0.2, head: 0.11, armOut: 0.2, swing: [0.34, 0.75], elbow: [0.28, 1.35], hand: [0.06, -0.1], lift: 9, lean: 0.22, cycle: [1.02, 0.62] }
+    : gaitStyle === 'female'
     ? { feet: [2.4, 3.2], sway: 2.4, roll: 0.1, hipYaw: 0.2, chest: -0.16, head: 0.06, armOut: 0.16, swing: [0.26, 0.55], elbow: [0.45, 1.55], hand: [0.02, -0.32], lift: 7, lean: 0.12, cycle: [0.92, 0.6] }
     : { feet: [5.6, 4], sway: 1.5, roll: 0.045, hipYaw: 0.13, chest: -0.3, head: 0.17, armOut: 0.26, swing: [0.38, 0.72], elbow: [0.3, 1.35], hand: [0.1, -0.12], lift: 8.5, lean: 0.2, cycle: [1.02, 0.62] };
   const gait = (out, dt) => {
@@ -714,11 +716,11 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       strikeK = approach(strikeK, strike ? 1 : 0, 14, dt); fadingK = approach(fadingK, 0, 7, dt);
       strike?.setEffectiveWeight(strikeK); fading?.setEffectiveWeight(fadingK);
       if (fading && fadingK < 0.01) { fading.stop(); fading = null; }
-      const hit = strike || fading || (loco[0] ? sp : sp && spOn) ? 1 : 0, free = !!loco[0] && self.mode === 'stand' && !aiming && self.aim < 0.05 && (!self.skill?.busy || !!special[self.skill.active?.kind]) && (loco[1] || Math.abs(walkV) < 0.5); // skill berklip sedang memudar: tetap di klip, langsung berbaur ke idle
+      const hit = strike || fading || (loco[0] ? sp : sp && spOn) ? 1 : 0, free = !!loco[0] && self.mode === 'stand' && !aiming && self.aim < 0.05 && (!self.skill?.busy || !!special[self.skill.active?.kind]) && (loco[1] || Math.abs(walkV) < 0.5 || (!!loco[2] && Math.abs(walkV) > 14 * pace)); // tanpa klip jalan: berjalan pakai langkah prosedural, klip lari tetap dipakai // skill berklip sedang memudar: tetap di klip, langsung berbaur ke idle
       animK = approach(animK, (hit && (self.mode === 'stand' || self.mode === 'fly')) || free ? 1 : 0, 6, dt);
       if (sp) sp.act.setEffectiveWeight(loco[0] ? spK : 1); // tanpa klip diam, sisa bobot akan jatuh ke pose bind: biarkan penuh, pembauran lewat animK
       if (animK > 0.001) {
-        const v = Math.abs(walkV), walkTop = 9.5 * pace, runTop = 24 * pace, run = smoothstep(v, walkTop * 1.15, runTop * 0.85), walk = smoothstep(v, 0.4 * pace, walkTop * 0.45) * (1 - run), /* ambang ikut kecepatan karakter (manusia lebih lambat dari Gipsy) */ rest = Math.max(0, 1 - Math.max(strikeK + fadingK, sp ? spK : 0));
+        const v = Math.abs(walkV), walkTop = 9.5 * pace, runTop = 24 * pace, run = acts[1] || !acts[2] ? smoothstep(v, walkTop * 1.15, runTop * 0.85) : +(v >= 0.5) /* tanpa klip jalan: saat bergerak hanya klip lari, pose diam tidak ikut terbaur */, walk = acts[1] ? smoothstep(v, 0.4 * pace, walkTop * 0.45) * (1 - run) : 0, /* ambang ikut kecepatan karakter (manusia lebih lambat dari Gipsy) */ rest = Math.max(0, 1 - Math.max(strikeK + fadingK, sp ? spK : 0));
         const w = new Map(); [1 - walk - run, walk, run].forEach((k, i) => acts[i] && w.set(acts[i], (w.get(acts[i]) ?? 0) + k * rest));
         for (const [a, k] of w) a.setEffectiveWeight(k);
         let ys = 0, ws = 0; for (const [a, k] of w) { const y = yawOf.get(a.getClip()); if (y !== undefined) { ys += y * k; ws += k; } }
