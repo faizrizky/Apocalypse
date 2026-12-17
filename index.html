@@ -207,6 +207,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { step, fly, nextRatio, stepDrone, makeDroneState, DRONE, aimPoint, SUN_REBUILD, LIMIT, setLimit, FX, SHOCK_SPEED, doomLevel, ruinLevel, PLANET, QUAKE_TIME, ZEUS } from './drive.js';
 import { makeNuke } from './nuke.js';
 import { NukePass } from './nukepass.js';
@@ -231,6 +232,9 @@ import { loadTruck, WHEEL_R, AXLES, TRACK } from './truck.js';
 import { makeParticles, SunPass, makeFlame, ScreenPass } from './fx.js';
 import { heightAt, WATER_Y, OASIS, makeSky, makeGround, makeOasis, makeRocks, makeTracks, SCARS, syncScars, MAP } from './world.js';
 import { loadCity } from './city.js';
+import { makeLife } from './life.js';
+import { makeLandmarks } from './landmarks.js';
+import { makeWeather } from './weather.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 const maxRatio = Math.min(devicePixelRatio, 1.5);
@@ -242,7 +246,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-let city = null, mapId = 'desert', cityTick = 0, citySplit = false; // peta aktif: gurun (bawaan) atau kota Jakarta (city.js, dimuat saat dipilih pertama kali)
+let lifeAcc = 0, lifeTick = 0, city = null, life = null, landmarks = null, weather = null, mapId = 'desert', cityTick = 0, citySplit = false; // peta aktif: gurun (bawaan) atau kota Jakarta (city.js, dimuat saat dipilih pertama kali)
 scene.fog = new THREE.FogExp2(0xffffff, 0.0038);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.3, 1200);
 camera.layers.enable(1);
@@ -519,6 +523,9 @@ addEventListener('keydown', e => {
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2, depthTexture: new THREE.DepthTexture() }));
 const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
+// GTAO (oklusi ambien) hanya bila dibuka dengan ?gtao di alamat, dan hanya di peta kota: efek ini berat
+const gtao = new URLSearchParams(location.search).has('gtao') ? new GTAOPass(scene, camera, innerWidth, innerHeight) : null;
+if (gtao) { gtao.enabled = false; gtao.output = GTAOPass.OUTPUT.Default; composer.addPass(gtao); }
 const nukePass = new NukePass(camera, nukes);
 composer.addPass(nukePass);
 const sunPass = new SunPass();
@@ -632,6 +639,7 @@ const restoreWorld = () => {
   restoring = 1.6;
   for (const dz of Object.values(disasters)) dz.stop();
   audio?.fadeOut(2.5); // musik dan efek bencana mengecil halus
+  life?.clear(); landmarks?.restore();
   for (const b of weapons.barrels) { b.dead = 0; b.fuse = 0; b.mesh.visible = true; }
   jaeger?.skill?.reset?.();
   city?.restore(); citySplit = false;
@@ -669,6 +677,10 @@ const setMap = async id => {
       scene.add(city.group);
       city.state.onCollapse = ({ x, y, z, h, r }) => cityCollapse(x, y, z, h, r);
       city.state.onCollapsing = collapsing;
+      life = makeLife(city, scene);
+      landmarks = makeLandmarks(city, scene); weather = makeWeather(scene, city.half);
+      renderer.compile(scene, camera); // bahan baru dikompilasi sekarang, bukan saat bencana pertama (menghindari macet sesaat)
+      { const dmg = city.damage; city.damage = (x, z, r, p, ...a) => { life.blast(x, z, Math.min(r, 700)); landmarks.hit(x, z, r, p); return dmg(x, z, r, p, ...a); }; } // ledakan dan runtuhan juga melempar kendaraan dan membuat orang lari
       await jaeger?.warm?.(renderer, scene, camera).catch(() => {});
     }
   } catch (e) { console.warn('kota tidak dimuat:', e); mapChoice = mapId; syncMapButtons(); button.textContent = label; mapBusy = false; return false; }
@@ -678,9 +690,11 @@ const setMap = async id => {
   mapId = id; MAP.id = id; MAP.ground = id === 'city' ? city.heightAt : null;
   for (const part of desertParts) part.visible = id === 'desert';
   if (city) city.group.visible = id === 'city';
+  if (gtao) gtao.enabled = id === 'city';
+  life?.setVisible(id === 'city'); landmarks?.setVisible(id === 'city'); weather?.setVisible(id === 'city');
   SKY.morning.value = id === 'city' ? 1 : 0; // langit pagi cerah hanya di kota
   FX.k = id === 'city' ? 10 : 1;
-  setLimit(id === 'city' ? Math.max(city.half.x, city.half.z) - 60 : 280); // irisan persegi panjang: batas simetris terpanjang, tepi sempit dijaga city.resolve
+  setLimit(id === 'city' ? Math.max(city.half.x, city.half.z) + 4800 : 280); // melewati tepi data sampai Istiqlal dan Katedral; // irisan persegi panjang: batas simetris terpanjang, tepi sempit dijaga city.resolve
   scene.fog.density = id === 'city' ? 0.00075 : DESERT_FOG; camera.far = id === 'city' ? 6000 : 1200; camera.updateProjectionMatrix();
   Object.assign(car, id === 'city' ? { x: city.spawn.x, z: city.spawn.z, heading: city.spawn.heading } : { x: 0, z: 0, heading: 0 }, { speed: 0, vy: 0, airborne: false });
   car.y = heightAt(car.x, car.z);
@@ -849,7 +863,7 @@ renderer.setAnimationLoop(() => {
   slow = Math.max(0, slow - elapsed); // gerak lambat sesaat saat petir Zeus menghantam
   const pace = slow > 0 ? 0.25 : 1, dt = Math.min(elapsed, 0.05) * pace;
   time += dt;
-  if (mapId === 'city') city.update(dt, time, camera);
+  if (mapId === 'city') { city.update(dt, time, camera); lifeAcc += dt; if (!(nukes.some(n => n.active) || Object.values(disasters).some(d => d.age !== null)) || (lifeTick++ & 1)) { life.update(lifeAcc, camera); lifeAcc = 0; } /* saat bencana kendaraan dan orang diperbarui separuh frame: beban dikurangi */ landmarks.update(dt, camera); weather.update(dt, camera, city.heightAt); }
   const jag = !!jaeger?.active;
   // adegan hujan petir (sampai Zeus selesai melempar) dan Abhaya Mudra: pemain hanya menonton
   const watching = (storm.age !== null && storm.age < ZEUS.gone + 2) || abhaya.age !== null;
@@ -863,6 +877,7 @@ renderer.setAnimationLoop(() => {
     const hitAt = { x: car.x, z: car.z };
     const fx = Math.sin(car.heading), fz = Math.cos(car.heading); let hit = false; // badan truk ±4 m: periksa moncong dan buritan, bukan hanya tengahnya
     for (const o of [0, 3.6, -3.6]) { const q = { x: hitAt.x + fx * o, z: hitAt.z + fz * o }; if (city.resolve(q, 2.4, car.airborne ? car.y + 1.5 : undefined)) { hitAt.x = q.x - fx * o; hitAt.z = q.z - fz * o; hit = true; } }
+    if (Math.abs(car.speed) > 3 && !car.airborne && life.hitBy(car.x + fx * 3.6, car.z + fz * 3.6, 3.2 * city.K * 0.5, fx * car.speed, fz * car.speed)) { car.speed *= 0.85; audio?.thud?.(2); } // menabrak mobil dan orang
     if (hit) { if (Math.abs(car.speed) > 12) { city.damage(car.x, car.z, 28, 0.35); shock = Math.max(shock, 0.5); audio?.thud?.(4); } car.x = hitAt.x; car.z = hitAt.z; car.speed *= 0.35; }
   }
   push.x *= Math.exp(-0.9 * dt); push.z *= Math.exp(-0.9 * dt);

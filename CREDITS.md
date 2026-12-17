@@ -25,9 +25,17 @@ Game ini memakai model dan suara dari pihak lain. Semuanya dipakai sesuai lisens
 
 ## Peta kota Jakarta
 
-- **Geometri Jakarta Pusat** (denah dan tinggi gedung, jalan, sungai, taman, pohon): data **OpenStreetMap contributors**, lisensi [ODbL](https://www.openstreetmap.org/copyright). Ekstrak peta dan elevasi (Copernicus DEM GLO-90 lewat Open-Meteo) diambil dari proyek **JakSim** oleh alexandephilia ([github.com/alexandephilia/JakSim](https://github.com/alexandephilia/JakSim), lisensi MIT). Seluruh irisan data dipakai (±5,6 x 9,1 km: gedung, jalan, sungai, rel, taman, tata guna lahan, zebra cross, halte, air mancur, pagar/tembok, lampu lalu lintas, pohon), dipadatkan oleh `scripts/build-city.mjs` menjadi `assets/city/city.json.gz`. Kode penyajian kota (`city.js`), tekstur prosedural, bentuk gedung, jalan, dan efek runtuh dibuat sendiri; gambar tekstur, logo, model landmark, dan kode JakSim tidak disalin.
+- **Geometri Jakarta Pusat** (denah dan tinggi gedung, jalan, sungai, taman, pohon): data **OpenStreetMap contributors**, lisensi [ODbL](https://www.openstreetmap.org/copyright). Ekstrak peta dan elevasi (Copernicus DEM GLO-90 lewat Open-Meteo) diambil dari proyek **JakSim** oleh alexandephilia ([github.com/alexandephilia/JakSim](https://github.com/alexandephilia/JakSim), lisensi MIT). Seluruh irisan data dipakai (kira-kira 2,8 x 4,5 km nyata; satuan data peta 2x meter nyata: gedung, jalan, sungai, rel, taman, tata guna lahan, zebra cross, halte, air mancur, pagar/tembok, lampu lalu lintas, pohon), dipadatkan oleh `scripts/build-city.mjs` menjadi `assets/city/city.json.gz`. Kode penyajian kota (`city.js`), tekstur prosedural, bentuk gedung, jalan, dan efek runtuh dibuat sendiri; logo dan kode JakSim tidak disalin.
 
 
 ### Tekstur tanah kota
 
-`assets/city/ground_albedo.webp` dan `assets/city/ground_data.webp` diambil dari **JakSim** (alexandephilia, [github.com/alexandephilia/JakSim](https://github.com/alexandephilia/JakSim), lisensi MIT, Copyright (c) 2026 0xNihilist). Dipakai untuk rumput dan tanah di peta kota (`city.js`). Pemberitahuan lisensi MIT tetap berlaku untuk berkas-berkas itu. Logo merek dan model landmark JakSim tidak disertakan.
+`assets/city/ground_albedo.webp` dan `assets/city/ground_data.webp` diambil dari **JakSim** (alexandephilia, [github.com/alexandephilia/JakSim](https://github.com/alexandephilia/JakSim), lisensi MIT, Copyright (c) 2026 0xNihilist). Dipakai untuk rumput dan tanah di peta kota (`city.js`): `ground_albedo` untuk warna, `ground_data` (tinggi, kekasaran, AO) untuk bayangan dan kilau permukaan. Pemberitahuan lisensi MIT tetap berlaku untuk berkas-berkas itu. Logo merek dan model landmark JakSim tidak disertakan.
+
+### Kehidupan kota, landmark, dan cuaca
+
+Daftar fitur ini mengikuti yang ada di **JakSim** (alexandephilia, MIT): kendaraan di jalan, pejalan kaki, kereta, helikopter, landmark Jakarta Pusat, dan sel hujan lokal (juga Istiqlal dan Katedral). Kodenya **ditulis sendiri** di game ini (`life.js`, `landmarks.js`, `weather.js`), dengan bentuk dari kotak dan silinder sederhana. Kode dan model JakSim tidak disalin; lokasi tugu diambil dari data OSM yang sama.
+
+### LOD fasad gedung
+
+Penyaringan kotak analitik atas jejak piksel untuk jendela, pita lantai, spandrel, dan pilaster di `city.js` (`bldBoxPulse`, `bldMacroBands`, dan rumus fasad di pecahan shader dinding) diadaptasi dari **JakSim** (alexandephilia, MIT, Copyright (c) 2026 0xNihilist): `src/world/buildings/building-albedo.js` dan `building-mat.js`. Pemberitahuan lisensi MIT tetap berlaku untuk bagian itu. Rumus fasad lama buatan sendiri sudah dihapus dan digantikan.

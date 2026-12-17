@@ -73,7 +73,9 @@ export async function loadCity({ url = './assets/city/city.json.gz', onProgress 
   // atlas tanah (rumput, rumput gelap, tanah berlumut, tanah kering): 4 petak 512 px tersusun ke bawah; dari repo JakSim (MIT), lihat CREDITS.md
   const atlas = await new Promise(r => new THREE.TextureLoader().load(url.replace(/city\.json\.gz.*$/, 'ground_albedo.webp'), r, undefined, () => r(null)));
   if (atlas) { atlas.flipY = false; atlas.wrapS = atlas.wrapT = THREE.RepeatWrapping; atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 8; atlas.generateMipmaps = true; atlas.minFilter = THREE.LinearMipmapLinearFilter; }
-  const landUniforms = { tAtlas: { value: atlas }, tLand: { value: landTex }, uLandO: { value: new THREE.Vector2(X0, Z0) }, uLandS: { value: new THREE.Vector2(W, H) } };
+  const gdata = await new Promise(r => new THREE.TextureLoader().load(url.replace(/city\.json\.gz.*$/, 'ground_data.webp'), r, undefined, () => r(null))); // (tinggi, kekasaran, AO) per petak, sama tata letaknya
+  if (gdata) { gdata.flipY = false; gdata.wrapS = gdata.wrapT = THREE.RepeatWrapping; gdata.anisotropy = 4; gdata.generateMipmaps = true; gdata.minFilter = THREE.LinearMipmapLinearFilter; }
+  const landUniforms = { tData: { value: gdata ?? atlas }, tAtlas: { value: atlas }, tLand: { value: landTex }, uLandO: { value: new THREE.Vector2(X0, Z0) }, uLandS: { value: new THREE.Vector2(W, H) } };
   await frame();
 
   // ---- tanah: petak 400 m, simpul tiap 20 m ----
@@ -82,10 +84,11 @@ export async function loadCity({ url = './assets/city/city.json.gz', onProgress 
     groundShader(sh); Object.assign(sh.uniforms, landUniforms);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D tLand, tAtlas; uniform vec2 uLandO, uLandS;
+uniform sampler2D tLand, tAtlas, tData; uniform vec2 uLandO, uLandS; float gR = .95;
+vec3 atd(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tData, vec2(f.x, (t + f.y) * .25), dFdx(p) * vec2(1., .25), dFdy(p) * vec2(1., .25)).rgb; }
 vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f.x, (t + f.y) * .25), dFdx(p) * vec2(1., .25), dFdy(p) * vec2(1., .25)).rgb; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-{ vec4 lc = texture2D(tLand, (vGround.xz - uLandO) / uLandS); vec3 flatC = lc.rgb * (.88 + .24 * fract(sin(dot(floor(vGround.xz * .5), vec2(12.9, 78.2))) * 43758.5));
+{ vec2 luv = (vGround.xz - uLandO) / uLandS; vec4 lc = texture2D(tLand, clamp(luv, 0., 1.)); if (luv.x < 0. || luv.y < 0. || luv.x > 1. || luv.y > 1.) lc = vec4(.36, .44, .26, 1.); /* di luar irisan data: padang rumput */ vec3 flatC = lc.rgb * (.88 + .24 * fract(sin(dot(floor(vGround.xz * .5), vec2(12.9, 78.2))) * 43758.5));
   vec3 base = mix(diffuseColor.rgb, flatC, lc.a);
   float fade = 1. - smoothstep(140., 520., length(vGround.xz - cameraPosition.xz)); // jauh: warna rata (tanpa pengulangan pola)
   vec2 p = vGround.xz;
@@ -93,9 +96,12 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
   float isGrass = lc.a > .5 && lc.g > lc.r * 1.15 && lc.g > lc.b * 1.2 ? 1. : 0.;
   float dl = dot(dirt, vec3(.3, .55, .15));
   vec3 detail = mix(base * (.55 + 1.1 * dl), mix(base, grass * 1.15, .8), isGrass);
-  diffuseColor.rgb = mix(base, detail, fade * ${atlas ? '1.' : '0.'}); }`);
+  vec3 gd = mix(isGrass > .5 ? atd(0., p / 7.) : atd(3., p / 9.), isGrass > .5 ? atd(1., p / 23.) : atd(2., p / 31.), .4); // peta AO dan kekasaran petak tanah
+  detail *= mix(.7, 1.12, gd.b); gR = mix(.95, .55 + .45 * gd.g, fade * ${gdata ? '1.' : '0.'});
+  diffuseColor.rgb = mix(base, detail, fade * ${atlas ? '1.' : '0.'}); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gR;');
   };
-  const HALF = Math.max(W, H) / 2 + 800, GX0 = -HALF, GZ0 = -HALF, GW = HALF * 2, GH = HALF * 2; // dataran melewati tepi peta (dunia persegi karena batas permainan simetris)
+  const EXTRA = 5600, HALF = Math.max(W, H) / 2 + EXTRA, GX0 = -HALF, GZ0 = -HALF, GW = HALF * 2, GH = HALF * 2; // dataran melewati tepi peta (dunia persegi karena batas permainan simetris)
   const groundTiles = [], earth = new THREE.Color(0x8c877b), n3 = new THREE.Vector3();
   // petak tanah: simpul tiap 25 m di kejauhan; dekat pemain diganti versi halus (2,5 m) supaya parit Kamehameha, retakan gempa, dan kawah tampak benar
   const FINE = 2.5, FINE_NEAR = 420, FINE_KEEP = 900;
@@ -117,6 +123,7 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
   onProgress('Membangun gedung…', 0.3); await frame();
 
   // ---- gedung ----
+  for (const [i, nm] of data.names) if (/^Monumen Nasional$/.test(nm)) data.b.h[i] = 0.3; // blok denah halaman Monas diratakan; Monas sendiri dipasang landmarks.js
   const B = data.b, N = B.h.length, bx = new Float32Array(N), bz = new Float32Array(N), brad = new Float32Array(N), bbase = new Float32Array(N), bstyle = new Uint8Array(N), rings = new Array(N);
   for (let i = 0; i < N; i++) {
     const r = []; for (let k = B.o[i]; k < B.o[i + 1]; k += 2) r.push(wx(B.c[k]), wz(B.c[k + 1])); rings[i] = r;
@@ -138,12 +145,12 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
     Object.assign(sh.uniforms, QUAKE, { tBld: { value: tBld }, tDmg: { value: tDmg }, uTime });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute float aId; attribute float aU; uniform sampler2D tBld, tDmg; uniform float uTime; varying vec4 vB; varying vec4 vD; ${QUAKE_GLSL}`)
+        attribute float aId; attribute float aU; uniform sampler2D tBld, tDmg; uniform float uTime; varying vec4 vB; varying vec4 vD; varying float vHt; ${QUAKE_GLSL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         float sty = floor(aId / 32768.); int bid = int(aId - sty * 32768. + .5); ivec2 tc = ivec2(bid & ${DW - 1}, bid >> 8);
         vec4 bi = texelFetch(tBld, tc, 0), dm = texelFetch(tDmg, tc, 0);
         float rel = transformed.y - bi.z, rnd = fract(sin(float(bid) * 12.9898) * 43758.5453);
-        vB = vec4(rel, aU, sty, rnd); vD = dm;
+        vB = vec4(rel, aU, sty, rnd); vD = dm; vHt = bi.w / ${K.toFixed(2)};
         float c = dm.r, k = c * c * (3. - 2. * c);
         vec2 qk = quake(bi.xy);
         // runtuh bersusun: garis patahan turun dari atap makin cepat (c^1,7); lantai di atasnya sudah menjadi puing (partikel dan serpihan di luar shader)
@@ -153,17 +160,46 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
         transformed.xz += vec2(cos(ang), sin(ang)) * relC * tilt * .55 + vec2(sin(uTime * 41. + aId), cos(uTime * 37. + aId * 1.3)) * dm.a * .7 * min(relC, 12.) / 12.;
         transformed.xz = bi.xy + (transformed.xz - bi.xy) * (1. + .12 * k * smoothstep(0., Fr + 1., relC));`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vB; varying vec4 vD; uniform float uTime;')
+      .replace('#include <common>', `#include <common>
+varying vec4 vB; varying vec4 vD; varying float vHt; uniform float uTime;
+/* LOD fasad dari JakSim (MIT, © 2026 0xNihilist; src/world/buildings/building-albedo.js dan building-mat.js): penyaringan kotak analitik atas jejak piksel,
+   jadi jendela, pita lantai, spandrel, dan pilaster tidak pernah moire dan menyatu mulus ke rata-rata saat jauh. */
+float bldBoxPulse(float x, float w, float fw) {
+  float f = max(fw, 1e-4), h = .5 * clamp(w, 0., 1.), x0 = x - .5 * f, x1 = x + .5 * f;
+  float i0 = floor(x0) * w + clamp(fract(x0) - (.5 - h), 0., w), i1 = floor(x1) * w + clamp(fract(x1) - (.5 - h), 0., w);
+  return clamp((i1 - i0) / f, 0., 1.);
+}
+void bldMacroBands(float H, float yb, float xCoord, float effFloor, vec2 fwUv, float lodX, float lodY, float band, inout vec3 bCol) {
+  if (H <= 12. || band <= .001) return;
+  float macY = yb / (effFloor * 3.), macFw = max(fwUv.y / (effFloor * 3.), 1e-4);
+  float macBand = bldBoxPulse(macY, .28, macFw) * (1. - smoothstep(.18, .45, macFw));
+  float macX = xCoord / 10.5, macFx = max(fwUv.x / 10.5, 1e-4);
+  float macBay = bldBoxPulse(macX, .24, macFx) * (1. - smoothstep(.18, .45, macFx));
+  bCol *= (1. - .18 * macBand * lodY * band) * (1. - .15 * macBay * lodX * band);
+  if (H > 28.) { float supY = yb / (effFloor * 6.), supFw = max(fwUv.y / (effFloor * 6.), 1e-4); float supBand = bldBoxPulse(supY, .26, supFw) * (1. - smoothstep(.18, .48, supFw)); bCol *= 1. - .20 * supBand * smoothstep(.14, .34, macFw) * band; }
+}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float win = 0.;
         if (vB.y >= 0.) {
           float fl = vB.z < .5 ? 3. : vB.z < 2.5 ? 3.9 : 3.5, wu = vB.z > 1.5 && vB.z < 2.5 ? 2.2 : vB.z < .5 ? 3.2 : 3.;
-          vec2 cell = vec2(vB.y / (wu * (.9 + .2 * vB.w)), vB.x / fl), f = fract(cell), fw = fwidth(cell);
-          float mx = abs(vB.z - 2.) < .5 ? .06 : .2, my = abs(vB.z - 2.) < .5 ? .18 : .3;
-          win = step(mx, f.x) * step(f.x, 1. - mx) * step(my, f.y) * step(f.y, 1. - my) * step(2.2, vB.x);
-          // jendela yang lebih kecil dari ±1,5 piksel memudar jadi warna rata-rata: tanpa ini gedung jauh berpola moire
-          win = mix(win, (1. - 2. * mx) * (1. - 2. * my), smoothstep(.2, .55, max(fw.x, fw.y)));
-          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.06, .08, .1), vec3(.22, .3, .36), vB.w) * (abs(vB.z - 2.) < .5 ? 1.4 : 1.), win * (vB.z > 3.5 ? .3 : .85));
+          float iK = 1. / ${K.toFixed(2)}, Hm = vHt, yb = vB.x * iK, ux = vB.y * iK, effFloor = fl;
+          float mx = abs(vB.z - 2.) < .5 ? .06 : .2, my = abs(vB.z - 2.) < .5 ? .18 : .3; vec2 duty = vec2(1. - 2. * mx, 1. - 2. * my);
+          float lobbyH = Hm > 28. ? 5.6 : 4.6; bool store = Hm > 18. && yb < lobbyH && yb > 0.;
+          vec2 cellSz = store ? vec2(Hm > 28. ? 5. : 4.4, lobbyH) : vec2(wu * (.9 + .2 * vB.w), effFloor);
+          vec2 uvm = vec2(ux, yb), fwUv = max(abs(dFdx(uvm)) + abs(dFdy(uvm)), vec2(1e-4));
+          vec2 g = uvm / cellSz, fw = max(fwUv / cellSz, vec2(1e-4));
+          float lowB = step(Hm, 8.), bBot = Hm > 9. ? (Hm > 18. ? lobbyH : 3.) : mix(1., .65, lowB), bTop = Hm - mix(.9, .35, lowB);
+          float band = store ? 1. : smoothstep(bBot - fwUv.y, bBot + fwUv.y, yb) * (1. - smoothstep(bTop - fwUv.y, bTop + fwUv.y, yb));
+          vec2 hwv = store ? vec2(.88, .76) : duty;
+          vec2 m2 = vec2(bldBoxPulse(g.x, hwv.x, fw.x), bldBoxPulse(g.y, hwv.y, fw.y));
+          float lodX = smoothstep(.16, .42, fw.x), lodY = smoothstep(.16, .42, fw.y);
+          win = mix(m2.x, hwv.x, lodX) * mix(m2.y, hwv.y, lodY) * band;
+          vec3 bCol = diffuseColor.rgb;
+          if (!store) bldMacroBands(Hm, yb, ux, effFloor, fwUv, lodX, lodY, band, bCol);
+          float spandrel = mix(bldBoxPulse(g.y + .5, .22, fw.y), .22, lodY) * band;
+          float pilW = max(cellSz.x * 2., 5.2), pilFw = max(fwUv.x / pilW, 1e-4), pilaster = mix(bldBoxPulse(ux / pilW, .16, pilFw), .16, smoothstep(.16, .42, pilFw)) * band;
+          bCol *= (1. - .2 * spandrel) * (1. - .12 * pilaster) * mix(.88, 1.03, clamp(yb / max(Hm, 4.), 0., 1.));
+          diffuseColor.rgb = mix(bCol, mix(vec3(.06, .08, .1), vec3(.22, .3, .36), vB.w) * (abs(vB.z - 2.) < .5 ? 1.4 : 1.), win * (vB.z > 3.5 ? .3 : .85));
         }
         float cc = vD.r, kk = cc * cc * (3. - 2. * cc);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .27, .25) * (.7 + .6 * vB.w), smoothstep(.25, 1., kk) * .55);
@@ -445,13 +481,15 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
     }
   };
   const restore = () => { CA.fill(0); chunks.count = 0; cNext = 0; shardAcc.fill(0); cur.fill(0); tgt.fill(0); burn.fill(0); shake.fill(0); delay.fill(0); live.clear(); dmgData.fill(0); tDmg.needsUpdate = true; dirty = false; };
+  // serpihan beton dari sebuah benda buatan luar (landmark) yang runtuh
+  const debris = (x, y, z, r, n, shade = 0.72) => { for (; n > 0; n--) { const a = Math.random() * 6.2832, rad = r * Math.sqrt(Math.random()) * 0.9, sp = 2 + Math.random() * 10, sz = (0.5 + Math.random() * 1.7) * K * 0.5, slab = Math.random() < 0.3; spawnChunk(x + Math.cos(a) * rad, y, z + Math.sin(a) * rad, Math.cos(a) * sp, Math.random() * 6 - 2, Math.sin(a) * sp, sz * (slab ? 2.4 : 1), sz * (slab ? 0.35 : 0.5 + Math.random()), sz * (slab ? 2 : 1), shade * (0.8 + Math.random() * 0.5)); } };
   const collapseAll = (power = 2) => { for (let i = 0; i < N; i++) { tgt[i] = 1; delay[i] = hash(i) * 6; lean[i] = hash(i + 5); live.add(i); } void power; };
 
   // ---- tabrakan: titik/lingkaran terhadap denah gedung yang masih berdiri ----
   const inside = (i, x, z) => { const r = rings[i]; let c = false; for (let a = 0, b = r.length - 2; a < r.length; b = a, a += 2) if ((r[a + 1] > z) !== (r[b + 1] > z) && x < (r[b] - r[a]) * (z - r[a + 1]) / (r[b + 1] - r[a + 1]) + r[a]) c = !c; return c; };
   const buildingAt = (x, z) => { let hit = -1; near(x, z, 2, i => { if (hit < 0 && cur[i] < 0.5 && inside(i, x, z)) hit = i; }); return hit; };
   // rintangan bulat kecil: batang pohon, tiang lampu, halte, dan titik-titik sepanjang pagar/tembok (tiap ≤2 m)
-  const OC = 24, obs = new Map(), addOb = (x, z, rr) => { const k = Math.floor(x / OC) * 4096 + Math.floor(z / OC); (obs.get(k) ?? obs.set(k, []).get(k)).push(x, z, rr); };
+  const OC = 24, obs = new Map(), addOb = (x, z, rr) => { const k = Math.floor(x / OC) * 4096 + Math.floor(z / OC), l = obs.get(k) ?? obs.set(k, []).get(k); l.push(x, z, rr); const at = l.length - 1; return () => { l[at] = 0; }; };
   for (let i = 0; i < TR.length / 3; i++) addOb(wx(TR[i * 3]), wz(TR[i * 3 + 1]), [0.8, 1.1, 1.5][TR[i * 3 + 2]] * (0.85 + 0.3 * hash(i)) * K * 0.7 * 0.35);
   for (let i = 0; i < data.sig.length; i += 2) addOb(wx(data.sig[i]), wz(data.sig[i + 1]), 0.6);
   for (let i = 0; i < data.stop.length; i += 2) addOb(wx(data.stop[i]), wz(data.stop[i + 1]), 2.2);
@@ -462,7 +500,7 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
   const pushOut = (p, r, y) => {
     let moved = false; if (y !== undefined && y - r > 14 * K) return false; /* rintangan jalan (pohon, tiang, pagar) lebih rendah dari ini */ const cx = Math.floor(p.x / OC), cz = Math.floor(p.z / OC);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = obs.get((cx + a) * 4096 + cz + b); if (!l) continue;
-      for (let i = 0; i < l.length; i += 3) { const dx = p.x - l[i], dz = p.z - l[i + 1], d = Math.hypot(dx, dz), m = r + l[i + 2]; if (d < m) { const ux = d > 1e-4 ? dx / d : 1, uz = d > 1e-4 ? dz / d : 0; p.x = l[i] + ux * m; p.z = l[i + 1] + uz * m; moved = true; } } }
+      for (let i = 0; i < l.length; i += 3) { if (!l[i + 2]) continue; const dx = p.x - l[i], dz = p.z - l[i + 1], d = Math.hypot(dx, dz), m = r + l[i + 2]; if (d < m) { const ux = d > 1e-4 ? dx / d : 1, uz = d > 1e-4 ? dz / d : 0; p.x = l[i] + ux * m; p.z = l[i + 1] + uz * m; moved = true; } } }
     return moved;
   };
   // dorong p ({x, z}) keluar dari gedung dan rintangan bila terlalu dekat (r = jari-jari benda); true kalau bergeser
@@ -504,5 +542,5 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
   }
   const scatter = (cx, cz, n = 12) => { const out = []; for (let k = 0; out.length < n && k < 400; k++) { const a = hash(k * 3 + 1) * 6.28, d = 40 + hash(k * 5 + 2) * 160, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (buildingAt(x, z) < 0 && buildingAt(x + 3 * K, z) < 0 && buildingAt(x, z + 3 * K) < 0) out.push([x, z]); } return out; };
   onProgress('Kota siap', 1);
-  return { group, heightAt: ground, half: { x: W / 2, z: H / 2 }, K, N, spawn, barrels: scatter(spawn.x, spawn.z), damage, damageLine, update, restore, collapseAll, buildingAt, roofAt, resolve, state, heightOf: i => B.h[i] * K, centre: i => [bx[i], bz[i]], stats: () => ({ buildings: N, roads: RK.k.length, trees: TR.length / 3, live: live.size, tiles: bldTiles.length }) };
+  return { group, heightAt: ground, half: { x: W / 2, z: H / 2 }, K, N, spawn, barrels: scatter(spawn.x, spawn.z), damage, damageLine, update, restore, collapseAll, buildingAt, roofAt, resolve, state, heightOf: i => B.h[i] * K, centre: i => [bx[i], bz[i]], addObstacle: addOb, debris, net: { U, wx, wz, RK, L: data.l, art: data.art, names: data.names, B, ring: i => rings[i] }, stats: () => ({ buildings: N, roads: RK.k.length, trees: TR.length / 3, live: live.size, tiles: bldTiles.length }) };
 }
