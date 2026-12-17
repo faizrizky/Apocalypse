@@ -35,7 +35,7 @@ const frame = () => new Promise(r => requestAnimationFrame(r));
 export async function loadCity({ url = './assets/city/city.json.gz', onProgress = () => {} } = {}) {
   const data = await readJson(url);
   onProgress('Menata tanah kota…', 0.1);
-  const U = data.u, [SX0, SZ0, SX1, SZ1] = data.slab, CX = (SX0 + SX1) / 2, CZ = (SZ0 + SZ1) / 2;
+  const HS = 2, U = data.u * HS, [SX0, SZ0, SX1, SZ1] = data.slab.map(v => v / HS), /* koordinat data = 2 x meter nyata (ekstrak aslinya begitu): dibagi 2 supaya denah mendatar sama skalanya dengan tinggi gedung */ CX = (SX0 + SX1) / 2, CZ = (SZ0 + SZ1) / 2;
   const W = (SX1 - SX0) * K, H = (SZ1 - SZ0) * K, X0 = -W / 2, Z0 = -H / 2;
   const group = new THREE.Group();
   const wx = v => (v / U - CX) * K, wz = v => (v / U - CZ) * K; // koordinat data -> dunia
@@ -43,7 +43,7 @@ export async function loadCity({ url = './assets/city/city.json.gz', onProgress 
   // ---- tanah: elevasi DEM (sel ±235 m), dihaluskan ----
   const dem = data.dem, elev = dem.elevDm, lowest = dem.minASL;
   const demAt = (i, j) => elev[clamp(j, 0, dem.h - 1) * dem.w + clamp(i, 0, dem.w - 1)] / 10;
-  const [DX0, DZ0, DX1, DZ1] = dem.slab;
+  const [DX0, DZ0, DX1, DZ1] = dem.slab.map(v => v / HS);
   const ground = (x, z) => {
     const u = clamp((x / K + CX - DX0) / (DX1 - DX0), 0, 1) * (dem.w - 1), v = clamp((z / K + CZ - DZ0) / (DZ1 - DZ0), 0, 1) * (dem.h - 1), i = Math.min(Math.floor(u), dem.w - 2), j = Math.min(Math.floor(v), dem.h - 2);
     const fu = smoothstep(u - i, 0, 1), fv = smoothstep(v - j, 0, 1);

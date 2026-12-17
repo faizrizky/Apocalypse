@@ -18,6 +18,10 @@ vec3 applyAtmosphere(vec3 color, vec3 rel, float density, vec3 air) {  // air = 
   float city = step(1.5, air.x); // kota: kabut tetap tebal walau kamera tinggi, supaya tepi jarak gambar tidak terlihat dari udara
   float b = mix(.09, .0012, city), ry = abs(rd.y) < 1e-3 ? 1e-3 : rd.y;
   float amount = density * (1. + 1.3 * air.y + 1.8 * air.z) * exp(-b * max(cameraPosition.y, -3.)) * (1. - exp(-dist * ry * b)) / (ry * b);
+  if (city > .5) { // kota: jernih di dekat dan menengah, kabut hanya menebal di ujung jarak gambar (menyamarkan tepi jarak render)
+    float fc = clamp(smoothstep(1500., 3600., dist) * .9 + (air.y * .8 + air.z * .9) * (1. - exp(-dist * .0012)), 0., 1.) * clamp(density / .00114, 0., 1.2);
+    amount = -log(max(1. - clamp(fc, 0., .995), 1e-3));
+  }
   float sun = max(dot(rd, vec3(${SUN_DIR.toArray().map(v => v.toFixed(5))})), 0.);
   vec3 haze = mix(vec3(.50, .17, .11), vec3(.95, .36, .12), pow(sun, 8.));
   float morning = step(1.5, air.x), dayK = air.x - 2. * morning; // air.x > 1,5 = peta kota: pagi cerah (siang digeser +2)

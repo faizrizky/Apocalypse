@@ -454,7 +454,7 @@ const HUMANOIDS = {
   goku: { name: 'GOKU', url: './assets/goku.glb', size: 0.14, gait: 'hero', moves: { // urutan combo dipilih dari isi klipnya: pukulan ringan -> tendangan -> uppercut -> hantaman dua tangan sebagai penutup
     idle: 'idle_', idleYaw: 1.2, walk: false, run: false, comboSpeed: 1.8, // diam: kuda-kuda menyamping; jalan dan lari: langkah prosedural Gipsy (gaya 'hero')
      combo: ['hit 4_', 'hit 2_', 'kick 1_', 'hit 10_', 'kick 2_', 'hit 5_', 'kick 4_', 'hit 1_', 'kick 3_', 'hit 7_', 'kick 5_', 'kick 6_', 'kick 7_', 'hit 9_', 'kick 8_', 'hit 3_'], skills: KAME, borrow: BORROW.borrow } },
-  naruto: { name: 'NARUTO', url: './assets/naruto.glb', size: 0.13, gait: 'hero', moves: { idle: 'idle_', walk: false, run: 'run_', comboSpeed: 2.2, combo: ['punch_', 'pocket knife kick_', 'pocket knife kick2_'], ...BORROW } },
+  naruto: { name: 'NARUTO', url: './assets/naruto.glb', size: 0.13, gait: 'hero', moves: { idle: 'idle_', walk: false, run: 'run_', runAlways: true, jog: 13, dash: 36, wind: true, comboSpeed: 2.2, combo: ['punch_', 'pocket knife kick_', 'pocket knife kick2_'], ...BORROW } },
   mint: { name: 'MINT', url: './assets/mint.glb', size: 0.13, gait: 'female', moves: { idle: 'player_019', ...BORROW } },
   thor: { name: 'THOR', url: './assets/thor.glb', size: 0.15, takeoff: 'hammer', moves: BORROW },
   ironman: { name: 'IRON MAN', url: './assets/ironman.glb', size: 0.15, boosters: true, moves: BORROW }
@@ -1099,13 +1099,13 @@ renderer.setAnimationLoop(() => {
   aim.classList.toggle('hot', atSun || weapons.barrels.some(b => !b.dead && Math.hypot(b.x - goal.x, b.y - goal.y, b.z - goal.z) < 0.5));
   if (jag && (jaeger.aim > 0.001 || jaeger.skill?.busy)) { if (atSun) jaeger.target.copy(jaeger.focus).addScaledVector(SUN_DIR, 1000); else jaeger.target.set(goal.x, goal.y, goal.z); } // bidikan mengikuti kursor
   if (jag) { // Gipsy mengangkat lengan dan membidik dulu; pelurunya keluar dari kepalan kanannya sendiri (jaeger.js)
-    if (atSun) P.copy(jaeger.focus).addScaledVector(SUN_DIR, 1000); else P.set(goal.x, goal.y, goal.z);
+    if (atSun) P.copy(jaeger.focus).addScaledVector(SUN_DIR, 1000); else P.set(goal.x, goal.y, goal.z).addScaledVector(ray.ray.direction, Math.min(8, camera.position.distanceTo(goal) * 0.004)) /* sedikit menembus titik bidik: sasaran jauh di tepi atap tetap kena walau muncung lebih rendah dari kamera */;
     if (firing && !jaeger.melee()) jaeger.fire(P, { toSun: atSun }); // karakter berkombo (Goku, Naruto) memukul, bukan menembak
     if (nukeRequested || input.nuke) jaeger.fire(P, { nuke: true, toSun: atSun });
     firing = nukeRequested = false;
   } else if (firing || nukeRequested || input.nuke) {
     if (piloting) muzzle.set(d.x, d.y - 0.1, d.z); else body.localToWorld(muzzle.set(0, 3.1, 2));
-    if (atSun) P.copy(muzzle).addScaledVector(SUN_DIR, 1000); else P.set(goal.x, goal.y, goal.z);
+    if (atSun) P.copy(muzzle).addScaledVector(SUN_DIR, 1000); else P.set(goal.x, goal.y, goal.z).addScaledVector(ray.ray.direction, Math.min(8, camera.position.distanceTo(goal) * 0.004)) /* sedikit menembus titik bidik: sasaran jauh di tepi atap tetap kena walau muncung lebih rendah dari kamera */;
     if (firing) weapons.shoot(muzzle, P, { toSun: atSun });
     if (nukeRequested || input.nuke) weapons.shoot(muzzle, P, { nuke: true, toSun: atSun });
     firing = nukeRequested = false;

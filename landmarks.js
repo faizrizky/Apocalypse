@@ -25,7 +25,7 @@ function mergeGeos(gs) { // gabungkan geometri tak berindeks/berindeks tanpa uti
 // ---- model (satuan meter nyata; dipasang dengan skala K) ----
 const monas = () => {
   const p = new Parts();
-  p.box(150, 1.2, 150, M.stone, 0, 0, 0);                                       // halaman
+  p.box(110, 1.2, 110, M.stone, 0, 0, 0);                                       // halaman
   p.box(54, 3, 54, M.base, 0, 1.2, 0); p.box(46, 3, 46, M.marble, 0, 4.2, 0);   // tangga bertingkat
   p.box(40, 10, 40, M.marble, 0, 7.2, 0);                                       // cawan (landasan)
   p.add(new THREE.CylinderGeometry(7, 11.5, 85, 4, 1).rotateY(Math.PI / 4), M.marble, 0, 17.2 + 42.5, 0); // tugu: batang segi empat meruncing
@@ -109,10 +109,10 @@ export function makeLandmarks(city, scene) {
   { // letak dari denah OSM sungguhan (data diperluas ke utara dan Senayan); bentuk dibuat sendiri, denah aslinya diratakan di city.js
     const at = n => { const e = names.find(([, nn]) => nn === n); if (!e) return null; const c = centroid(e[0]), r = ring(e[0]); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < r.length; k += 2) { x0 = Math.min(x0, r[k]); x1 = Math.max(x1, r[k]); z0 = Math.min(z0, r[k + 1]); z1 = Math.max(z1, r[k + 1]); } return { x: c[0], z: c[1], w: x1 - x0, d: z1 - z0 }; };
     let o;
-    if ((o = at('Masjid Istiqlal'))) addLm({ name: 'Masjid Istiqlal', x: o.x, z: o.z, build: istiqlal, size: 150, height: 97, hp: 7, hs: 2 });
-    if ((o = at('Katedral Jakarta'))) addLm({ name: 'Katedral Jakarta', x: o.x, z: o.z, build: katedral, size: 70, height: 66, hp: 4.5, hs: 2 });
-    if ((o = at('Stadion Utama Gelora Bung Karno'))) addLm({ name: 'Stadion Utama GBK', x: o.x, z: o.z, build: gbk, size: 260, height: 45, hp: 9, hs: 2 });
-    if ((o = at('Gedung Nusantara'))) addLm({ name: 'Gedung Nusantara DPR/MPR', x: o.x, z: o.z, build: nusantara, size: 130, height: 60, hp: 6, hs: 2 });
+    if ((o = at('Masjid Istiqlal'))) addLm({ name: 'Masjid Istiqlal', x: o.x, z: o.z, build: istiqlal, size: 150, height: 97, hp: 7 });
+    if ((o = at('Katedral Jakarta'))) addLm({ name: 'Katedral Jakarta', x: o.x, z: o.z, build: katedral, size: 70, height: 66, hp: 4.5 });
+    if ((o = at('Stadion Utama Gelora Bung Karno'))) addLm({ name: 'Stadion Utama GBK', x: o.x, z: o.z, build: gbk, size: 260, height: 45, hp: 9 });
+    if ((o = at('Gedung Nusantara'))) addLm({ name: 'Gedung Nusantara DPR/MPR', x: o.x, z: o.z, build: nusantara, size: 130, height: 60, hp: 6 });
   }
   let p;
   if ((p = artAt(/Selamat Datang/))) addLm({ name: 'Monumen Selamat Datang', x: p[0], z: p[1], build: selamatDatang, size: 8, height: 26, hp: 1.6 });

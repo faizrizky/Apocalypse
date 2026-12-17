@@ -121,8 +121,20 @@ export function stepShot(pos, vel, dt, heightAt, targets, res = 0.5) {
 
 // titik yang dibidik: telusuri sinar kamera sampai kena sasaran atau tanah
 export function aimPoint(origin, dir, heightAt, targets, range = 250) {
-  const pos = { ...origin };
-  return stepShot(pos, { x: dir.x * range, y: dir.y * range, z: dir.z * range }, 1, heightAt, targets, Math.max(0.5, range / 1500)) ?? pos; // jarak jauh: langkah lebih lebar supaya tetap murah
+  // langkah lebar untuk jarak jauh (murah), lalu titik tumbukan dipersempit dengan pembagian dua: sinar yang nyaris sejajar tanah tidak lagi meleset ratusan meter
+  const step = Math.max(0.5, range / 1500), n = Math.ceil(range / step);
+  let px = origin.x, py = origin.y, pz = origin.z;
+  for (let i = 0; i < n; i++) {
+    const nx = px + dir.x * step, ny = py + dir.y * step, nz = pz + dir.z * step;
+    for (const t of targets) if (!t.dead && Math.hypot(t.x - nx, t.y - ny, t.z - nz) < t.r) return { ...t };
+    if (ny <= heightAt(nx, nz)) {
+      let a = 0, b = 1;
+      for (let k = 0; k < 14; k++) { const m = (a + b) / 2, x = px + (nx - px) * m, y = py + (ny - py) * m, z = pz + (nz - pz) * m; if (y <= heightAt(x, z)) b = m; else a = m; }
+      const x = px + (nx - px) * b, z = pz + (nz - pz) * b; return { x, y: heightAt(x, z), z };
+    }
+    px = nx; py = ny; pz = nz;
+  }
+  return { x: px, y: py, z: pz };
 }
 
 // ---- ledakan jamur ----

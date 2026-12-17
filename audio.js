@@ -145,7 +145,7 @@ export function makeAudio() {
   const playing = new Set(), handles = new Set();
   // suara kamehameha 2,2x lebih keras, dan selama skill aktif suara lain (ledakan, dll.) diredam supaya kamehameha selalu paling dominan
   const KAME = new Set(['kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup']);
-  let loud = []; const LOUD = 7; // jumlah volume yang masih berbunyi (disaring dari suara sunyi dan loop latar)
+  let booms = [], loud = []; const LOUD = 7; // jumlah volume yang masih berbunyi (disaring dari suara sunyi dan loop latar)
   const others = gain(1); // semua suara selain kamehameha/musik; dim() meredamnya, termasuk yang sedang berbunyi
   // putar rekaman; rate < 1 = lebih berat dan lambat, wet = porsi gema
   const play = (name, { volume = 1, rate = 1, delay = 0, wet = 0, length, loop = false, reverse = false, offset = 0, loopStart, loopEnd, until } = {}) => {
@@ -155,7 +155,8 @@ export function makeAudio() {
     if (!(KAME.has(name) || name === 'theme' || name === 'sunSong')) { // anggaran kekerasan: banyak dentuman serentak (tepukan Abhaya, runtuhan) membuat limiter menekan SEMUA suara sampai terdengar mati
       const t0 = ctx.currentTime + delay, dur = Math.min(length ?? (buffers[name].duration / Math.max(rate, 0.1)), 6);
       loud = loud.filter(l => l.end > ctx.currentTime); let load = 0; for (const l of loud) if (l.start <= t0 + 0.3) load += l.v;
-      if (load + volume > LOUD) volume *= Math.max(0.3, LOUD / (load + volume));
+      if (load > LOUD * 2.5 && !loop) return; // sudah terlalu riuh: dentuman tambahan tidak terdengar dan hanya memberati limiter (ratusan gedung runtuh sekaligus)
+      if (load + volume > LOUD) volume *= Math.max(0.12, LOUD / (load + volume));
       loud.push({ start: t0, end: t0 + dur, v: volume * (name === 'rumble' || name === 'shake' ? 0.5 : 1) });
     }
     const source = ctx.createBufferSource(), g = gain(volume, KAME.has(name) || name === 'theme' || name === 'sunSong' ? master : others), start = ctx.currentTime + delay;
@@ -217,6 +218,7 @@ export function makeAudio() {
     // ledakan: dentum sub turun nada + letupan noise yang meredup; makin jauh makin teredam
     boom(distance) {
       const near = 25 / (25 + distance), now = ctx.currentTime;
+      booms = booms.filter(t => now - t < 1.6); if (booms.length >= 5 || (booms.length && now - booms.at(-1) < 0.09)) return; booms.push(now); // ledakan gedung dibatasi: maksimal 5 dalam 1,6 detik, tiap ≥0,09 detik
       // rekaman ledakan besar; makin jauh makin pelan dan sedikit lebih berat. Sintesis di bawah hanya cadangan sebelum file termuat
       if (buffers.massive) return play('massive', { volume: 0.35 + 3.2 * near, rate: 0.92 + Math.random() * 0.16 - 0.15 * (1 - near), wet: 0.3 * (1 - near) });
       const g = gain(0), low = filter('lowpass', 300 + 2500 * near, 0.7, g);

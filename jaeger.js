@@ -15,6 +15,7 @@ const { smoothstep, lerp, clamp } = THREE.MathUtils;
 const GIPSY = 0.2;                   // skala Gipsy: tinggi ±13,5 m
 const BRACE = 3.1, GETUP = 3.3, WINDUP = 0.65;      // detik: mengumpulkan tenaga sebelum melesat, bangkit setelah terpental
 const UP = new THREE.Vector3(0, 1, 0), Z_AXIS = new THREE.Vector3(0, 0, 1);
+const hash01 = n => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
 const approach = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
 const turnTo = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -233,7 +234,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   };
   // kembali ke menu karakter: karakter dimatikan apa pun keadaannya (terbang, terpental, memakai skill), lalu muncul baru saat dipilih lagi
   self.kill = () => {
-    self.skill?.kill?.(); walkV = 0;
+    self.skill?.kill?.(); walkV = 0; windK = 0; wind.visible = false;
     self.active = false; root.visible = false; to('hidden'); Object.assign(self, { vx: 0, vy: 0, vz: 0, aim: 0, charge: 0, power: 0, boost: 0 });
     for (const n of nozzles) { n.power = 0; n.flame.visible = false; }
     for (const m of [fireball, ring, column]) m.visible = false;
@@ -537,6 +538,26 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   };
 
   // ---- langkah per frame ----
+  // kecepatan jalan biasa (moves.jog menggantikan bawaan); moves.dash = kecepatan lari saat ditahan Shift
+  const jogV = () => moves.jog ?? 9.5 * (G.walk ?? 1);
+  // efek angin saat berlari kencang (moves.wind): garis-garis udara melesat melewati badan ke belakang, hanya Naruto
+  const WN = 56, wpos = new Float32Array(WN * 6), wseed = Float32Array.from({ length: WN * 3 }, (_, i) => hash01(i * 7.31 + 1.7));
+  const wind = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(wpos, 3)), new THREE.LineBasicMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  wind.frustumCulled = false; wind.visible = false; scene.add(wind); let windK = 0;
+  const windUpdate = (dt, time) => {
+    if (!moves.wind) return;
+    const dash = self.mode === 'stand' && Math.abs(walkV) > (moves.dash ?? 24) * pace * 0.55 ? 1 : 0; windK = approach(windK, dash, dash ? 5 : 8, dt);
+    wind.visible = windK > 0.03; if (!wind.visible) return; wind.material.opacity = 0.7 * windK;
+    const H = 14 * size, L = H * 16, fx = Math.sin(self.heading), fz = Math.cos(self.heading), rx = fz, rz = -fx, sp = Math.abs(walkV);
+    for (let i = 0; i < WN; i++) {
+      const a = wseed[i * 3] * 6.2832, rad = H * (0.35 + wseed[i * 3 + 1] * 1.1), ph = wseed[i * 3 + 2];
+      const s = L * 0.35 - (((time * sp * 1.15 / L + ph) % 1) * L), len = H * (1.4 + wseed[i * 3 + 1] * 2.2) * windK; // s: jarak di depan badan, menyusut ke belakang
+      const lx = Math.cos(a) * rad, ly = H * (0.15 + 0.85 * Math.abs(Math.sin(a * 1.7 + ph * 6)));
+      const x = self.x + fx * s + rx * lx, z = self.z + fz * s + rz * lx, y = self.y + ly;
+      wpos.set([x, y, z, x - fx * len, y, z - fz * len], i * 6);
+    }
+    wind.geometry.attributes.position.needsUpdate = true;
+  };
   self.update = (dt, input, time) => {
     if (self.mode === 'hidden' || dt <= 0) return;
     if (self.skill?.busy) input = {}; // skill sedang dipakai: jalan dan lepas landas dikunci
@@ -569,7 +590,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     if (self.mode === 'stand') {
       // aiming sambil diam = kuda-kuda; sambil bergerak lari melambat jadi jalan
       const fwd = (input.up ? 1 : 0) - (input.down ? 0.55 : 0);
-      walkV = approach(walkV, fwd * (input.boost && !aiming ? 24 : 9.5 * (G.walk ?? 1)) * pace, fwd ? 1.9 : 3.6, dt);
+      walkV = approach(walkV, fwd * (input.boost && !aiming ? (moves.dash ?? 24) : jogV()) * pace, fwd ? 1.9 : 3.6, dt);
       self.heading += yawRate * dt;
       let nx = clamp(self.x + Math.sin(self.heading) * walkV * dt, -LIMIT, LIMIT), nz = clamp(self.z + Math.cos(self.heading) * walkV * dt, -LIMIT, LIMIT);
       if (collide) { const p = { x: nx, z: nz }; if (collide(p, 5 * S)) { nx = p.x; nz = p.z; walkV *= 0.6; } } // gedung (peta kota) menahan karakter, menyusuri dindingnya
@@ -722,7 +743,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       strikeK = approach(strikeK, strike ? 1 : 0, 14, dt); fadingK = approach(fadingK, 0, 7, dt);
       strike?.setEffectiveWeight(strikeK); fading?.setEffectiveWeight(fadingK);
       if (fading && fadingK < 0.01) { fading.stop(); fading = null; }
-      const hit = strike || fading || (loco[0] ? sp : sp && spOn) ? 1 : 0, free = !!loco[0] && self.mode === 'stand' && !aiming && self.aim < 0.05 && (!self.skill?.busy || !!special[self.skill.active?.kind]) && (loco[1] || Math.abs(walkV) < 0.5 || (!!loco[2] && Math.abs(walkV) > 14 * pace)); // tanpa klip jalan: berjalan pakai langkah prosedural, klip lari tetap dipakai // skill berklip sedang memudar: tetap di klip, langsung berbaur ke idle
+      const hit = strike || fading || (loco[0] ? sp : sp && spOn) ? 1 : 0, free = !!loco[0] && self.mode === 'stand' && !aiming && self.aim < 0.05 && (!self.skill?.busy || !!special[self.skill.active?.kind]) && (loco[1] || Math.abs(walkV) < 0.5 || (!!loco[2] && (moves.runAlways || Math.abs(walkV) > 14 * pace))); // tanpa klip jalan: berjalan pakai langkah prosedural, klip lari tetap dipakai // skill berklip sedang memudar: tetap di klip, langsung berbaur ke idle
       animK = approach(animK, (hit && (self.mode === 'stand' || self.mode === 'fly')) || free ? 1 : 0, 6, dt);
       if (sp) sp.act.setEffectiveWeight(loco[0] ? spK : 1); // tanpa klip diam, sisa bobot akan jatuh ke pose bind: biarkan penuh, pembauran lewat animK
       if (animK > 0.001) {
@@ -731,7 +752,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
         for (const [a, k] of w) a.setEffectiveWeight(k);
         let ys = 0, ws = 0; for (const [a, k] of w) { const y = yawOf.get(a.getClip()); if (y !== undefined) { ys += y * k; ws += k; } }
         yawK = approach(yawK, (ws > 0.001 ? ys / ws * rest : 0) + (sp ? (sp.yaw ?? 0) * spK : 0), 8, dt); // arah hadap klip diluruskan, berpindah halus
-        for (const a of acts.slice(1)) if (a) a.timeScale = Math.sign(walkV || 1) * clamp(v / (a === acts[2] && acts[2] !== acts[1] ? runTop : walkTop), 0.6, acts[2] === acts[1] ? 1.5 : 1.3);
+        for (const a of acts.slice(1)) if (a) a.timeScale = Math.sign(walkV || 1) * (moves.runAlways && a === acts[2] ? clamp(v / (jogV() * pace), 0.6, 2.6) : clamp(v / (a === acts[2] && acts[2] !== acts[1] ? runTop : walkTop), 0.6, acts[2] === acts[1] ? 1.5 : 1.3));
         rig.bones.forEach((b, i) => held[i].copy(b.quaternion));
         mixer.update(dt);
         // three.js hanya menulis ke tulang kalau hasil berbeda dari frame sebelumnya; rig.apply sudah menimpa tulang tiap frame,
@@ -780,6 +801,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       if (whirl && spinV > 8 && Math.random() < dt * 40) { hammer.getWorldPosition(P); const g = floorAt(self.x, self.z); dust.emit(P.setY(g + 0.3), V.set(rnd(-9, 9), rnd(1, 4), rnd(-9, 9)), rnd(0.8, 1.6), rnd(1.5, 3), 0.3, g); } // angin putaran palu menyapu pasir
     }
     root.updateMatrixWorld(true);
+    windUpdate(dt, time);
     self.skill?.update(dt, time);
 
     if (queue.length && self.aim > 0.86 && aimAge > 0.22) { shootNow(); aimHold = Math.max(aimHold, 1.2); }
