@@ -60,7 +60,7 @@ export function makeLife(city, scene) {
   };
   const speedOf = (v, r) => (v.kind === 'bus' ? 0.75 : v.kind === 'bike' ? 1.15 : 1) * (4 + r.k * 0.2 + hash(v.seed) * 3 + (r.w > 18 ? 5 : 0)) * K * 0.55;
   const stepVeh = (v, dt) => {
-    const r = roads[v.road]; v.v += (speedOf(v, r) - v.v) * Math.min(1, dt * 1.5); v.s += v.dir * v.v * dt;
+    const r = roads[v.road]; v.v += (speedOf(v, r) * (v.yield ?? 1) - v.v) * Math.min(1, dt * 3); v.s += v.dir * v.v * dt;
     if (v.s < 0 || v.s > r.len) { // sampai ujung: lanjut ke jalan lain di simpul yang sama, atau putar balik
       const end = v.s > r.len ? 1 : 0, p = r.p, key = end ? ek(p[p.length - 2], p[p.length - 1]) : ek(p[0], p[1]), opts = (endIdx.get(key) ?? []).filter(([id]) => id !== v.road);
       if (opts.length) { const [id, e2] = opts[Math.floor(hash(v.seed + v.age * 7 + v.s) * opts.length)]; v.road = id; v.s = e2 ? roads[id].len : 0; v.dir = e2 ? -1 : 1; } else { v.dir = -v.dir; v.s = Math.max(0, Math.min(r.len, v.s)); }
@@ -120,7 +120,7 @@ export function makeLife(city, scene) {
       for (let i = veh.length - 1; i >= 0; i--) { const v = veh[i], d = Math.hypot(v.x - cx, v.z - cz); if ((v.state === 0 && d > 950) || (v.state && v.age > 14)) { hide(v.mesh, v.slot); v.mesh.userData.free.push(v.slot); veh.splice(i, 1); } }
       for (let i = peds.length - 1; i >= 0; i--) { const p = peds[i]; if (Math.hypot(p.x - cx, p.z - cz) > 480 || (p.state === 3 && p.age > 12) || (p.state === 2 && p.age > 6)) { hide(walkers, p.slot); walkers.userData.free.push(p.slot); peds.splice(i, 1); } }
       for (const [mesh, kind, n] of [[cars, 'car', NC], [buses, 'bus', NB], [bikes, 'bike', NM]]) {
-        const free = mesh.userData.free; for (let t = 0; t < 6 && free.length; t++) { const v = spawnVeh(kind, mesh, free[free.length - 1], cx, cz, 60, 850, seedN++); if (!v) break; free.pop(); veh.push(v); stepVeh(v, 0); v.v = speedOf(v, roads[v.road]); } void n;
+        const free = mesh.userData.free; for (let t = 0; t < 6 && free.length; t++) { const v = spawnVeh(kind, mesh, free[free.length - 1], cx, cz, 140, 850, seedN++); if (!v) break; free.pop(); veh.push(v); stepVeh(v, 0); v.v = speedOf(v, roads[v.road]); } void n;
       }
       for (let t = 0; t < 8 && walkers.userData.free.length; t++) { const p = spawnPed(cx, cz, seedN++); if (!p) break; p.slot = walkers.userData.free.pop(); peds.push(p); stepPed(p, 0); }
     }
@@ -128,7 +128,7 @@ export function makeLife(city, scene) {
     const cnt = new Map([[cars, 0], [buses, 0], [bikes, 0]]);
     for (const v of veh) {
       const m = v.mesh; v.age += dt;
-      if (v.state === 0) { stepVeh(v, dt); v.y = ground(v.x, v.z); place(m, v.slot, v.x, v.y, v.z, v.yaw, 0, 0, VS); }
+      if (v.state === 0) { const dc = Math.hypot(v.x - cx, v.z - cz); v.yield = Math.min(1, Math.max(0, (dc - 26) / 50)); /* lalu lintas mengalah di dekat pemain */ if (dc < 12) kill(v, 5, (v.x - cx) / (dc || 1), (v.z - cz) / (dc || 1)); stepVeh(v, dt); v.y = ground(v.x, v.z); place(m, v.slot, v.x, v.y, v.z, v.yaw, 0, 0, VS); }
       else { // terlempar lalu jadi bangkai yang tergeletak
         if (v.y > ground(v.x, v.z) + 0.1 || v.vy > 0) { v.vy -= 26 * dt; v.x += v.vx * dt; v.z += v.vz * dt; v.y += v.vy * dt; v.yaw += v.spin * dt; const g = ground(v.x, v.z); if (v.y < g) { v.y = g; v.vy = Math.abs(v.vy) > 4 ? -v.vy * 0.25 : 0; v.vx *= 0.5; v.vz *= 0.5; v.spin *= 0.4; } }
         place(m, v.slot, v.x, v.y, v.z, v.yaw, v.vy > 1 ? v.age * 3 : 0.05, v.vy > 1 ? v.age * 2 : 0.35, VS);

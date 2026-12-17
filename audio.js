@@ -145,12 +145,19 @@ export function makeAudio() {
   const playing = new Set(), handles = new Set();
   // suara kamehameha 2,2x lebih keras, dan selama skill aktif suara lain (ledakan, dll.) diredam supaya kamehameha selalu paling dominan
   const KAME = new Set(['kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup']);
+  let loud = []; const LOUD = 7; // jumlah volume yang masih berbunyi (disaring dari suara sunyi dan loop latar)
   const others = gain(1); // semua suara selain kamehameha/musik; dim() meredamnya, termasuk yang sedang berbunyi
   // putar rekaman; rate < 1 = lebih berat dan lambat, wet = porsi gema
   const play = (name, { volume = 1, rate = 1, delay = 0, wet = 0, length, loop = false, reverse = false, offset = 0, loopStart, loopEnd, until } = {}) => {
     if (!buffers[name]) return;
     const k = name === 'theme' ? 3.2 : name === 'kameVoice' ? 3.6 : name === 'kamePower' ? 1.2 : KAME.has(name) ? 2.4 : 1; // chant dan "HA" paling depan
     volume *= k;
+    if (!(KAME.has(name) || name === 'theme' || name === 'sunSong')) { // anggaran kekerasan: banyak dentuman serentak (tepukan Abhaya, runtuhan) membuat limiter menekan SEMUA suara sampai terdengar mati
+      const t0 = ctx.currentTime + delay, dur = Math.min(length ?? (buffers[name].duration / Math.max(rate, 0.1)), 6);
+      loud = loud.filter(l => l.end > ctx.currentTime); let load = 0; for (const l of loud) if (l.start <= t0 + 0.3) load += l.v;
+      if (load + volume > LOUD) volume *= Math.max(0.3, LOUD / (load + volume));
+      loud.push({ start: t0, end: t0 + dur, v: volume * (name === 'rumble' || name === 'shake' ? 0.5 : 1) });
+    }
     const source = ctx.createBufferSource(), g = gain(volume, KAME.has(name) || name === 'theme' || name === 'sunSong' ? master : others), start = ctx.currentTime + delay;
     source.buffer = reverse ? backwards(name) : buffers[name];
     source.playbackRate.value = rate;

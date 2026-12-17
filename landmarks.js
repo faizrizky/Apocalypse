@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
 const mat = (color, rough = 0.6, metal = 0.05, emissive = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive: emissive ? color : 0x000000, emissiveIntensity: emissive });
-const M = { marble: mat(0xf1eee6, 0.5), base: mat(0xd6d1c6, 0.7), dark: mat(0x3a3834, 0.8), gold: mat(0xf5c431, 0.25, 0.9, 0.35), bronze: mat(0x5a4630, 0.45, 0.6), stone: mat(0xa7a399, 0.8), water: mat(0x5fa6c0, 0.12, 0.2), red: mat(0xb23b32, 0.7), glass: mat(0x8fb0c4, 0.15, 0.3), steel: mat(0x9aa0a6, 0.4, 0.7) };
+const M = { marble: mat(0xe3d9c2, 0.55), base: mat(0xd6d1c6, 0.7), dark: mat(0x3a3834, 0.8), gold: mat(0xf5c431, 0.25, 0.9, 0.35), bronze: mat(0x5a4630, 0.45, 0.6), stone: mat(0xa7a399, 0.8), water: mat(0x5fa6c0, 0.12, 0.2), red: mat(0xb23b32, 0.7), glass: mat(0x8fb0c4, 0.15, 0.3), steel: mat(0x9aa0a6, 0.4, 0.7) };
 
 // satu langkah menyusun landmark: m = potongan {geo, mat, x, y, z}; hasil digabung per bahan
 class Parts {

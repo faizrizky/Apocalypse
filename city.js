@@ -531,15 +531,10 @@ void bldMacroBands(float H, float yb, float xCoord, float effFloor, vec2 fwUv, f
   };
 
   // ---- titik mulai: jalan besar terdekat dari Monas ----
-  const monas = data.art.find(a => /Nasional|Monas/i.test(a[2])) ?? data.art[0], mx = wx(monas[0]), mz = wz(monas[1]);
+  const monasI = data.names.find(([, n]) => n === 'Monumen Nasional')?.[0], monas = data.art.find(a => /Nasional|Monas/i.test(a[2])) ?? data.art[0], mx = monasI !== undefined ? bx[monasI] : wx(monas[0]), mz = monasI !== undefined ? bz[monasI] : wz(monas[1]); // titik mulai: jalan besar di depan Monas, menghadap ke Monas
   let spawn = { x: 0, z: 0, heading: 0 }, bestD = Infinity;
-  for (let i = 0; i < RK.k.length; i++) {
-    if (RK.k[i] > 3 || RK.w[i] < 7) continue;
-    for (let k = RK.o[i]; k + 3 < RK.o[i + 1]; k += 2) {
-      const x = wx(RK.c[k]), z = wz(RK.c[k + 1]), d = Math.hypot(x - mx, z - mz);
-      if (d < bestD && d > 60 && buildingAt(x, z) < 0) { bestD = d; spawn = { x, z, heading: Math.atan2(wx(RK.c[k + 2]) - x, wz(RK.c[k + 3]) - z) }; }
-    }
-  }
+  // di data ini tidak ada jalan besar di sekitar Monas (irisan terpotong di utara), jadi truk mulai di halaman selatan Monas, menghadap tugu
+  for (let off = 420; off < 900; off += 40) { if (buildingAt(mx, mz + off) < 0) { spawn = { x: mx, z: mz + off, heading: Math.PI }; break; } }
   const scatter = (cx, cz, n = 12) => { const out = []; for (let k = 0; out.length < n && k < 400; k++) { const a = hash(k * 3 + 1) * 6.28, d = 40 + hash(k * 5 + 2) * 160, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (buildingAt(x, z) < 0 && buildingAt(x + 3 * K, z) < 0 && buildingAt(x, z + 3 * K) < 0) out.push([x, z]); } return out; };
   onProgress('Kota siap', 1);
   return { group, heightAt: ground, half: { x: W / 2, z: H / 2 }, K, N, spawn, barrels: scatter(spawn.x, spawn.z), damage, damageLine, update, restore, collapseAll, buildingAt, roofAt, resolve, state, heightOf: i => B.h[i] * K, centre: i => [bx[i], bz[i]], addObstacle: addOb, debris, net: { U, wx, wz, RK, L: data.l, art: data.art, names: data.names, B, ring: i => rings[i] }, stats: () => ({ buildings: N, roads: RK.k.length, trees: TR.length / 3, live: live.size, tiles: bldTiles.length }) };
