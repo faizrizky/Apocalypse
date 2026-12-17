@@ -142,7 +142,7 @@ export function makeAudio() {
     for (let c = 0; c < from.numberOfChannels; c++) to.getChannelData(c).set(from.getChannelData(c).slice().reverse());
     return to;
   })();
-  const playing = new Set();
+  const playing = new Set(), handles = new Set();
   // suara kamehameha 2,2x lebih keras, dan selama skill aktif suara lain (ledakan, dll.) diredam supaya kamehameha selalu paling dominan
   const KAME = new Set(['kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup']);
   const others = gain(1); // semua suara selain kamehameha/musik; dim() meredamnya, termasuk yang sedang berbunyi
@@ -163,18 +163,22 @@ export function makeAudio() {
     if (until) source.start(start, offset, (until - offset) / rate); else source.start(start, offset); // until: berhenti tepat di detik ini dalam rekaman
     if (length) { g.gain.setValueAtTime(volume, start + length * 0.7); g.gain.linearRampToValueAtTime(0, start + length); source.stop(start + length); }
     playing.add(source);
-    source.onended = () => { playing.delete(source); g.disconnect(); send.disconnect(); };
+    source.onended = () => { playing.delete(source); handles.delete(handle); g.disconnect(); send.disconnect(); };
     // stop(fade): suara mengecil halus lalu berhenti, tidak terpotong tiba-tiba
-    return { stop(fade = 0.4) {
+    const handle = { stop(fade = 0.4) {
       const t = ctx.currentTime;
       g.gain.cancelScheduledValues(t);
       g.gain.setValueAtTime(g.gain.value, t);
       g.gain.linearRampToValueAtTime(0, t + fade);
       try { source.stop(t + fade + 0.02); } catch { /* sudah selesai */ }
     }, level(v) { g.gain.setTargetAtTime(v * k, ctx.currentTime, 0.12); } };
+    handles.add(handle);
+    return handle;
   };
+  // bencana dibatalkan: semua musik dan efek suara yang sedang berjalan mengecil halus, lalu berhenti
+  const fadeOut = (fade = 2.5) => { for (const h of [...handles]) h.stop(fade); others.gain.setTargetAtTime(1, ctx.currentTime, 0.8); };
   return {
-    play,
+    play, fadeOut,
     dim: v => { others.gain.setTargetAtTime(v, ctx.currentTime, 0.1); },
     preload: name => buffers[name] ? Promise.resolve() : (loading[name] ??= load(name)), // satu unduhan saja walau dipanggil berulang
     stopAll() { for (const source of playing) source.stop(); },

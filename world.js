@@ -8,9 +8,9 @@ import { SHOCK_SPEED, CHASM } from './drive.js';
 
 // sama dengan quakeOffset() di drive.js; hasil: (tinggi tambahan, seberapa dalam jurang 0..1)
 export const QUAKE_GLSL = `
-uniform vec3 quakeWave; uniform vec4 quakeFault; uniform float quakeReach;
+uniform vec3 quakeWave; uniform vec4 quakeFault; uniform float quakeReach, quakeK;
 float qsoft(float a, float b, float x){ return smoothstep(a, b, x); }
-vec2 quake(vec2 p){
+vec2 quakeRaw(vec2 p){
   if (quakeWave.y <= 0. && quakeWave.z <= 0.) return vec2(0.);
   float t = quakeWave.x, open = quakeWave.z;
   float wave = quakeWave.y * (sin(p.x * .11 + t * 9.) * cos(p.y * .09 - t * 7.) * .7 + sin((p.x + p.y) * .05 - t * 5.) * 1.1);
@@ -24,6 +24,10 @@ vec2 quake(vec2 p){
   float branch = (1. - qsoft(0., .5 + 3. * open, abs(mod(fork, 55.) - 27.5))) * (1. - qsoft(30., 75., abs(v)));
   float side = 18. * tip * max(max(.7 * (1. - qsoft(0., 1. + 5. * open, abs(v - 52.))), .8 * (1. - qsoft(0., 1. + 5. * open, abs(v + 72.)))), branch * qsoft(0., 12., v));
   return vec2(wave + lift * (1. - pit) - open * max(${CHASM.depth.toFixed(1)} * pit, side), open * max(pit, side / ${CHASM.depth.toFixed(1)}));
+}
+vec2 quake(vec2 p){ // skala bencana: lihat quakeOffset di drive.js
+  if (quakeK == 1.) return quakeRaw(p);
+  vec2 o = quakeFault.xy; return quakeRaw(o + (p - o) / quakeK) * vec2(quakeK, 1.);
 }`;
 
 const noise = new ImprovedNoise();
@@ -175,13 +179,13 @@ export const groundShader = shader => {
     // kabut ketinggian jangan menumpuk di dalam jurang, nanti dindingnya pucat
     .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n vFogRel.y += vDrop;\n#endif');
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-    varying vec3 vGround; varying float vDeep, vDrop, vScarHeat; uniform vec3 quakeWave, blastOrigin; uniform vec4 quakeFault; uniform float quakeReach, quakeCrack, quakeChaos; uniform float blastAge, ruin, char, wet;
+    varying vec3 vGround; varying float vDeep, vDrop, vScarHeat; uniform vec3 quakeWave, blastOrigin; uniform vec4 quakeFault; uniform float quakeReach, quakeCrack, quakeChaos; uniform float blastAge, ruin, char, wet, blastK;
     float gh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5); }
     float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
       return mix(mix(gh(i),gh(i+vec2(1,0)),f.x), mix(gh(i+vec2(0,1)),gh(i+1.),f.x), f.y); }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
-    float gd = distance(vGround.xz, blastOrigin.xz), front = blastAge * ${SHOCK_SPEED.toFixed(1)};
-    float charred = char * ruin * (1. - smoothstep(front - 25., front, gd)) * (1. - smoothstep(130., 330., gd + gn(vGround.xz * .06) * 70.));
+    float gd = distance(vGround.xz, blastOrigin.xz), front = blastAge * ${SHOCK_SPEED.toFixed(1)} * blastK;
+    float charred = char * ruin * (1. - smoothstep(front - 25. * blastK, front, gd)) * (1. - smoothstep(130. * blastK, 330. * blastK, gd + gn(vGround.xz * .06 / blastK) * 70. * blastK));
     diffuseColor.rgb *= mix(vec3(1.), vec3(.13, .085, .075), charred);
     diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .45, .55), wet);
     if (vDrop > 1.5) { // dinding jurang: lapisan batuan
@@ -234,7 +238,7 @@ export const groundShader = shader => {
       crack *= smoothstep(.35, .75, gn(vGround.xz * .07));
       float hot = charred * exp(-blastAge / 16.);
       totalEmissiveRadiance += vec3(4., .7, .06) * crack * hot * (1. - smoothstep(30., 190., gd));
-      totalEmissiveRadiance += vec3(3., .5, .06) * hot * exp(-blastAge / 5.) * (1. - smoothstep(0., 70., gd));
+      totalEmissiveRadiance += vec3(3., .5, .06) * hot * exp(-blastAge / 5.) * (1. - smoothstep(0., 70. * blastK, gd));
     }`);
 };
 
@@ -322,10 +326,10 @@ function topple(material) {
     Object.assign(shader.uniforms, BLAST, QUAKE);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
       ${QUAKE_GLSL}
-      attribute vec3 root; uniform vec3 blastOrigin; uniform float blastAge, ruin, ruinBefore; varying float vRuin;`)
+      attribute vec3 root; uniform vec3 blastOrigin; uniform float blastAge, ruin, ruinBefore, blastK; varying float vRuin;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vec2 away = root.xz - blastOrigin.xz; float far = length(away); away /= max(far, .01);
-      float since = max(blastAge - far / ${SHOCK_SPEED.toFixed(1)}, 0.);
+      float since = max(blastAge - far / (${SHOCK_SPEED.toFixed(1)} * blastK), 0.);
       vRuin = max(ruinBefore, 1. - exp(-since * 2.2)) * ruin;
       float tilt = vRuin * (1.22 - .12 * sin(since * 9.) * exp(-since)), s0 = sin(tilt), c0 = cos(tilt);
       vec3 arm = transformed - root; float along = dot(arm.xz, away);

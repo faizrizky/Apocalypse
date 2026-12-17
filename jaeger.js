@@ -8,7 +8,7 @@ import { makeFlame, makeParticles } from './fx.js';
 import { detectProfile } from './bones.js';
 import { makeRig, shortest, makeSprings, pose, blend, clip, C, HIP, ANKLE } from './rig.js';
 import { makeBody } from './ragdoll.js';
-import { LIMIT } from './drive.js';
+import { LIMIT, FX } from './drive.js';
 
 const rnd = THREE.MathUtils.randFloat;
 const { smoothstep, lerp, clamp } = THREE.MathUtils;
@@ -608,7 +608,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     } else if (self.mode === 'fly') {
       const fwd = (input.up ? 1 : 0) - (input.down ? 0.45 : 0), lift = (input.brake ? 1 : 0) - (input.descend ? 1 : 0), press = !!(input.boost && input.up), turbo = press && windup >= WINDUP, charging = press && !turbo;
       if (!press) windup = 0;
-      const top = turbo ? 175 : charging ? 20 : 42, climb = turbo ? 46 : 22;
+      const fk = FX.k > 1 ? 2.5 : 1, top = (turbo ? 175 : charging ? 20 : 42) * fk, climb = (turbo ? 46 : 22) * fk; // kota: langit 10x lebih tinggi, jadi lebih cepat
       self.heading += yawRate * dt * (turbo ? 0.75 : 1);
       const s = Math.sin(self.heading), c = Math.cos(self.heading), ease = 1 - Math.exp(-(turbo ? 2.6 : charging ? 2.2 : 1.15) * dt);
       self.vx += (s * fwd * top - self.vx) * ease; self.vz += (c * fwd * top - self.vz) * ease;
@@ -685,8 +685,9 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
 
     if (airborne()) {
       self.x = clamp(self.x + self.vx * dt, -LIMIT, LIMIT); self.z = clamp(self.z + self.vz * dt, -LIMIT, LIMIT);
+      if (collide) { const p = { x: self.x, z: self.z }; if (collide(p, 5 * S, self.y + 4 * S)) { self.x = p.x; self.z = p.z; self.vx *= 0.3; self.vz *= 0.3; } } // terbang menabrak gedung: tertahan di dinding, bisa lewat di atas atap
       const g = floorAt(self.x, self.z);
-      self.y = Math.min(self.y + self.vy * dt, g + 320);
+      self.y = Math.min(self.y + self.vy * dt, g + 320 * (FX.k > 1 ? 10 : 1));
       if (self.y <= g) {
         self.y = g;
         if (self.mode === 'land') { to('touch'); onCue('land'); puffs(self.x, self.z, 90, 30, 10); springs.kick({ hy: -90, sp: 4 }); walkV = 0; }

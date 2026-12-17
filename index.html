@@ -207,7 +207,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { step, fly, nextRatio, stepDrone, makeDroneState, DRONE, aimPoint, SUN_REBUILD, LIMIT, setLimit, SHOCK_SPEED, doomLevel, ruinLevel, PLANET, QUAKE_TIME, ZEUS } from './drive.js';
+import { step, fly, nextRatio, stepDrone, makeDroneState, DRONE, aimPoint, SUN_REBUILD, LIMIT, setLimit, FX, SHOCK_SPEED, doomLevel, ruinLevel, PLANET, QUAKE_TIME, ZEUS } from './drive.js';
 import { makeNuke } from './nuke.js';
 import { NukePass } from './nukepass.js';
 import { makeWeapons } from './weapons.js';
@@ -287,7 +287,8 @@ const spray = makeParticles({ max: 900, color: 0xb97a48, drag: 0.6, gravity: -9 
 const drift = makeParticles({ max: 240, color: 0xc88656, drag: 0.05, grow: 0.8, swirl: 1.2 });
 const motes = makeParticles({ max: 800, color: 0xffd9a0, drag: 0.05, swirl: 0.3 });
 const splash = makeParticles({ max: 700, color: 0xbfe0dc, drag: 0.5, grow: 1.5, gravity: -9 });
-const systems = [dust, spray, drift, motes, splash];
+const cdust = makeParticles({ max: 3600, color: 0xb4aea2, drag: 1.1, grow: 5, gravity: 0.5, swirl: 1.1 }); // debu beton abu-abu: gedung runtuh
+const systems = [dust, spray, drift, motes, splash, cdust];
 const ground = makeGround(), stones = makeRocks();
 scene.add(ground, oasis.group, stones, tracks.mesh, truck, ...systems.map(s => s.mesh));
 
@@ -310,7 +311,7 @@ const weapons = makeWeapons({ scene, heightAt: solidHeight, dust, launchSound: (
 function detonateNuke(at, quiet = false) { // quiet: tanpa kilat putih penuh, supaya tepukan tetap kelihatan
   // tanpa batas: kalau semua slot terpakai, awan tertua diganti
   const free = nukes.find(n => !n.active) ?? nukes.reduce((a, b) => a.age > b.age ? a : b);
-  if (mapId === 'city' && !quiet) city.damage(at.x, at.z, 2000, 3.2, { delay: d => d / SHOCK_SPEED }); // gedung roboh berurutan mengikuti gelombang kejut
+  if (mapId === 'city' && !quiet) city.damage(at.x, at.z, 2000 * FX.k, 3.2, { delay: d => d / (SHOCK_SPEED * FX.k) }); // gedung roboh berurutan mengikuti gelombang kejut
   BLAST.ruinBefore.value = BLAST.ruin.value; // yang sudah roboh tetap roboh
   free.detonate(at.x, at.z); nuke = free;
   // kilat penuh paling cepat tiap 4 detik supaya tidak berkedip-kedip
@@ -395,7 +396,7 @@ const onCue = (cue, at) => {
   }
 };
 const storm = makeStorm({ scene, heightAt, spray, calm, zeus, onCue, onStrike: (at, distance) => {
-  if (mapId === 'city') city.damage(at.x, at.z, 120, 1);
+  if (mapId === 'city') city.damage(at.x, at.z, 120 * FX.k * 0.6, 1);
   audio?.thunder(distance);
   if (distance < 70) shock = Math.max(shock, calm ? 0.1 : 1.2 - distance / 70);
   for (const b of weapons.barrels) if (!b.dead && !b.fuse && Math.hypot(b.x - at.x, b.z - at.z) < 12) b.fuse = 0.05;
@@ -408,13 +409,14 @@ const abhaya = makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, preloa
   else if (cue === 'burst') { // tangan selesai terbentuk: hantaman raksasa
     for (const [rate, delay, volume] of [[0.6, 0, 2.6], [0.38, 0.1, 2.4], [0.26, 0.4, 2.2], [0.9, 0.7, 1.4]]) audio?.play('blast', { rate, delay, volume, wet: 1 });
     audio?.play('nuclear', { volume: 2.4, wet: 0.4 }); audio?.play('shake', { volume: 2.4, rate: 0.5 });
-    detonateNuke(at, true);
+    detonateNuke(at, true); if (mapId === 'city') city.damage(at.x, at.z, 500 * FX.k, 2.6, { delay: d => d / 420 / FX.k });
     planetFlash = 0.3; shock = calm ? 0.4 : 12; sway.pitchV += 5;
     waves.push({ x: at.x, z: at.z, radius: 0, previous: 0, power: 1 });
     for (const b of weapons.barrels) if (!b.dead && !b.fuse) b.fuse = rnd(0.05, 1.5);
   } else if (cue === 'slam') { // tepukan berikutnya: lebih ringan dari yang pertama, tapi tetap menghantam
     audio?.play('nuclear', { volume: 2.2, rate: 0.85 + Math.random() * 0.3, wet: 0.5 }); audio?.play('blast', { rate: 0.4, volume: 2.6, wet: 1 }); audio?.play('shake', { volume: 1.8, rate: 0.5 });
     planetFlash = Math.max(planetFlash, calm ? 0.1 : 0.12);
+    if (mapId === 'city') city.damage(at.x, at.z, 320 * FX.k, 2);
     if (k % 8 === 0) detonateNuke(at, true); // tiap delapan tepukan: awan jamur nuklir sungguhan
     shock = Math.max(shock, calm ? 0.3 : 9); sway.pitchV += 4;
     if (k % 5 === 0) waves.push({ x: at.x, z: at.z, radius: 0, previous: 0, power: 0.75 }); // tiap lima tepukan semuanya terlempar lagi, di antaranya sempat bangkit
@@ -457,7 +459,7 @@ const fighters = {};
 // Jumlah lampu selalu sama untuk karakter mana pun, jadi shader yang sudah dikompilasi terus dipakai ulang.
 const sceneLights = () => { const out = new Set(); scene.traverse(o => { if (o.isLight) out.add(o); }); return out; };
 const useLightsOf = who => { for (const f of Object.values(fighters)) if (f?.lights) for (const l of f.lights) { if (f === who) { if (!l.parent) l.userData.home.add(l); } else l.removeFromParent(); } };
-const makeFighter = id => { const before = sceneLights(); return loadJaeger(HUMANOIDS[id].url, { scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, gaitStyle: HUMANOIDS[id].gait, collide: (p, r) => mapId === 'city' && city ? city.resolve(p, r) : false, ambientDust: () => mapId !== 'city', onCue: (cue, at_) => {
+const makeFighter = id => { const before = sceneLights(); return loadJaeger(HUMANOIDS[id].url, { scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, gaitStyle: HUMANOIDS[id].gait, collide: (p, r, y) => mapId === 'city' && city ? city.resolve(p, r, y) : false, ambientDust: () => mapId !== 'city', onCue: (cue, at_) => {
   const at = jaeger;
   if (mapId === 'city' && (cue === 'launch' || cue === 'boost' || cue === 'land')) city.damage(at.x, at.z, cue === 'boost' ? 320 : 170, cue === 'boost' ? 0.8 : 1.0);
   if (cue === 'prep') audio?.play('charge', { volume: 1.6, rate: 0.8, wet: 0.2 });
@@ -504,7 +506,7 @@ const toggleDisaster = name => {
   wake();
   const d0 = disasters[name];
   if (d0.pending) return;
-  if (d0.age !== null) { d0.stop(); return; } // klik lagi saat berjalan = batalkan (stop() meredakan bertahap, aman ditekan berulang)
+  if (d0.age !== null) { d0.stop(); audio?.fadeOut(2.5); return; } // klik lagi saat berjalan = batalkan (stop() meredakan bertahap, aman ditekan berulang)
   const who = jaeger?.active ? jaeger : piloting ? d : car;
   d0.start(who, who.heading);
 };
@@ -555,7 +557,9 @@ dom.addEventListener('pointermove', e => {
   view.yaw -= dx * 0.006;
   view.pitch = THREE.MathUtils.clamp(view.pitch + dy * 0.004, -0.02, 1.2);
 });
-dom.addEventListener('pointerdown', e => { dom.setPointerCapture(e.pointerId); touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); dragged = 0; });
+// mouse/trackpad: klik kanan (tekan 2 jari di trackpad) lalu geser memutar kamera; klik kiri menembak. Layar sentuh: geser dengan satu jari.
+dom.addEventListener('pointerdown', e => { dragged = 0; if (e.pointerType === 'mouse' && e.button !== 2) return; dom.setPointerCapture(e.pointerId); touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+dom.addEventListener('contextmenu', e => e.preventDefault());
 dom.addEventListener('lostpointercapture', e => touches.delete(e.pointerId));
 dom.addEventListener('pointerup', e => { if (e.button === 0 && dragged < 6) firing = true; });
 
@@ -627,6 +631,7 @@ let restoring = 0;
 const restoreWorld = () => {
   restoring = 1.6;
   for (const dz of Object.values(disasters)) dz.stop();
+  audio?.fadeOut(2.5); // musik dan efek bencana mengecil halus
   for (const b of weapons.barrels) { b.dead = 0; b.fuse = 0; b.mesh.visible = true; }
   jaeger?.skill?.reset?.();
   city?.restore(); citySplit = false;
@@ -663,6 +668,7 @@ const setMap = async id => {
       city = await loadCity({ onProgress: (text, k) => { button.textContent = `◈ ${text.replace('…', '')} ${Math.round(k * 100)}%`; } });
       scene.add(city.group);
       city.state.onCollapse = ({ x, y, z, h, r }) => cityCollapse(x, y, z, h, r);
+      city.state.onCollapsing = collapsing;
       await jaeger?.warm?.(renderer, scene, camera).catch(() => {});
     }
   } catch (e) { console.warn('kota tidak dimuat:', e); mapChoice = mapId; syncMapButtons(); button.textContent = label; mapBusy = false; return false; }
@@ -673,6 +679,7 @@ const setMap = async id => {
   for (const part of desertParts) part.visible = id === 'desert';
   if (city) city.group.visible = id === 'city';
   SKY.morning.value = id === 'city' ? 1 : 0; // langit pagi cerah hanya di kota
+  FX.k = id === 'city' ? 10 : 1;
   setLimit(id === 'city' ? Math.max(city.half.x, city.half.z) - 60 : 280); // irisan persegi panjang: batas simetris terpanjang, tepi sempit dijaga city.resolve
   scene.fog.density = id === 'city' ? 0.00075 : DESERT_FOG; camera.far = id === 'city' ? 6000 : 1200; camera.updateProjectionMatrix();
   Object.assign(car, id === 'city' ? { x: city.spawn.x, z: city.spawn.z, heading: city.spawn.heading } : { x: 0, z: 0, heading: 0 }, { speed: 0, vy: 0, airborne: false });
@@ -686,8 +693,23 @@ const setMap = async id => {
 const cityCollapse = (x, y, z, h, r) => {
   const away = camera.position.distanceTo(P.set(x, y + h * 0.3, z));
   const big = Math.min(1, h / 250);
-  for (let i = 0, n = Math.floor(10 + 40 * big); i < n; i++) { const a = Math.random() * 6.28, sp = rnd(8, 30 + h * 0.15); dust.emit(P.set(x + Math.cos(a) * r * 0.6, y + rnd(0, Math.min(h, 80)), z + Math.sin(a) * r * 0.6), W.set(Math.cos(a) * sp, rnd(2, 14), Math.sin(a) * sp), rnd(2.5, 5.5), rnd(18, 40 + h * 0.3), 0.5, y); }
+  if (away < 3000) for (let i = 0, n = Math.floor(18 + 70 * big); i < n; i++) { // letusan debu awal: cincin yang melebar di kaki gedung
+    const a = Math.random() * 6.28, sp = rnd(10, 38 + h * 0.12);
+    cdust.emit(P.set(x + Math.cos(a) * r * 0.7, y + rnd(0, 3), z + Math.sin(a) * r * 0.7), W.set(Math.cos(a) * sp, rnd(2, 12), Math.sin(a) * sp), rnd(4, 8), rnd(9, 22) * (0.5 + big), 0.55, y);
+  }
   audio?.boom?.(away); shock = Math.min(1.2, shock + big * 80 / (60 + away));
+};
+// selama runtuh: debu keluar dari kaki gedung dan dari garis patahan yang turun (dibatasi per frame agar ratusan gedung tidak membanjiri)
+let dustBudget = 0;
+const collapsing = ({ x, y, z, h, r, k, front, dt }) => {
+  if (dustBudget <= 0) return;
+  const dist = Math.hypot(camera.position.x - x, camera.position.z - z); if (dist > 3200) return;
+  const s = Math.min(2, 0.4 + h / 160), lod = dist < 900 ? 1 : 0.35;
+  for (let n = Math.floor(dt * (30 + h * 0.5) * lod + Math.random()); n > 0 && dustBudget > 0; n--, dustBudget--) {
+    const a = Math.random() * 6.28, sp = rnd(5, 20) * (0.6 + k * 0.6);
+    cdust.emit(P.set(x + Math.cos(a) * r * rnd(0.4, 1), y + rnd(0, 2), z + Math.sin(a) * r * rnd(0.4, 1)), W.set(Math.cos(a) * sp, rnd(1, 7), Math.sin(a) * sp), rnd(3.5, 7), rnd(6, 14) * s, 0.5, y);
+    if (n % 2) cdust.emit(P.set(x + Math.cos(a) * r * rnd(0.2, 0.9), y + front, z + Math.sin(a) * r * rnd(0.2, 0.9)), W.set(Math.cos(a) * sp * 0.5, rnd(-2, 6), Math.sin(a) * sp * 0.5), rnd(2.5, 5), rnd(8, 18) * s, 0.55, y);
+  }
 };
 
 // ---- menu pilih karakter (gaya referensi): pilih kartu, Mulai / klik dua kali / Enter masuk ke game; Esc atau tombol kiri atas kembali ----
@@ -823,6 +845,7 @@ let follow = 0, first = true, travelled = 0, time = 0, due = { drift: 0, motes: 
 renderer.setAnimationLoop(() => {
   if (!selectEl.hidden && !load.isConnected) return; // menu terbuka: dunia di belakangnya tidak dihitung dan tidak digambar sama sekali
   const elapsed = clock.getDelta();
+  dustBudget = 140;
   slow = Math.max(0, slow - elapsed); // gerak lambat sesaat saat petir Zeus menghantam
   const pace = slow > 0 ? 0.25 : 1, dt = Math.min(elapsed, 0.05) * pace;
   time += dt;
@@ -836,10 +859,10 @@ renderer.setAnimationLoop(() => {
   step(car, ctl, dt);
   car.x = THREE.MathUtils.clamp(car.x + push.x * dt, -LIMIT, LIMIT); // terdorong gelombang kejut
   car.z = THREE.MathUtils.clamp(car.z + push.z * dt, -LIMIT, LIMIT);
-  if (mapId === 'city' && !wreck.active && !car.airborne) { // gedung menahan truk; tabrakan cepat merusak dinding dan memperlambat
+  if (mapId === 'city' && !wreck.active) { // gedung menahan truk (juga saat melayang rendah); tabrakan cepat merusak dinding dan memperlambat
     const hitAt = { x: car.x, z: car.z };
     const fx = Math.sin(car.heading), fz = Math.cos(car.heading); let hit = false; // badan truk ±4 m: periksa moncong dan buritan, bukan hanya tengahnya
-    for (const o of [0, 3.6, -3.6]) { const q = { x: hitAt.x + fx * o, z: hitAt.z + fz * o }; if (city.resolve(q, 2.4)) { hitAt.x = q.x - fx * o; hitAt.z = q.z - fz * o; hit = true; } }
+    for (const o of [0, 3.6, -3.6]) { const q = { x: hitAt.x + fx * o, z: hitAt.z + fz * o }; if (city.resolve(q, 2.4, car.airborne ? car.y + 1.5 : undefined)) { hitAt.x = q.x - fx * o; hitAt.z = q.z - fz * o; hit = true; } }
     if (hit) { if (Math.abs(car.speed) > 12) { city.damage(car.x, car.z, 28, 0.35); shock = Math.max(shock, 0.5); audio?.thud?.(4); } car.x = hitAt.x; car.z = hitAt.z; car.speed *= 0.35; }
   }
   push.x *= Math.exp(-0.9 * dt); push.z *= Math.exp(-0.9 * dt);
@@ -955,6 +978,7 @@ renderer.setAnimationLoop(() => {
   for (const f of Object.values(fighters)) if (f !== jaeger) f.update(dt, {}, time);
   jaeger?.update(dt, jaeger.active && !watching ? input : {}, time);
   stepDrone(d, piloting && !watching && !droneWreck.active ? input : {}, dt, Math.max(ground2, waterAt(d.x, d.z)), car);
+  if (mapId === 'city' && !d.landed) { const q = { x: d.x, z: d.z }; if (city.resolve(q, 1.6, d.y)) { d.x = q.x; d.z = q.z; d.vx *= 0.25; d.vz *= 0.25; } } // drone menabrak gedung, bisa lewat di atas atap
   drone.position.set(d.x, d.y, d.z);
   drone.rotation.set(d.pitch, d.heading, d.roll);
   if (droneWreck.active) {
@@ -1013,8 +1037,8 @@ renderer.setAnimationLoop(() => {
   first = false;
   // adegan Zeus: kamera pindah ke belakang truk dan mendongak ke wajahnya, apa pun arah truk
   if (storm.cinema > 0.001) {
-    zeusCam.set(focus.x - zeus.root.position.x, 0, focus.z - zeus.root.position.z).normalize().multiplyScalar(22).add(focus);
-    zeusCam.y = Math.max(focus.y + 6, heightAt(zeusCam.x, zeusCam.z) + 3, waterAt(zeusCam.x, zeusCam.z) + 3);
+    zeusCam.set(focus.x - zeus.root.position.x, 0, focus.z - zeus.root.position.z).normalize().multiplyScalar(22 * zeus.k).add(focus);
+    zeusCam.y = Math.max(focus.y + 6 * zeus.k, heightAt(zeusCam.x, zeusCam.z) + 3, waterAt(zeusCam.x, zeusCam.z) + 3);
     camera.position.lerp(zeusCam, storm.cinema);
     camera.getWorldDirection(W).multiplyScalar(30).add(camera.position);
     zeusLook.set(zeus.root.position.x, zeus.focusY, zeus.root.position.z);
@@ -1079,9 +1103,9 @@ renderer.setAnimationLoop(() => {
   }
   for (let i = waves.length - 1; i >= 0; i--) { // gelombang tepukan Abhaya
     const w = waves[i];
-    w.previous = w.radius; w.radius += 420 * dt;
+    w.previous = w.radius; w.radius += 420 * dt * FX.k;
     hurlAll(w.x, w.z, p => { const r = Math.hypot(p.x - w.x, p.z - w.z) || 0.1; return r > w.previous && r <= w.radius ? r : 0; }, w.power);
-    if (w.radius > 600) waves.splice(i, 1);
+    if (w.radius > 600 * FX.k) waves.splice(i, 1);
   }
   nukePass.enabled = nukes.some(n => n.active);
   blast.intensity = nuke.glow;
@@ -1095,9 +1119,9 @@ renderer.setAnimationLoop(() => {
     cityTick -= dt;
     if (cityTick <= 0) {
       cityTick = 0.2;
-      if (tornado.age !== null && tornado.power > 0.2) city.damage(tornado.x, tornado.z, 260, 1.5 * tornado.power, { away: false });
+      if (tornado.age !== null && tornado.power > 0.2) city.damage(tornado.x, tornado.z, 260 * tornado.k, 1.5 * tornado.power, { away: false });
       const qs = quake.state;
-      if (qs.amp > 0.1) { city.damageLine(qs.x - qs.dx * qs.reach, qs.z - qs.dz * qs.reach, qs.x + qs.dx * qs.reach, qs.z + qs.dz * qs.reach, 110, 1.3 * qs.amp + 1.6 * qs.open); city.damage(subject.x, subject.z, 600, 0.4 * qs.amp, { away: false }); }
+      if (qs.amp > 0.1) { city.damageLine(qs.x - qs.dx * qs.reach * qs.k, qs.z - qs.dz * qs.reach * qs.k, qs.x + qs.dx * qs.reach * qs.k, qs.z + qs.dz * qs.reach * qs.k, 110 * qs.k, 1.3 * qs.amp + 1.6 * qs.open); city.damage(subject.x, subject.z, 600 * qs.k, 0.4 * qs.amp, { away: false }); }
     }
     if (planet.broken && !citySplit) { citySplit = true; city.collapseAll(); }
   }
@@ -1124,11 +1148,11 @@ renderer.setAnimationLoop(() => {
     if (!car.airborne && Math.random() < dt * 4 * quake.shake) { sway.pitchV += rnd(-3, 3); sway.rollV += rnd(-2.5, 2.5); }
     if (!car.airborne && quake.chaos > 0.5 && Math.random() < dt * 0.6) { car.airborne = true; car.y = truck.position.y; car.vy = rnd(3, 7); } // tanah menyentak truk ke udara
   }
-  if (tornado.power) shock = Math.max(shock, calm ? 0 : tornado.power * Math.max(0, 1 - Math.hypot(tornado.x - car.x, tornado.z - car.z) / 140));
+  if (tornado.power) shock = Math.max(shock, calm ? 0 : tornado.power * Math.max(0, 1 - Math.hypot(tornado.x - car.x, tornado.z - car.z) / (140 * tornado.k)));
   if (planet.power && !planet.rewind && planet.T < PLANET.hit) shock = Math.max(shock, calm ? 0 : 1.8 * (planet.T / PLANET.hit) ** 3);
   planetFlash *= Math.exp(-2.8 * dt);
   zeusFlash *= Math.exp(-6 * elapsed);
-  const gusts = Math.max(tornado.power * Math.max(0.25, 1 - Math.hypot(tornado.x - camera.position.x, tornado.z - camera.position.z) / 260), storm.power * 0.45);
+  const gusts = Math.max(tornado.power * Math.max(0.25, 1 - Math.hypot(tornado.x - camera.position.x, tornado.z - camera.position.z) / (260 * tornado.k)), storm.power * 0.45);
   audio?.ambience(gusts, storm.power, Math.max(quake.shake * 1.3, planet.rewind || planet.T > PLANET.hit ? 0 : planet.T / PLANET.hit));
 
   // seluruh pencahayaan mengikuti matahari
@@ -1162,6 +1186,7 @@ renderer.setAnimationLoop(() => {
   const heaven = abhaya.stage?.sky ?? 0;
   SKY.doom.value = doom;
   SKY.time.value = time;
+  BLAST.blastK.value = FX.k;
   if (nuke.active) {
     BLAST.blastOrigin.value.copy(nuke.origin);
     BLAST.blastAge.value = nuke.age;
@@ -1209,10 +1234,10 @@ renderer.setAnimationLoop(() => {
   audio?.update(car.speed, !!(ctl.up || ctl.down), boost, !!car.airborne, !car.airborne && heightAt(car.x, car.z) < waterAt(car.x, car.z));
   audio?.drone(rpm, camera.position.distanceTo(drone.position));
   const text = jag
-    ? `${jaeger.name} · ${{ stand: jaeger.aim > 0.3 ? 'membidik' : 'siap', brace: 'mengumpulkan tenaga', launch: 'LEPAS LANDAS', fly: jaeger.charge > 0.3 ? 'mengumpulkan tenaga' : jaeger.boost > 0.5 ? 'TURBO' : 'terbang', land: 'mendarat', touch: 'mendarat', rag: 'TERPENTAL', getup: 'bangkit' }[jaeger.mode]} · tinggi ${Math.max(0, jaeger.y - heightAt(jaeger.x, jaeger.z)).toFixed(0)} m · ${Math.round(Math.hypot(jaeger.vx, jaeger.vy, jaeger.vz) * 3.6)} km/j\n${jaeger.mode === 'stand' ? (jaeger.skill?.busy ? (jaeger.skill.hud() || `KAMEHAMEHA · ${{ charge: 'ka-me-ha-me…', fire: 'HAAA!', end: 'selesai', idle: '' }[jaeger.skill.phase]} · lepas 1: tembak · Spasi (1 masih ditahan): perbesar`) : 'W/S: jalan · Shift: lari · A/D: belok · Spasi: lepas landas · Klik: tembak · Ctrl: skill')  : 'W/S: maju/mundur · A/D: putar · Spasi/X: naik/turun · Shift: turbo · X dekat tanah: mendarat'} · Q/E/drag: kamera · 1-6: bencana · R: pulihkan`
+    ? `${jaeger.name} · ${{ stand: jaeger.aim > 0.3 ? 'membidik' : 'siap', brace: 'mengumpulkan tenaga', launch: 'LEPAS LANDAS', fly: jaeger.charge > 0.3 ? 'mengumpulkan tenaga' : jaeger.boost > 0.5 ? 'TURBO' : 'terbang', land: 'mendarat', touch: 'mendarat', rag: 'TERPENTAL', getup: 'bangkit' }[jaeger.mode]} · tinggi ${Math.max(0, jaeger.y - heightAt(jaeger.x, jaeger.z)).toFixed(0)} m · ${Math.round(Math.hypot(jaeger.vx, jaeger.vy, jaeger.vz) * 3.6)} km/j\n${jaeger.mode === 'stand' ? (jaeger.skill?.busy ? (jaeger.skill.hud() || `KAMEHAMEHA · ${{ charge: 'ka-me-ha-me…', fire: 'HAAA!', end: 'selesai', idle: '' }[jaeger.skill.phase]} · lepas 1: tembak · Spasi (1 masih ditahan): perbesar`) : 'W/S: jalan · Shift: lari · A/D: belok · Spasi: lepas landas · Klik: tembak · Ctrl: skill')  : 'W/S: maju/mundur · A/D: putar · Spasi/X: naik/turun · Shift: turbo · X dekat tanah: mendarat'} · Q/E/klik kanan+geser: kamera · 1-6: bencana · R: pulihkan`
     : piloting
-    ? `DRONE · tinggi ${Math.max(0, d.y - ground2 - DRONE.skid).toFixed(0)} m · ${Math.round(Math.hypot(d.vx, d.vz) * 3.6)} km/j · jarak ${Math.hypot(d.x - car.x, d.z - car.z).toFixed(0)} m · baterai ${Math.ceil(d.battery)}%${d.rth ? ' · PULANG OTOMATIS' : d.battery <= DRONE.lowBattery ? ' · BATERAI LEMAH' : ''}\nSpasi/X: naik/turun · W/S: maju/mundur · A/D: putar · Z/C: geser · Shift: sport · R: pulang · F: kamera FPV · Q/E/drag: lihat · Klik: roket · G: nuklir · 1-6: bencana · bidik matahari!`
-    : `TRUK · ${Math.round(speed * 3.6)} km/j\nWASD: setir · Spasi: rem · Shift: NOS · Shift+Spasi: terbang · Q/E/drag: kamera · Klik: roket · G: nuklir · 1-6: bencana · R: pulihkan · bidik matahari!`;
+    ? `DRONE · tinggi ${Math.max(0, d.y - ground2 - DRONE.skid).toFixed(0)} m · ${Math.round(Math.hypot(d.vx, d.vz) * 3.6)} km/j · jarak ${Math.hypot(d.x - car.x, d.z - car.z).toFixed(0)} m · baterai ${Math.ceil(d.battery)}%${d.rth ? ' · PULANG OTOMATIS' : d.battery <= DRONE.lowBattery ? ' · BATERAI LEMAH' : ''}\nSpasi/X: naik/turun · W/S: maju/mundur · A/D: putar · Z/C: geser · Shift: sport · R: pulang · F: kamera FPV · Q/E/klik kanan+geser: lihat · Klik: roket · G: nuklir · 1-6: bencana · bidik matahari!`
+    : `TRUK · ${Math.round(speed * 3.6)} km/j\nWASD: setir · Spasi: rem · Shift: NOS · Shift+Spasi: terbang · Q/E/klik kanan+geser: kamera · Klik: roket · G: nuklir · 1-6: bencana · R: pulihkan · bidik matahari!`;
   const shown = handheld.matches ? text.split('\n')[0] : text; // di HP daftar tombol keyboard tidak perlu
   if (hud.textContent !== shown) hud.textContent = shown;
   document.body.classList.toggle('busy', !!(jag && jaeger.skill?.busy)); // tombol skill meredup selama skill berjalan
@@ -1222,7 +1247,7 @@ renderer.setAnimationLoop(() => {
   screenPass.enabled = screenState.chroma + screenState.vignette + screenState.lines + (screenState.dim ?? 0) + screenState.wave.w > 0.002;
   renderer.info.reset();
   // langit sudah jadi galaksi: tanpa kabut dan tanpa sinar matahari
-  scene.fog.density = 0.0038 * (mapId === 'city' ? 0.2 : 1) * (1 - planet.space) * (1 - 0.65 * heaven); // kota: kabut tipis supaya gedung jauh tetap terlihat
+  scene.fog.density = 0.0038 * (mapId === 'city' ? 0.3 : 1) * (1 - planet.space) * (1 - 0.65 * heaven); // kota: kabut tipis supaya gedung jauh tetap terlihat
   sunPass.enabled = planet.space < 0.3;
   document.body.classList.toggle('space', planet.space > 0.5);
   document.body.classList.toggle('rewind', planet.rewind);

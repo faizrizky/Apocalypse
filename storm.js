@@ -1,7 +1,7 @@
 // Hujan badai: 7000 garis hujan digerakkan GPU, petir bercabang, kilatan, dan guntur yang tertunda jarak.
 import * as THREE from 'three';
 import { SKY, BLAST } from './atmosphere.js';
-import { envelope, DISASTERS, ZEUS, floodDepth, zeusState } from './drive.js';
+import { envelope, DISASTERS, ZEUS, floodDepth, zeusState, FX } from './drive.js';
 import { jagged, ribbon, makeBoltMesh } from './lightning.js';
 import { makeFlood } from './flood.js';
 
@@ -45,25 +45,25 @@ export function makeStorm({ scene, heightAt, spray, onStrike, calm, zeus, onCue 
   const self = { age: null, power: 0, waterY: null, cinema: 0, closeUp: 0 };
 
   const strike = (player, camera) => {
-    const near = Math.random() < 0.35, r = near ? rnd(18, 50) : rnd(60, 220);
+    const k = FX.k, near = Math.random() < 0.35, r = (near ? rnd(18, 50) : rnd(60, 220)) * k;
     // kebanyakan menyambar di dalam pandangan, sisanya di mana saja
     camera.getWorldDirection(V);
     const a = Math.atan2(V.x, V.z) + (Math.random() < 0.8 ? rnd(-0.5, 0.5) : rnd(-3.14, 3.14));
     const hit = new THREE.Vector3(player.x + Math.sin(a) * r, 0, player.z + Math.cos(a) * r);
     hit.y = heightAt(hit.x, hit.z);
-    const top = hit.clone().add(new THREE.Vector3(rnd(-50, 50), rnd(130, 190), rnd(-50, 50)));
-    const main = jagged(top, hit, 22, 6), out = [];
-    ribbon(main, 0.6 + r * 0.007, camera, out);
+    const top = hit.clone().add(new THREE.Vector3(rnd(-50, 50) * k, rnd(130, 190) * k, rnd(-50, 50) * k));
+    const main = jagged(top, hit, 22 * k, 6), out = [];
+    ribbon(main, 0.6 * k + r * 0.007, camera, out);
     for (let i = 0; i < 6; i++) { // cabang
       const from = main[Math.floor(rnd(4, main.length - 12))];
-      ribbon(jagged(from, from.clone().add(new THREE.Vector3(rnd(-35, 35), rnd(-45, -8), rnd(-35, 35))), 9, 4), 0.13 + r * 0.0015, camera, out);
+      ribbon(jagged(from, from.clone().add(new THREE.Vector3(rnd(-35, 35) * k, rnd(-45, -8) * k, rnd(-35, 35) * k)), 9 * k, 4), 0.13 * k + r * 0.0015, camera, out);
     }
     const bolt = bolts[next++ % bolts.length];
     bolt.mesh.set(out);
     bolt.age = 0;
     SKY.bolt.value = calm ? 0.2 : 1;
     onStrike(hit, camera.position.distanceTo(hit));
-    for (let i = 0; i < 40; i++) spray.emit(hit, V.set(rnd(-12, 12), rnd(4, 20), rnd(-12, 12)), rnd(0.4, 1), rnd(0.1, 0.35), 1, hit.y);
+    for (let i = 0; i < 40; i++) spray.emit(hit, V.set(rnd(-12, 12) * k, rnd(4, 20) * k, rnd(-12, 12) * k), rnd(0.4, 1), rnd(0.1, 0.35) * k, 1, hit.y);
   };
 
   self.start = (player, heading) => {
@@ -100,7 +100,7 @@ export function makeStorm({ scene, heightAt, spray, onStrike, calm, zeus, onCue 
     self.cinema = THREE.MathUtils.smoothstep(self.age, 0.5, ZEUS.rise + 0.5) * (1 - THREE.MathUtils.smoothstep(self.age, ZEUS.gone, ZEUS.gone + 4));
     self.closeUp = zeusState(self.age).roar; // saat meraung kamera mendekat ke wajahnya
     const depth = floodDepth(self.age);
-    self.waterY = depth > -3.9 ? base + depth : null;
+    self.waterY = depth > -3.9 ? base + depth * FX.k : null;
     flood.set(self.waterY, self.power, time);
     self.power = envelope(self.age, DISASTERS.storm);
     uniforms.time.value = time;

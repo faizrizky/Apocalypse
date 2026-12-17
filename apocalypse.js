@@ -1,7 +1,7 @@
 // Akibat ledakan di seluruh peta: kebakaran, hujan abu dan bara, dan meteor puing yang berjatuhan.
 import * as THREE from 'three';
 import { makeParticles } from './fx.js';
-import { shockRadius } from './drive.js';
+import { shockRadius, FX } from './drive.js';
 import { WATER_Y } from './world.js';
 
 const rnd = THREE.MathUtils.randFloat;
@@ -18,9 +18,9 @@ export function makeApocalypse({ scene, heightAt, weapons }) {
   return {
     ignite(origin) { // titik api tersebar, lebih rapat di dekat pusat
       fires = Array.from({ length: 46 }, () => {
-        const a = Math.random() * 6.28, r = 25 + 190 * Math.random() ** 1.3;
+        const a = Math.random() * 6.28, r = (25 + 190 * Math.random() ** 1.3) * FX.k;
         const x = origin.x + Math.cos(a) * r, z = origin.z + Math.sin(a) * r;
-        return { x, z, y: heightAt(x, z), starts: r / shockRadius(1) + rnd(0.1, 1.5), size: rnd(1.5, 4.5) };
+        return { x, z, y: heightAt(x, z), starts: r / shockRadius(1) + rnd(0.1, 1.5), size: rnd(1.5, 4.5) * Math.max(1, FX.k * 0.4) };
       }).filter(f => f.y > WATER_Y);
       due.meteor = -2; // jeda sebelum puing pertama jatuh
     },

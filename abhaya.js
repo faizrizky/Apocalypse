@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildHand } from './hand.js';
 import { makeParticles, puff } from './fx.js';
 import { SKY, SUN_DIR } from './atmosphere.js';
-import { ABHAYA, DISASTERS, abhayaStage, envelope } from './drive.js';
+import { ABHAYA, DISASTERS, abhayaStage, envelope, FX } from './drive.js';
 
 const rnd = THREE.MathUtils.randFloat;
 const { smoothstep, lerp } = THREE.MathUtils;
@@ -292,21 +292,21 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
     return f < 0.12 ? 1 : f < 0.7 ? (1 - (f - 0.12) / 0.58) ** 3 : f < 0.82 ? 0 : ease3((f - 0.82) / 0.18);
   };
   const aim = { x: 0, z: 0, yaw: 0 }, nextAim = { x: 0, z: 0, yaw: 0 };
-  const pick = (o, first) => { o.x = first ? site.x : site.x + rnd(-120, 120); o.z = first ? site.z : site.z + rnd(-120, 120); o.yaw = first ? 0 : rnd(-0.7, 0.7); };
+  const pick = (o, first) => { o.x = first ? site.x : site.x + rnd(-120, 120) * K; o.z = first ? site.z : site.z + rnd(-120, 120) * K; o.yaw = first ? 0 : rnd(-0.7, 0.7); };
   const ringAt = [-9, -9, -9], ringXZ = [[0, 0], [0, 0], [0, 0]];
   let slamK = -1, flash = 0;
   const slam = (age, k) => {
     const ry = Math.atan2(-away.x, -away.z) + aim.yaw, ground = heightAt(aim.x, aim.z);
-    stamp(aim.x, aim.z, ry, HAND);
-    for (let n = 0; n < 14; n++) shatter(aim.x + rnd(-50, 50), heightAt(aim.x, aim.z), aim.z + rnd(-50, 50), 60, 0, 0);
+    stamp(aim.x, aim.z, ry, HAND * K);
+    for (let n = 0; n < 14; n++) shatter(aim.x + rnd(-50, 50) * K, heightAt(aim.x, aim.z), aim.z + rnd(-50, 50) * K, 60 * K, 0, 0);
     for (let n = 0; n < 240; n++) { // dinding debu ke segala arah + semburan pasir tinggi
-      const a = Math.random() * 6.28, d = rnd(0, 70), sp = rnd(30, 95);
-      P.set(aim.x + Math.sin(ry) * 45 + Math.cos(a) * d, 0, aim.z + Math.cos(ry) * 45 + Math.sin(a) * d); P.y = heightAt(P.x, P.z);
-      dust.emit(P, V.set(Math.cos(a) * sp, rnd(2, 14), Math.sin(a) * sp), rnd(3, 6), rnd(9, 20), 0.5, P.y - 4);
-      if (n % 2) dust.emit(P, V.set(rnd(-14, 14), rnd(60, 260), rnd(-14, 14)), rnd(4, 9), rnd(16, 40), 0.4, P.y - 4);
+      const a = Math.random() * 6.28, d = rnd(0, 70) * K, sp = rnd(30, 95) * K;
+      P.set(aim.x + Math.sin(ry) * 45 * K + Math.cos(a) * d, 0, aim.z + Math.cos(ry) * 45 * K + Math.sin(a) * d); P.y = heightAt(P.x, P.z);
+      dust.emit(P, V.set(Math.cos(a) * sp, rnd(2, 14) * K, Math.sin(a) * sp), rnd(3, 6), rnd(9, 20) * K, 0.5, P.y - 4);
+      if (n % 2) dust.emit(P, V.set(rnd(-14, 14) * K, rnd(60, 260) * K, rnd(-14, 14) * K), rnd(4, 9), rnd(16, 40) * K, 0.4, P.y - 4);
       if (n % 5 === 0) ember.emit(P, V.set(rnd(-40, 40), rnd(30, 90), rnd(-40, 40)), rnd(1, 2.4), rnd(1, 2.5), 0.5, P.y - 4);
     }
-    for (let n = 0; n < 3; n++) { const a = Math.random() * 6.28, r = rnd(40, 150); weapons.explode(P.set(aim.x + Math.cos(a) * r, 0, aim.z + Math.sin(a) * r).setY(heightAt(aim.x + Math.cos(a) * r, aim.z + Math.sin(a) * r)), rnd(1.5, 2.6)); }
+    for (let n = 0; n < 3; n++) { const a = Math.random() * 6.28, r = rnd(40, 150) * K; weapons.explode(P.set(aim.x + Math.cos(a) * r, 0, aim.z + Math.sin(a) * r).setY(heightAt(aim.x + Math.cos(a) * r, aim.z + Math.sin(a) * r)), rnd(1.5, 2.6)); }
     ringAt[k % 3] = age; ringXZ[k % 3] = [aim.x, aim.z];
     Object.assign(blasts[blastN++ % 4], { t0: age, x: aim.x, y: ground, z: aim.z });
     flash += 30000;
@@ -315,17 +315,18 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
 
   const player = new THREE.Vector3(), site = new THREE.Vector3(), tower = new THREE.Vector3(), P = new THREE.Vector3(), V = new THREE.Vector3(), Q = new THREE.Vector3(), look = new THREE.Vector3(), cam = new THREE.Vector3();
   const self = { age: null, power: 0, cinema: 0, site, stage: null };
+  let K = 1; // skala bencana, terkunci saat mulai (kota 10x)
   let pending = false, cloudY = 0, dustDue = 0, flightDue = 0, moteDue = 0, theme = null;
 
   self.start = (at, loadedHeading) => {
     if (self.age !== null || pending) return;
-    pending = true;
+    pending = true; K = FX.k; hand.scale.setScalar(HAND * K); statue.scale.setScalar(K); clouds.mesh.scale.setScalar(K);
     player.set(at.x, heightAt(at.x, at.z), at.z);
-    site.copy(player).addScaledVector(away, HAND_AWAY);
+    site.copy(player).addScaledVector(away, HAND_AWAY * K);
     site.y = heightAt(site.x, site.z);
-    tower.copy(player).addScaledVector(away, STATUE_AWAY);
+    tower.copy(player).addScaledVector(away, STATUE_AWAY * K);
     tower.y = heightAt(tower.x, tower.z);
-    cloudY = player.y + CLOUD;
+    cloudY = player.y + CLOUD * K;
     Promise.all([loadStatue(), preload?.()]).then(() => { pending = false; self.age = 0; self.power = 0; slamK = -1; pick(aim, true); pick(nextAim); printN = 0; for (const p of prints) p.visible = false; onCue('start'); }).catch(e => { pending = false; loading = null; console.warn('Abhaya Mudra gagal dimuat, coba lagi:', e); }); // gagal muat tidak boleh membuat tombol 6 mati selamanya
   };
   // pemanasan di latar belakang: unduh patung dan musik, unggah tekstur satu per frame, kompilasi shader tanpa menahan frame
@@ -367,19 +368,19 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
 
     // patung: naik dari balik awan, bersinar, lalu lebur
     statue.visible = s.statue > 0.001 && s.dissolve < 0.999;
-    statue.position.copy(tower).setY(cloudY - 0.25 * STATUE - (1 - s.statue) * 190);
+    statue.position.copy(tower).setY(cloudY - (0.25 * STATUE + (1 - s.statue) * 190) * K);
     statue.rotation.y = Math.atan2(-away.x, -away.z);
     statueUniforms.uGlow.value = s.glow;
     statueUniforms.uDissolve.value = s.dissolve;
     statueUniforms.uCut.value = cloudY;
     statueUniforms.uTime.value = time;
     halo.visible = statue.visible;
-    halo.position.copy(statue.position).addScaledVector(away, 30).setY(statue.position.y + 3.4 * STATUE);
-    halo.scale.setScalar(110 + 150 * s.glow + 30 * Math.sin(time * 1.3));
+    halo.position.copy(statue.position).addScaledVector(away, 30 * K).setY(statue.position.y + 3.4 * STATUE * K);
+    halo.scale.setScalar((110 + 150 * s.glow + 30 * Math.sin(time * 1.3)) * K);
     halo.material.opacity = 0.12 + 0.4 * s.glow;
     if (s.dissolve > 0 && s.dissolve < 1 && statue.visible) for (moteDue += dt * 900 * s.dissolve; moteDue >= 1; moteDue--) { // butiran cahaya naik dari patung
-      P.copy(statue.position).add(V.set(rnd(-70, 70), rnd(10, 160), rnd(-60, 60)).applyAxisAngle(THREE.Object3D.DEFAULT_UP, statue.rotation.y));
-      motes.emit(P, V.set(rnd(-4, 4), rnd(10, 38), rnd(-4, 4)), rnd(2.5, 5), rnd(1.5, 4.5), 0.8, -1e3);
+      P.copy(statue.position).add(V.set(rnd(-70, 70) * K, rnd(10, 160) * K, rnd(-60, 60) * K).applyAxisAngle(THREE.Object3D.DEFAULT_UP, statue.rotation.y));
+      motes.emit(P, V.set(rnd(-4, 4) * K, rnd(10, 38) * K, rnd(-4, 4) * K), rnd(2.5, 5), rnd(1.5, 4.5) * K, 0.8, -1e3);
     }
 
     // tangan: terbentuk dari serpihan yang terbang masuk, tenggelam di akhir
@@ -389,31 +390,31 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
     const move = u < 0 || age > LAST ? 0 : smoothstep(f, 0.25, 0.78);
     const hx = lerp(aim.x, nextAim.x, move), hz = lerp(aim.z, nextAim.z, move), yaw = lerp(aim.yaw, nextAim.yaw, move);
     const shake = age < ABHAYA.burst ? wind * Math.sin(time * 55) * 0.6 : 0;
-    hand.position.set(hx, heightAt(hx, hz) + lerp(0.4 * HAND + 60 * wind + shake, 0.15 * HAND, d), hz);
+    hand.position.set(hx, heightAt(hx, hz) + lerp(0.4 * HAND + 60 * wind + shake, 0.15 * HAND, d) * K, hz);
     hand.rotation.set(lerp(-0.3 * wind, Math.PI / 2, d), Math.atan2(-away.x, -away.z) + yaw, 0, 'YXZ'); // telapak ke pemain, lalu menghantam ke bawah
     if (age >= ABHAYA.burst && age <= LAST) while (slamK < Math.floor(u)) { slamK++; aim.x = nextAim.x; aim.z = nextAim.z; aim.yaw = nextAim.yaw; if (slamK === 0) { pick(aim, true); } pick(nextAim); slam(age, slamK); }
     uniforms.uBuild.value = s.build;
     uniforms.uSink.value = s.sink;
     uniforms.uForge.value = s.forge;
     uniforms.uTime.value = time;
-    glowLight.position.set(site.x, site.y + 70, site.z);
+    glowLight.position.set(site.x, site.y + 70 * K, site.z);
     for (const b of blasts) {
       const t = age - b.t0, on = t >= 0 && t < 2.4;
       b.fire.visible = on && t < 1.8; b.dome.visible = on; b.pillar.visible = on && t < 1.5;
       if (!on) continue;
-      b.fire.position.set(b.x, b.y + 35, b.z); b.fire.scale.setScalar(12 + 70 * (1 - Math.exp(-t * 4)) + rnd(-2, 2)); b.fire.material.opacity = 0.55 * Math.max(0, 1 - t / 1.2) ** 2;
-      const r = Math.max(1, t * 460); b.dome.position.set(b.x, b.y, b.z); b.dome.scale.setScalar(r); b.dome.material.opacity = 0.1 * Math.max(0, 1 - t / 2.4) ** 1.5;
-      const w = 18 + t * 14; b.pillar.position.set(b.x, b.y + 420, b.z); b.pillar.scale.set(w, 840, w); b.pillar.material.opacity = Math.max(0, 1 - t / 1.2) ** 2 * 0.35;
+      b.fire.position.set(b.x, b.y + 35 * K, b.z); b.fire.scale.setScalar((12 + 70 * (1 - Math.exp(-t * 4)) + rnd(-2, 2)) * K); b.fire.material.opacity = 0.55 * Math.max(0, 1 - t / 1.2) ** 2;
+      const r = Math.max(1, t * 460 * K); b.dome.position.set(b.x, b.y, b.z); b.dome.scale.setScalar(r); b.dome.material.opacity = 0.1 * Math.max(0, 1 - t / 2.4) ** 1.5;
+      const w = (18 + t * 14) * K; b.pillar.position.set(b.x, b.y + 420 * K, b.z); b.pillar.scale.set(w, 840 * K, w); b.pillar.material.opacity = Math.max(0, 1 - t / 1.2) ** 2 * 0.35;
     }
-    glowLight.intensity = 5000 * s.forge * (1 + 0.15 * Math.sin(time * 3)) + flash;
+    glowLight.intensity = 5000 * K * s.forge * (1 + 0.15 * Math.sin(time * 3)) + flash;
     flash *= Math.exp(-dt * 6);
 
     // debu dan percikan saat serpihan menghantam tanah di sekitar tangan
     if (s.build > 0.02 && s.build < 1 && s.sink === 0) for (dustDue += dt * (8 + 60 * s.build); dustDue >= 1; dustDue--) {
-      const a = Math.random() * 6.28, r = rnd(0, 70);
+      const a = Math.random() * 6.28, r = rnd(0, 70) * K;
       P.set(site.x + Math.cos(a) * r, 0, site.z + Math.sin(a) * r);
       P.y = heightAt(P.x, P.z);
-      dust.emit(P, V.set(rnd(-6, 6), rnd(6, 26), rnd(-6, 6)), rnd(2, 4.5), rnd(3, 9), 0.5, P.y - 6);
+      dust.emit(P, V.set(rnd(-6, 6) * K, rnd(6, 26) * K, rnd(-6, 6) * K), rnd(2, 4.5), rnd(3, 9) * K, 0.5, P.y - 6);
       if (Math.random() < 0.12) ember.emit(P, V.set(rnd(-8, 8), rnd(10, 36), rnd(-8, 8)), rnd(1.2, 2.6), rnd(0.5, 1.4), 0.45, P.y - 4);
     }
     debris(dt);
@@ -421,7 +422,7 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
       const t = age - ringAt[i];
       ring.visible = t > 0 && t < 3.5;
       ring.position.set(ringXZ[i][0], heightAt(ringXZ[i][0], ringXZ[i][1]) + 1, ringXZ[i][1]);
-      ring.scale.setScalar(Math.max(1, t * 170));
+      ring.scale.setScalar(Math.max(1, t * 170 * K));
       ring.material.opacity = Math.max(0, 1 - t / 3.5) ** 2;
     });
         motes.update(time); ember.update(time);
@@ -435,10 +436,10 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
     if (self.age === null || self.cinema <= 0) return;
     const age = self.age, toHand = smoothstep(age, ABHAYA.fade - 4, ABHAYA.build + 2), pull = smoothstep(age, ABHAYA.burst - 1, ABHAYA.burst + 5);
     if (anchor.distanceToSquared(truck.position) > 1e4 || age < 1) anchor.copy(truck.position); else anchor.lerp(truck.position, 0.035); // pemain bisa terpental: kamera mengikuti pelan
-    cam.copy(anchor).addScaledVector(away, -(18 + 30 * pull));
-    cam.y = Math.max(anchor.y + 8 + 8 * pull, heightAt(cam.x, cam.z) + 4);
-    look.copy(tower).setY(cloudY + 78);
-    look.lerp(V.copy(site).setY(site.y + lerp(60, 14, pull)), toHand); // setelah tepukan pertama tatapan turun supaya yang terpental ikut terlihat
+    cam.copy(anchor).addScaledVector(away, -(18 + 30 * pull) * K);
+    cam.y = Math.max(anchor.y + (8 + 8 * pull) * K, heightAt(cam.x, cam.z) + 4);
+    look.copy(tower).setY(cloudY + 78 * K);
+    look.lerp(V.copy(site).setY(site.y + lerp(60, 14, pull) * K), toHand); // setelah tepukan pertama tatapan turun supaya yang terpental ikut terlihat
     camera.getWorldDirection(Q).multiplyScalar(40).add(camera.position);
     camera.position.lerp(cam, self.cinema);
     camera.lookAt(Q.lerp(look, self.cinema));

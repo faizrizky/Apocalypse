@@ -7,7 +7,7 @@ import { BONES, bone, bindSkin } from './zeus-rig.js';
 import { jagged, ribbon, makeBoltMesh } from './lightning.js';
 import { makeParticles, puff } from './fx.js';
 import { SKY } from './atmosphere.js';
-import { zeusState, ZEUS } from './drive.js';
+import { zeusState, ZEUS, FX } from './drive.js';
 
 const rnd = THREE.MathUtils.randFloat;
 const SCALE = 27; // tinggi ±98 m, yang tampak hanya pinggang ke atas
@@ -259,21 +259,21 @@ export async function makeZeus({ scene, url }) {
     if (!s.hit) { // tiba: ledakan listrik
       s.hit = true; s.age = s.time; s.redraw = 0;
       s.done?.(s.to);
-      for (let i = 0; i < 90 * s.size; i++) sparks.emit(s.to, W.set(rnd(-34, 34), rnd(8, 46), rnd(-34, 34)), rnd(0.6, 1.8), rnd(0.15, 0.8), 1, s.to.y - 4);
+      for (let i = 0; i < Math.min(90 * s.size, 300); i++) sparks.emit(s.to, W.set(rnd(-34, 34) * self.k, rnd(8, 46) * self.k, rnd(-34, 34) * self.k), rnd(0.6, 1.8), rnd(0.15, 0.8) * self.k, 1, s.to.y - 4);
     }
     const after = s.age - s.time, fade = 1 - THREE.MathUtils.smoothstep(after, 0.35, 0.8), ringK = after / 1.3;
     s.strike.visible = after < 0.8;
     if (s.strike.visible && (s.redraw -= dt) <= 0) {
       s.redraw = 0.07;
       const out = [];
-      for (let i = 0; i < 9 * s.size + 3; i++) { // akar petir menyambar ke segala arah dari titik hantam
+      for (let i = 0; i < Math.min(9 * s.size + 3, 30); i++) { // akar petir menyambar ke segala arah dari titik hantam
         const a = Math.random() * 6.28, r = rnd(8, 34) * s.size;
         ribbon(jagged(s.to.clone().setY(s.to.y + 0.3), s.to.clone().add(W.set(Math.cos(a) * r, i % 3 ? 0.4 : rnd(12, 46) * s.size, Math.sin(a) * r)), 6 * s.size, 5), 0.24 * s.size, camera, out);
       }
       s.strike.set(out);
     }
     s.strike.material.opacity = fade;
-    if (fade > 0) SKY.bolt.value = Math.max(SKY.bolt.value, fade * 0.3 * s.size);
+    if (fade > 0) SKY.bolt.value = Math.max(SKY.bolt.value, fade * 0.3 * Math.min(s.size, 3));
     s.ring.visible = ringK < 1;
     s.ring.position.copy(s.to).setY(s.to.y + 0.8);
     s.ring.scale.setScalar(3 + 62 * s.size * (1 - (1 - Math.min(ringK, 1)) ** 3));
@@ -282,12 +282,14 @@ export async function makeZeus({ scene, url }) {
   };
 
   const self = {
-    root, head: new THREE.Vector3(), focusY: 0,
+    root, head: new THREE.Vector3(), focusY: 0, k: 1,
     start(player, heading, heightAt) {
-      home.set(player.x + Math.sin(heading) * 86, 0, player.z + Math.cos(heading) * 86);
-      cloudY = heightAt(home.x, home.z) + CLOUD;
-      self.focusY = cloudY + 12;
-      home.y = cloudY - WAIST * SCALE;
+      const k = self.k = FX.k; // skala terkunci saat mulai (kota 10x)
+      root.scale.setScalar(SCALE * k); clouds.mesh.scale.setScalar(k);
+      home.set(player.x + Math.sin(heading) * 86 * k, 0, player.z + Math.cos(heading) * 86 * k);
+      cloudY = heightAt(home.x, home.z) + CLOUD * k;
+      self.focusY = cloudY + 12 * k;
+      home.y = cloudY - WAIST * SCALE * k;
       root.position.copy(home);
       root.rotation.y = heading + Math.PI; // menghadap pemain
       clouds.mesh.position.set(home.x, cloudY, home.z);
@@ -305,8 +307,8 @@ export async function makeZeus({ scene, url }) {
       free.slice(0, 6).forEach((s, i) => {
         s.from.copy(hand);
         s.to.copy(target);
-        if (i) { s.to.x += rnd(-34, 34); s.to.z += rnd(-34, 34); s.to.y = heightAt(s.to.x, s.to.z); }
-        Object.assign(s, { age: 0, wait: i ? 0.08 * i + rnd(0, 0.15) : 0, time: i ? rnd(1.1, 1.5) : 1.35, size: i ? rnd(0.3, 0.45) : 1, done: i ? null : done, hit: false, live: true, redraw: 0 });
+        if (i) { s.to.x += rnd(-34, 34) * self.k; s.to.z += rnd(-34, 34) * self.k; s.to.y = heightAt(s.to.x, s.to.z); }
+        Object.assign(s, { age: 0, wait: i ? 0.08 * i + rnd(0, 0.15) : 0, time: i ? rnd(1.1, 1.5) : 1.35, size: (i ? rnd(0.3, 0.45) : 1) * self.k, done: i ? null : done, hit: false, live: true, redraw: 0 });
       });
     },
     update(dt, time, age, camera) {
@@ -327,7 +329,7 @@ export async function makeZeus({ scene, url }) {
       glow.uTime.value = time;
       glow.uRage.value = s.rage;
       glow.uRoar.value = Math.max(s.roar, s.swing * 0.8); // mulut terbuka saat meraung dan melempar
-      root.position.y = home.y - 1.95 * SCALE * (1 - s.rise); // muncul dari balik awan
+      root.position.y = home.y - 1.95 * SCALE * self.k * (1 - s.rise); // muncul dari balik awan
 
       // napas, dada memutar mengikuti ayunan, kepala menunduk murka
       const breathe = Math.sin(time * 1.7) * 0.02, shake = s.roar * 0.035;

@@ -146,10 +146,12 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
         vB = vec4(rel, aU, sty, rnd); vD = dm;
         float c = dm.r, k = c * c * (3. - 2. * c);
         vec2 qk = quake(bi.xy);
-        float ang = dm.g * 6.2831853, tilt = k * (1. - k) * (.5 + rnd);
-        transformed.y = bi.z + rel * mix(1., .05 + .07 * rnd, k) + qk.x;
-        transformed.xz += vec2(cos(ang), sin(ang)) * rel * tilt * .6 + vec2(sin(uTime * 41. + aId), cos(uTime * 37. + aId * 1.3)) * dm.a * .7 * min(rel, 12.) / 12.;
-        transformed.xz = bi.xy + (transformed.xz - bi.xy) * (1. + .3 * k);`);
+        // runtuh bersusun: garis patahan turun dari atap makin cepat (c^1,7); lantai di atasnya sudah menjadi puing (partikel dan serpihan di luar shader)
+        float Hh = bi.w, Rb = Hh * (.04 + .05 * rnd), Fr = Rb + (Hh - Rb) * (1. - pow(c, 1.7)), relC = min(rel, Fr);
+        float ang = dm.g * 6.2831853, tilt = k * (1. - k) * (.4 + rnd) * smoothstep(0., Fr + 1., relC);
+        transformed.y = bi.z + relC + qk.x;
+        transformed.xz += vec2(cos(ang), sin(ang)) * relC * tilt * .55 + vec2(sin(uTime * 41. + aId), cos(uTime * 37. + aId * 1.3)) * dm.a * .7 * min(relC, 12.) / 12.;
+        transformed.xz = bi.xy + (transformed.xz - bi.xy) * (1. + .12 * k * smoothstep(0., Fr + 1., relC));`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec4 vB; varying vec4 vD; uniform float uTime;')
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -164,7 +166,7 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.06, .08, .1), vec3(.22, .3, .36), vB.w) * (abs(vB.z - 2.) < .5 ? 1.4 : 1.), win * (vB.z > 3.5 ? .3 : .85));
         }
         float cc = vD.r, kk = cc * cc * (3. - 2. * cc);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .27, .25) * (.7 + .6 * vB.w), smoothstep(.12, .6, kk));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .27, .25) * (.7 + .6 * vB.w), smoothstep(.25, 1., kk) * .55);
         diffuseColor.rgb *= 1. - .85 * vD.b;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .12, win * (1. - kk));')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(2.6, .5, .08) * vD.b * smoothstep(.3, .9, kk) * (.4 + .6 * fract(sin(dot(vec2(vB.y * .7, vB.x * .9 + uTime * 3.), vec2(12.9, 78.2))) * 43758.5));');
@@ -369,6 +371,43 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
     const len = Math.hypot(bx_ - ax, bz_ - az), n = Math.max(1, Math.ceil(len / (r * 0.8)));
     for (let k = 0; k <= n; k++) damage(ax + (bx_ - ax) * k / n, az + (bz_ - az) * k / n, r, power, { delay: () => 0 });
   };
+  // ---- serpihan beton: kolam 6000 balok yang jatuh, memantul, dan diam sebagai puing; dipancarkan dari garis patahan yang turun ----
+  const NCH = 6000, chunks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), NCH);
+  chunks.frustumCulled = false; chunks.castShadow = false; chunks.count = 0; group.add(chunks);
+  const CP = new Float32Array(NCH * 6), CS = new Float32Array(NCH * 3), CR = new Float32Array(NCH * 6), CA = new Uint8Array(NCH); // pos+vel, ukuran, sudut+putaran, aktif(1)/diam(2)
+  let cNext = 0; const cD = new THREE.Object3D(), cC = new THREE.Color(), cE = new THREE.Euler();
+  const spawnChunk = (x, y, z, vx, vy, vz, sx, sy, sz, shade) => {
+    const n = cNext++ % NCH, a = n * 6; chunks.count = Math.max(chunks.count, n + 1);
+    CP.set([x, y, z, vx, vy, vz], a); CS.set([sx, sy, sz], n * 3); CR.set([Math.random() * 6, Math.random() * 6, Math.random() * 6, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8], a); CA[n] = 1;
+    chunks.setColorAt(n, cC.setRGB(shade * 0.62, shade * 0.58, shade * 0.52)); if (chunks.instanceColor) chunks.instanceColor.needsUpdate = true;
+  };
+  const stepChunks = dt => {
+    if (!chunks.count) return; let any = false;
+    for (let n = 0; n < chunks.count; n++) {
+      if (CA[n] !== 1) continue; any = true; const a = n * 6;
+      CP[a + 4] -= 26 * dt; CP[a] += CP[a + 3] * dt; CP[a + 1] += CP[a + 4] * dt; CP[a + 2] += CP[a + 5] * dt;
+      CR[a] += CR[a + 3] * dt; CR[a + 1] += CR[a + 4] * dt; CR[a + 2] += CR[a + 5] * dt;
+      const g = ground(CP[a], CP[a + 2]), half = Math.min(CS[n * 3 + 1], CS[n * 3]) * 0.5;
+      if (CP[a + 1] < g + half) {
+        CP[a + 1] = g + half;
+        if (CP[a + 4] < 0) { CP[a + 4] *= -0.26; CP[a + 3] *= 0.72; CP[a + 5] *= 0.72; for (let k = 3; k < 6; k++) CR[a + k] *= 0.55; }
+        if (Math.abs(CP[a + 4]) < 2.5 && Math.hypot(CP[a + 3], CP[a + 5]) < 2) CA[n] = 2; // diam jadi puing
+      }
+      cD.position.set(CP[a], CP[a + 1], CP[a + 2]); cD.rotation.set(CR[a], CR[a + 1], CR[a + 2]); cD.scale.set(CS[n * 3], CS[n * 3 + 1], CS[n * 3 + 2]); cD.updateMatrix(); chunks.setMatrixAt(n, cD.matrix);
+    }
+    if (any) chunks.instanceMatrix.needsUpdate = true;
+  };
+  const shardAcc = new Float32Array(N);
+  const emitFall = (i, dt, c) => { // dari garis patahan: serpihan beton dan pelat lantai
+    const H = B.h[i] * K, s = Math.sin(i * 12.9898) * 43758.5453, rr = s - Math.floor(s), Rb = H * (0.04 + 0.05 * rr), F = Rb + (H - Rb) * (1 - Math.pow(c, 1.7));
+    const total = clamp(H * 0.9, 24, 260), dur = 1.3 + H / 22; shardAcc[i] += total * dt / dur; let n = Math.floor(shardAcc[i]); shardAcc[i] -= n;
+    const col = PAL[bstyle[i]][Math.floor(hash(i) * 4) % 4], shade = (col[0] + col[1] + col[2]) / 3 * (0.8 + Math.random() * 0.5) + 0.12;
+    for (; n > 0; n--) {
+      const a = Math.random() * 6.2832, rad = brad[i] * Math.sqrt(Math.random()) * 0.9, sp = 2 + Math.random() * 9 * (0.5 + c), sz = (0.5 + Math.random() * 1.7) * K * 0.5, slab = Math.random() < 0.3;
+      spawnChunk(bx[i] + Math.cos(a) * rad, bbase[i] + F * (0.88 + Math.random() * 0.12), bz[i] + Math.sin(a) * rad, Math.cos(a) * sp, Math.random() * 5 - 2, Math.sin(a) * sp, sz * (slab ? 2.4 : 1), sz * (slab ? 0.35 : 0.5 + Math.random()), sz * (slab ? 2 : 1), shade);
+    }
+    return F;
+  };
   let cullTick = 0; const fwd = new THREE.Vector3();
   const update = (dt, time, camera) => {
     uTime.value = time;
@@ -377,13 +416,15 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
       if (cur[i] < tgt[i]) {
         const before = cur[i], rate = 1 / (1.3 + B.h[i] * K / 22);
         cur[i] = Math.min(tgt[i], cur[i] + rate * dt); burn[i] = Math.min(1, burn[i] + dt * 0.5);
-        if (before < 0.04 && cur[i] >= 0.04) state.onCollapse?.({ i, x: bx[i], y: bbase[i], z: bz[i], h: B.h[i], r: brad[i] });
+        if (before < 0.04 && cur[i] >= 0.04) state.onCollapse?.({ i, x: bx[i], y: bbase[i], z: bz[i], h: B.h[i] * K, r: brad[i] });
+        const F = emitFall(i, dt, cur[i]); state.onCollapsing?.({ x: bx[i], y: bbase[i], z: bz[i], h: B.h[i] * K, r: brad[i], k: cur[i], front: F, dt });
         dirty = true;
       }
       shake[i] = Math.max(0, shake[i] - dt * 0.35);
       if (cur[i] >= tgt[i] && shake[i] <= 0 && burn[i] < 0.02) live.delete(i); else if (cur[i] >= tgt[i] && cur[i] > 0.99) shake[i] = 0;
       dirty = true;
     }
+    stepChunks(dt);
     if (dirty) {
       for (const i of live) { dmgData[i * 4] = cur[i] * 255; dmgData[i * 4 + 1] = lean[i] * 255; dmgData[i * 4 + 2] = burn[i] * 255; dmgData[i * 4 + 3] = shake[i] * 255; }
       tDmg.needsUpdate = true; dirty = live.size > 0;
@@ -403,7 +444,7 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
       }
     }
   };
-  const restore = () => { cur.fill(0); tgt.fill(0); burn.fill(0); shake.fill(0); delay.fill(0); live.clear(); dmgData.fill(0); tDmg.needsUpdate = true; dirty = false; };
+  const restore = () => { CA.fill(0); chunks.count = 0; cNext = 0; shardAcc.fill(0); cur.fill(0); tgt.fill(0); burn.fill(0); shake.fill(0); delay.fill(0); live.clear(); dmgData.fill(0); tDmg.needsUpdate = true; dirty = false; };
   const collapseAll = (power = 2) => { for (let i = 0; i < N; i++) { tgt[i] = 1; delay[i] = hash(i) * 6; lean[i] = hash(i + 5); live.add(i); } void power; };
 
   // ---- tabrakan: titik/lingkaran terhadap denah gedung yang masih berdiri ----
@@ -418,24 +459,27 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
     const ax = wx(BR.c[k]), az = wz(BR.c[k + 1]), bx = wx(BR.c[k + 2]), bz = wz(BR.c[k + 3]), n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
     for (let j = 0; j <= n; j++) addOb(ax + (bx - ax) * j / n, az + (bz - az) * j / n, 0.5);
   } }
-  const pushOut = (p, r) => {
-    let moved = false; const cx = Math.floor(p.x / OC), cz = Math.floor(p.z / OC);
+  const pushOut = (p, r, y) => {
+    let moved = false; if (y !== undefined && y - r > 14 * K) return false; /* rintangan jalan (pohon, tiang, pagar) lebih rendah dari ini */ const cx = Math.floor(p.x / OC), cz = Math.floor(p.z / OC);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = obs.get((cx + a) * 4096 + cz + b); if (!l) continue;
       for (let i = 0; i < l.length; i += 3) { const dx = p.x - l[i], dz = p.z - l[i + 1], d = Math.hypot(dx, dz), m = r + l[i + 2]; if (d < m) { const ux = d > 1e-4 ? dx / d : 1, uz = d > 1e-4 ? dz / d : 0; p.x = l[i] + ux * m; p.z = l[i + 1] + uz * m; moved = true; } } }
     return moved;
   };
   // dorong p ({x, z}) keluar dari gedung dan rintangan bila terlalu dekat (r = jari-jari benda); true kalau bergeser
-  const resolve = (p, r) => {
-    let moved = pushOut(p, r); const lx = W / 2 + 400; if (Math.abs(p.x) > lx) { p.x = Math.sign(p.x) * lx; moved = true; } // dinding tak terlihat di tepi peta (dunia persegi, irisan data persegi panjang)
+  // tinggi puncak gedung i sekarang (mengikuti garis patahan yang turun saat runtuh, sama dengan shader)
+  const topOf = i => { const H = B.h[i] * K, s = Math.sin(i * 12.9898) * 43758.5453, Rb = H * (0.04 + 0.05 * (s - Math.floor(s))); return bbase[i] + 0.3 + Rb + (H - Rb) * (1 - Math.pow(cur[i], 1.7)); };
+  // y (opsional) = tinggi benda: gedung yang puncaknya di bawah y tidak menahan (terbang di atas atap)
+  const resolve = (p, r, y) => {
+    let moved = pushOut(p, r, y); const lx = W / 2 + 400; if (Math.abs(p.x) > lx) { p.x = Math.sign(p.x) * lx; moved = true; } // dinding tak terlihat di tepi peta (dunia persegi, irisan data persegi panjang)
     near(p.x, p.z, r + 4, i => {
-      if (cur[i] >= 0.5) return;
+      if (cur[i] >= 0.85 || (y !== undefined && y - r > topOf(i))) return;
       const ring = rings[i]; let best = Infinity, nx = 0, nz = 0, px_ = 0, pz_ = 0;
       for (let a = 0, b = ring.length - 2; a < ring.length; b = a, a += 2) {
         const ax = ring[b], az = ring[b + 1], ex = ring[a] - ax, ez = ring[a + 1] - az, l2 = ex * ex + ez * ez || 1e-6, t = clamp(((p.x - ax) * ex + (p.z - az) * ez) / l2, 0, 1), qx = ax + ex * t, qz = az + ez * t, d = Math.hypot(p.x - qx, p.z - qz);
         if (d < best) { best = d; px_ = qx; pz_ = qz; const l = Math.sqrt(l2); nx = ez / l; nz = -ex / l; }
       }
       const inn = inside(i, p.x, p.z);
-      if (inn) { p.x = px_ + nx * (r + 0.05); p.z = pz_ + nz * (r + 0.05); moved = true; }
+      if (inn) { if (nx * (px_ - bx[i]) + nz * (pz_ - bz[i]) < 0) { nx = -nx; nz = -nz; } p.x = px_ + nx * (r + 0.05); p.z = pz_ + nz * (r + 0.05); moved = true; } // arah keluar = menjauhi pusat gedung, apa pun arah lilitan denahnya
       else if (best < r) { const l = Math.hypot(p.x - px_, p.z - pz_) || 1; p.x = px_ + (p.x - px_) / l * (r + 0.02); p.z = pz_ + (p.z - pz_) / l * (r + 0.02); moved = true; }
     });
     return moved;
@@ -444,7 +488,7 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
   // tinggi atap gedung yang masih berdiri di titik ini (-Infinity kalau tidak ada); dipakai peluru dan sinar supaya mengenai gedung
   const roofAt = (x, z) => {
     let top = -Infinity;
-    near(x, z, 2, i => { if (inside(i, x, z)) { const c = cur[i], k = c * c * (3 - 2 * c); top = Math.max(top, bbase[i] + 0.3 + B.h[i] * K * (1 + (0.05 + 0.07 * hash(i) - 1) * k)); } });
+    near(x, z, 2, i => { if (inside(i, x, z)) { if (cur[i] < 0.985) top = Math.max(top, topOf(i)); } });
     return top;
   };
 

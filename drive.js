@@ -3,16 +3,20 @@ export let LIMIT = 280; // setengah lebar area main; peta lain (kota) memakai ba
 export const setLimit = v => { LIMIT = v; };
 
 export const TOP = 23, BOOST_TOP = 45, CEILING = 40; // m/s, m/s, m
+// skala efek bencana dan batas terbang: 1 di gurun, 10 di kota (bencana 10x lebih besar, langit lebih tinggi)
+export const FX = { k: 1 };
 
 // ketinggian truk: naik selama Shift+Spasi, jatuh dengan gravitasi. Mengembalikan kecepatan benturan saat mendarat.
 export function fly(car, input, ground, dt) {
   const thrust = input.boost && input.brake;
   if (!car.airborne && !thrust) { car.y = ground; car.vy = 0; return 0; }
   if (!car.airborne) { car.airborne = true; car.y = ground; car.vy = 6; }
-  car.vy += (thrust ? 14 : -18) * dt;
-  if (thrust) car.vy = Math.min(car.vy, 14);
+  const lift = FX.k > 1 ? 3 : 1; // kota: tanjakan 3x lebih cepat supaya ketinggian 600 m terjangkau
+  car.vy += (thrust ? 14 * lift : -18) * dt;
+  if (thrust) car.vy = Math.min(car.vy, 14 * lift);
   car.y += car.vy * dt;
-  if (car.y > ground + CEILING) { car.y = ground + CEILING; car.vy = Math.min(car.vy, 0); }
+  const top = CEILING * (FX.k > 1 ? 15 : 1);
+  if (car.y > ground + top) { car.y = ground + top; car.vy = Math.min(car.vy, 0); }
   if (car.y > ground || car.vy > 0) return 0;
   const impact = -car.vy;
   car.airborne = false; car.y = ground; car.vy = 0;
@@ -83,12 +87,12 @@ export function stepDrone(d, input, dt, ground, home) {
   const s = Math.sin(d.heading), c = Math.cos(d.heading), ease = 1 - Math.exp(-2.5 * dt);
   d.vx += ((s * fwd - c * side) * top - d.vx) * ease;
   d.vz += ((c * fwd + s * side) * top - d.vz) * ease;
-  d.vy += (lift * DRONE.climb - d.vy) * (1 - Math.exp(-4 * dt));
+  d.vy += (lift * DRONE.climb * (FX.k > 1 ? 4 : 1) - d.vy) * (1 - Math.exp(-4 * dt));
   if (d.landed && lift <= 0) { d.vx = d.vy = d.vz = 0; }
   d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
   d.x = Math.max(-LIMIT, Math.min(LIMIT, d.x));
   d.z = Math.max(-LIMIT, Math.min(LIMIT, d.z));
-  d.y = Math.min(d.y, floor + DRONE.ceiling);
+  d.y = Math.min(d.y, floor + DRONE.ceiling * (FX.k > 1 ? 10 : 1));
   d.landed = d.y <= floor + 0.01 && d.vy <= 0;
   if (d.y <= floor) { d.y = floor; d.vy = Math.max(0, d.vy); }
   if (d.landed) d.rth = false;
@@ -123,7 +127,7 @@ export function aimPoint(origin, dir, heightAt, targets, range = 250) {
 
 // ---- ledakan jamur ----
 export const NUKE_LIFE = 45, SURGE_RADIUS = 320, SHOCK_SPEED = 130; // detik, m, m/s
-export const shockRadius = age => age * SHOCK_SPEED;
+export const shockRadius = age => age * SHOCK_SPEED * FX.k;
 const ramp = (x, a, b) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // seberapa "kiamat" dunia saat ini (0..1): langit merah, abu, api
 export const doomLevel = age => ramp(age, 0, 2.5) * (1 - ramp(age, NUKE_LIFE * 0.65, NUKE_LIFE));
@@ -206,7 +210,12 @@ export const envelope = (age, duration) => soft(age, 0, 3) * (1 - soft(age, dura
 // q = { time, amp, open, reach, x, z, dx, dz }: gelombang tanah + jurang raksasa di sepanjang (dx, dz)
 // yang merambat sejauh reach meter ke dua arah; sisi seberang terangkat, plus retakan cabang.
 export const CHASM = { depth: 58, half: 20, lift: 12 };
+// q.k = skala bencana: seluruh medan gempa dihitung di ruang yang diperkecil k kali (di sekitar asal retakan), tinggi dikali k lagi
 export function quakeOffset(x, z, q) {
+  const k = q.k || 1;
+  return k === 1 ? quakeRaw(x, z, q) : k * quakeRaw(q.x + (x - q.x) / k, q.z + (z - q.z) / k, q);
+}
+function quakeRaw(x, z, q) {
   if (!q.amp && !q.open) return 0;
   const wave = q.amp * (Math.sin(x * 0.11 + q.time * 9) * Math.cos(z * 0.09 - q.time * 7) * 0.7 + Math.sin((x + z) * 0.05 - q.time * 5) * 1.1);
   const px = x - q.x, pz = z - q.z, u = px * q.dx + pz * q.dz;

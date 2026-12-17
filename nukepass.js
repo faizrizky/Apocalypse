@@ -12,7 +12,7 @@ const CLOUD = `
 precision highp sampler3D;
 uniform sampler3D noise; uniform sampler2D tDepth;
 uniform mat4 projInverse, camWorld; uniform vec3 origin, sunDir;
-uniform float age, day, steps;
+uniform float age, day, steps, S;
 varying vec2 vUv;
 const float SURGE = ${SURGE_RADIUS.toFixed(1)}, LIFE = ${NUKE_LIFE.toFixed(1)};
 float H, R, T, Sr, Ts, Cr, surgeFade, ringFade;
@@ -85,9 +85,9 @@ void main(){
   float k = clamp((age - 1.6) / 6., 0., 1.); Cr = 30. + 110. * k; ringFade = sin(k * 3.14159);
 
   vec4 view = projInverse * vec4(vUv * 2. - 1., 1., 1.);
-  vec3 rd = normalize(mat3(camWorld) * (view.xyz / view.w)), ro = camWorld[3].xyz - origin;
+  vec3 rd = normalize(mat3(camWorld) * (view.xyz / view.w)), ro = (camWorld[3].xyz - origin) / S;
   float depth = texture2D(tDepth, vUv).x, limit = 2000.;
-  if (depth < 1.) { vec4 v = projInverse * vec4(vUv * 2. - 1., depth * 2. - 1., 1.); limit = length(v.xyz / v.w); }
+  if (depth < 1.) { vec4 v = projInverse * vec4(vUv * 2. - 1., depth * 2. - 1., 1.); limit = length(v.xyz / v.w) / S; }
 
   // potong sinar dengan silinder pembungkus
   float outer = max(surgeFade > 0. ? Sr + Ts * 2. : 0., R + T * 2.2), top = H + T * 2.2, bottom = -16.;
@@ -144,7 +144,7 @@ export class NukePass extends Pass {
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       uniforms: {
         noise: { value: noise3D }, tDepth: { value: null }, projInverse: { value: camera.projectionMatrixInverse }, camWorld: { value: camera.matrixWorld },
-        origin: { value: new THREE.Vector3() }, sunDir: { value: SUN_DIR }, age: { value: 0 }, day: SKY.day, steps: { value: 64 }
+        origin: { value: new THREE.Vector3() }, S: { value: 1 }, sunDir: { value: SUN_DIR }, age: { value: 0 }, day: SKY.day, steps: { value: 64 }
       }
     });
     this.mix = new THREE.ShaderMaterial({
@@ -202,14 +202,14 @@ export class NukePass extends Pass {
     this.quad.material = this.cloud;
     for (const n of active) {
       u.origin.value.copy(n.origin);
-      u.age.value = n.age;
+      u.age.value = n.age; u.S.value = n.k;
       this.quad.render(renderer);
     }
     renderer.autoClear = autoClear;
     const m = this.mix.uniforms;
     m.shocks.value.forEach((s, i) => {
       const n = active[i];
-      n ? s.set(n.origin.x, n.origin.y, n.origin.z, n.radius < 900 ? n.radius : 0) : s.set(0, 0, 0, 0);
+      n ? s.set(n.origin.x, n.origin.y, n.origin.z, n.radius < 900 * n.k ? n.radius / n.k : 0) : s.set(0, 0, 0, 0);
     });
     m.tDiffuse.value = readBuffer.texture;
     this.quad.material = this.mix;

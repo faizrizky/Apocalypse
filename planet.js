@@ -3,7 +3,7 @@
 // Semua gerak adalah fungsi murni dari T, jadi mundur cukup dengan mengecilkan T.
 import * as THREE from 'three';
 import { fractured, planetMaterial, milkyWay } from './cosmos.js';
-import { DISASTERS, PLANET, planetTime } from './drive.js';
+import { DISASTERS, PLANET, planetTime, FX } from './drive.js';
 
 const rnd = THREE.MathUtils.randFloat;
 const { smoothstep, lerp, clamp } = THREE.MathUtils;
@@ -111,25 +111,25 @@ export function makePlanet({ scene, heightAt, weapons, ground, world, onCue }) {
   const dummy = new THREE.Object3D(), from = new THREE.Vector3(), to = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Vector3();
   // cinema = 0..1 seberapa kamera diambil alih; space = 0..1 langit sudah jadi galaksi; broken = tanah sudah pecah
   const self = { age: null, T: 0, power: 0, cinema: 0, space: 0, rewind: false, broken: false };
-  let due = 0;
+  let due = 0, k = 1; // k = skala bencana, terkunci saat mulai (kota 10x)
 
   const show = on => { ball.visible = floaters.visible = on; if (!on) slab.mesh.visible = fire.visible = dome.visible = galaxy.visible = false; };
   const ruined = on => { if (self.broken === on) return; self.broken = on; ground.visible = !on; for (const o of world) o.visible = !on; };
 
   self.start = (player, heading) => {
-    self.age = 0; self.T = 0;
+    self.age = 0; self.T = 0; k = self.k = FX.k;
     forward.set(Math.sin(heading), 0, Math.cos(heading));
     eye.set(player.x, heightAt(player.x, player.z) + 7, player.z);
-    contact.copy(eye).addScaledVector(forward, AHEAD);
+    contact.copy(eye).addScaledVector(forward, AHEAD * k);
     contact.y = heightAt(contact.x, contact.z);
-    end.copy(contact).setY(contact.y + RADIUS * 0.55).sub(eye);
+    end.copy(contact).setY(contact.y + RADIUS * k * 0.55).sub(eye);
     start.copy(forward).multiplyScalar(0.8).setY(0.6).normalize();
     slab.uniforms.contact.value.copy(contact);
     galaxy.quaternion.setFromUnitVectors(new THREE.Vector3(-0.35, -0.05, -0.93).normalize(), P.copy(forward).setY(0.45).normalize());
     for (const c of rocks) {
-      const a = Math.random() * 6.28, r = rnd(10, 130);
+      const a = Math.random() * 6.28, r = rnd(10, 130) * k;
       c.x = player.x + Math.cos(a) * r; c.z = player.z + Math.sin(a) * r; c.y = heightAt(c.x, c.z);
-      c.size = 0.3 + Math.random() ** 3 * 3.5; c.rise = rnd(8, 60); c.spin = rnd(-1.2, 1.2); c.delay = rnd(0, 0.3);
+      c.size = (0.3 + Math.random() ** 3 * 3.5) * k; c.rise = rnd(8, 60) * k; c.spin = rnd(-1.2, 1.2); c.delay = rnd(0, 0.3);
     }
     show(true);
     onCue('approach');
@@ -145,9 +145,9 @@ export function makePlanet({ scene, heightAt, weapons, ground, world, onCue }) {
   // seberapa jauh bongkahan di titik (x, z) sudah terbang; dipakai truk dan drone
   self.lift = (x, z, out) => {
     const since = self.age === null ? -1 : self.T - PLANET.hit;
-    const t = Math.max(0, since - Math.hypot(x - contact.x, z - contact.z) / WAVE - 0.25);
+    const t = Math.max(0, since - Math.hypot(x - contact.x, z - contact.z) / (WAVE * k) - 0.25);
     const away = Math.hypot(x - contact.x, z - contact.z) || 1;
-    out.set((x - contact.x) / away * t * 5, (1 - Math.exp(-t * 2.5)) * 9 + t * t * 1.2, (z - contact.z) / away * t * 5);
+    out.set((x - contact.x) / away * t * 5 * k, ((1 - Math.exp(-t * 2.5)) * 9 + t * t * 1.2) * k, (z - contact.z) / away * t * 5 * k);
     return t;
   };
   self.shrink = () => self.age === null ? 1 : 1 - smoothstep(self.T, PLANET.galaxy - 3.5, PLANET.galaxy + 2.5);
@@ -170,11 +170,11 @@ export function makePlanet({ scene, heightAt, weapons, ground, world, onCue }) {
 
     // planet: jarak sebenarnya menyusut pelan; di layar diskalakan supaya tetap di dalam kubah langit
     const near = clamp(T / PLANET.hit, 0, 1), since = T - PLANET.hit;
-    const hitDistance = end.length(), distance = since < 0 ? Math.exp(lerp(Math.log(3200), Math.log(hitDistance), near)) : hitDistance - 34 * (1 - Math.exp(-since / 2));
+    const hitDistance = end.length(), distance = since < 0 ? Math.exp(lerp(Math.log(3200 * k), Math.log(hitDistance), near)) : hitDistance - 34 * k * (1 - Math.exp(-since / 2));
     dir.copy(start).lerp(toward.copy(end).normalize(), smoothstep(near, 0.25, 1)).normalize();
-    const shown = Math.min(distance, FAR);
+    const shown = Math.min(distance, FAR * k);
     ball.position.copy(eye).addScaledVector(dir, shown);
-    ball.scale.setScalar(RADIUS * shown / distance);
+    ball.scale.setScalar(RADIUS * k * shown / distance);
     ball.rotation.set(0, Math.min(T, PLANET.hit) * 0.05, 0);
     ball.updateMatrixWorld();
     hitDir.copy(contact).sub(ball.position).normalize().applyQuaternion(ball.quaternion.clone().invert());
@@ -187,12 +187,12 @@ export function makePlanet({ scene, heightAt, weapons, ground, world, onCue }) {
     // ledakan di titik tabrak
     const after = Math.max(since, 0);
     fire.visible = since > -0.2 && self.space < 1;
-    fire.position.copy(contact).setY(contact.y + 20 + after * 9);
-    fire.scale.setScalar(40 + 230 * (1 - Math.exp(-after * 0.9)));
+    fire.position.copy(contact).setY(contact.y + (20 + after * 9) * k);
+    fire.scale.setScalar((40 + 230 * (1 - Math.exp(-after * 0.9))) * k);
     fire.material.opacity = 0.55 * smoothstep(since, -0.2, 0.05) * Math.exp(-after / 4) * (1 - self.space);
     dome.visible = since > 0 && since < 7;
     dome.position.copy(contact);
-    dome.scale.setScalar(Math.max(1, after * WAVE));
+    dome.scale.setScalar(Math.max(1, after * WAVE * k));
     dome.material.uniforms.strength.value = Math.exp(-after / 2.6) * smoothstep(since, 0, 0.2);
 
     // tanah diganti bongkahan tepat saat menghantam (tertutup kilat)
@@ -216,7 +216,7 @@ export function makePlanet({ scene, heightAt, weapons, ground, world, onCue }) {
     });
     floaters.instanceMatrix.needsUpdate = true;
     if (!self.rewind && T > 11 && T < PLANET.hit) for (due += dt * 7; due >= 1; due--) { // pecahan menghujani gurun
-      const a = Math.random() * 6.28, r = rnd(22, 180);
+      const a = Math.random() * 6.28, r = rnd(22, 180) * k;
       to.set(player.x + Math.cos(a) * r, 0, player.z + Math.sin(a) * r);
       to.y = heightAt(to.x, to.z);
       weapons.meteor(from.copy(to).addScaledVector(dir, rnd(200, 300)).setY(to.y + rnd(130, 220)), to);
@@ -228,16 +228,16 @@ export function makePlanet({ scene, heightAt, weapons, ground, world, onCue }) {
   self.frame = (camera, truck, calm) => {
     if (self.age === null || self.cinema <= 0) return;
     const T = self.T, away = smoothstep(T, PLANET.hit + 0.5, PLANET.hit + 6), gaze = smoothstep(T, PLANET.galaxy - 2, PLANET.galaxy + 4);
-    P.copy(eye).addScaledVector(forward, -16 - 34 * away);
-    P.y = eye.y + 2 + 52 * away;
+    P.copy(eye).addScaledVector(forward, (-16 - 34 * away) * k);
+    P.y = eye.y + (2 + 52 * away) * k;
     // sasaran pandang: planet -> titik tabrak -> truk yang terangkat -> galaksi
-    Q.copy(ball.position).lerp(to.copy(contact).setY(contact.y + 55), smoothstep(T, PLANET.hit - 2, PLANET.hit + 0.5));
-    Q.lerp(to.copy(truck.position).addScaledVector(forward, 45).setY(truck.position.y + 14), away);
-    Q.lerp(to.copy(P).addScaledVector(forward, 100).setY(P.y + 45), gaze);
+    Q.copy(ball.position).lerp(to.copy(contact).setY(contact.y + 55 * k), smoothstep(T, PLANET.hit - 2, PLANET.hit + 0.5));
+    Q.lerp(to.copy(truck.position).addScaledVector(forward, 45 * k).setY(truck.position.y + 14 * k), away);
+    Q.lerp(to.copy(P).addScaledVector(forward, 100 * k).setY(P.y + 45 * k), gaze);
     from.copy(Q).sub(P).normalize();
     from.y = Math.min(from.y, 0.5); // planet tetap di atas, truk tetap di bingkai
     if (T < PLANET.hit - 2) from.y = Math.min(from.y, 0.3);
-    Q.copy(P).addScaledVector(from.normalize(), 40);
+    Q.copy(P).addScaledVector(from.normalize(), 40 * k);
     const jolt = calm || T < PLANET.hit ? 0 : 2.4 * Math.exp(-(T - PLANET.hit) / 2.5) * (1 - gaze);
     camera.getWorldDirection(to).multiplyScalar(40).add(camera.position);
     camera.position.lerp(P, self.cinema);
