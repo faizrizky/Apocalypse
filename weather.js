@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 const hash = n => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
 
-export function makeWeather(scene, half) {
+export function makeWeather(scene, half, home = { x: 0, z: 0 }) { // sel hujan berkeliling di sekitar home (titik mulai), dalam setengah lebar half
   const group = new THREE.Group(); group.name = 'weather'; scene.add(group);
   const curtainMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { uTime: { value: 0 } },
@@ -21,7 +21,7 @@ export function makeWeather(scene, half) {
   for (let i = 0; i < 3; i++) {
     const R = 500 + hash(i + 2) * 500, g = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.8, 1100, 40, 1, true), curtainMat); g.frustumCulled = false; g.renderOrder = 5; group.add(g);
     const cloud = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.4, R * 1.1, 160, 24), new THREE.MeshBasicMaterial({ color: 0x59606b, transparent: true, opacity: 0.32, depthWrite: false, fog: false })); cloud.position.y = 1130; g.add(cloud);
-    cells.push({ g, R, x: (hash(i) - 0.5) * half.x * 1.6, z: (hash(i + 5) - 0.5) * half.z * 1.6, vx: 6 + hash(i + 9) * 6, vz: (hash(i + 11) - 0.5) * 6 });
+    cells.push({ g, R, x: home.x + (hash(i) - 0.5) * half.x * 1.6, z: home.z + (hash(i + 5) - 0.5) * half.z * 1.6, vx: 6 + hash(i + 9) * 6, vz: (hash(i + 11) - 0.5) * 6 });
   }
   const N = 3000, P = new Float32Array(N * 6), rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xaab6c4, transparent: true, opacity: 0.45, depthWrite: false, fog: false }));
   rain.geometry.setAttribute('position', new THREE.BufferAttribute(P, 3)); rain.frustumCulled = false; rain.visible = false; group.add(rain);
@@ -31,7 +31,7 @@ export function makeWeather(scene, half) {
     t += dt; curtainMat.uniforms.uTime.value = t * 0.35;
     const cp = camera.position; let inside = 0;
     for (const c of cells) {
-      c.x += c.vx * dt; c.z += c.vz * dt; if (c.x > half.x) c.x = -half.x; if (c.x < -half.x) c.x = half.x; if (c.z > half.z) c.z = -half.z; if (c.z < -half.z) c.z = half.z;
+      c.x += c.vx * dt; c.z += c.vz * dt; if (c.x > home.x + half.x) c.x = home.x - half.x; if (c.x < home.x - half.x) c.x = home.x + half.x; if (c.z > home.z + half.z) c.z = home.z - half.z; if (c.z < home.z - half.z) c.z = home.z + half.z;
       c.g.position.set(c.x, ground(c.x, c.z) + 520, c.z); const d = Math.hypot(cp.x - c.x, cp.z - c.z); inside = Math.max(inside, THREE.MathUtils.smoothstep(c.R - d, 0, c.R * 0.35));
     }
     intensity += (inside - intensity) * Math.min(1, dt * 2); rain.visible = intensity > 0.02; rain.material.opacity = 0.45 * intensity;

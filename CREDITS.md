@@ -39,3 +39,7 @@ Daftar fitur ini mengikuti yang ada di **JakSim** (alexandephilia, MIT): kendara
 ### LOD fasad gedung
 
 Penyaringan kotak analitik atas jejak piksel untuk jendela, pita lantai, spandrel, dan pilaster di `city.js` (`bldBoxPulse`, `bldMacroBands`, dan rumus fasad di pecahan shader dinding) diadaptasi dari **JakSim** (alexandephilia, MIT, Copyright (c) 2026 0xNihilist): `src/world/buildings/building-albedo.js` dan `building-mat.js`. Pemberitahuan lisensi MIT tetap berlaku untuk bagian itu. Rumus fasad lama buatan sendiri sudah dihapus dan digantikan.
+
+### Data peta tambahan (Overpass)
+
+Petak utara dan Senayan diunduh dari **OpenStreetMap** lewat Overpass API publik (`overpass-api.de`), lisensi [ODbL](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors. Diubah ke format game oleh `scripts/extend-city.mjs` dan digabung ke `assets/city/city.json.gz`. Data itu diambil langsung dari OSM, bukan dari JakSim.

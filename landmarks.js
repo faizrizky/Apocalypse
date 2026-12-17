@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
-const mat = (color, rough = 0.6, metal = 0.05, emissive = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive: emissive ? color : 0x000000, emissiveIntensity: emissive });
-const M = { marble: mat(0xe3d9c2, 0.55), base: mat(0xd6d1c6, 0.7), dark: mat(0x3a3834, 0.8), gold: mat(0xf5c431, 0.25, 0.9, 0.35), bronze: mat(0x5a4630, 0.45, 0.6), stone: mat(0xa7a399, 0.8), water: mat(0x5fa6c0, 0.12, 0.2), red: mat(0xb23b32, 0.7), glass: mat(0x8fb0c4, 0.15, 0.3), steel: mat(0x9aa0a6, 0.4, 0.7) };
+const mat = (color, rough = 0.6, metal = 0.05, emissive = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive: emissive ? color : 0x000000, emissiveIntensity: emissive, fog: false }); // tanpa kabut: tugu setinggi 460 m tidak boleh melebur ke langit pucat
+const M = { marble: mat(0xd6c8a8, 0.55), base: mat(0xd6d1c6, 0.7), dark: mat(0x3a3834, 0.8), gold: mat(0xf5c431, 0.25, 0.9, 0.35), bronze: mat(0x5a4630, 0.45, 0.6), stone: mat(0xa7a399, 0.8), water: mat(0x5fa6c0, 0.12, 0.2), red: mat(0xb23b32, 0.7), glass: mat(0x8fb0c4, 0.15, 0.3), steel: mat(0x9aa0a6, 0.4, 0.7) };
 
 // satu langkah menyusun landmark: m = potongan {geo, mat, x, y, z}; hasil digabung per bahan
 class Parts {
@@ -74,23 +74,46 @@ const katedral = () => {
   return p.build();
 };
 
+const gbk = () => { // Stadion Utama Gelora Bung Karno: mangkuk tribun, cincin atap "Temu Gelang", dan lapangan
+  const p = new Parts(); p.cyl(120, 126, 3, M.stone, 0, 0, 0, 56);
+  p.add(new THREE.CylinderGeometry(118, 96, 34, 56, 1, true), M.base, 0, 20, 0); p.add(new THREE.CylinderGeometry(118, 96, 34, 56, 1, true).scale(0.9, 1, 0.9), M.stone, 0, 20, 0);
+  p.cyl(97, 97, 1, mat(0x4f8a3a, 0.9), 0, 3, 0, 56);                                // lapangan
+  p.add(new THREE.TorusGeometry(108, 7, 6, 56).rotateX(Math.PI / 2), M.marble, 0, 40, 0);   // cincin atap
+  p.add(new THREE.RingGeometry(86, 118, 56).rotateX(-Math.PI / 2), M.marble, 0, 38, 0);
+  for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; p.box(2.4, 38, 2.4, M.steel, Math.cos(a) * 118, 2, Math.sin(a) * 118); }
+  return p.build();
+};
+const nusantara = () => { // Gedung Nusantara (kubah hijau MPR/DPR): alas putih dan atap kulit penyu hijau
+  const p = new Parts(); p.box(130, 3, 130, M.stone, 0, 0, 0); p.box(104, 18, 104, M.marble, 0, 3, 0);
+  p.add(new THREE.SphereGeometry(52, 32, 12, 0, TAU, 0, Math.PI / 2).scale(1, 0.55, 1), mat(0x2f7d46, 0.45, 0.25), 0, 21, 0);
+  p.add(new THREE.SphereGeometry(30, 24, 10, 0, TAU, 0, Math.PI / 2).scale(1, 0.5, 1), mat(0x3b9254, 0.4, 0.25), 0, 40, 0);
+  for (let i = -3; i <= 3; i++) p.box(3, 20, 3, M.base, i * 14, 3, 54);
+  return p.build();
+};
+
 export function makeLandmarks(city, scene) {
   const { wx, wz, names, art, B, ring } = city.net, K = city.K, group = new THREE.Group(); group.name = 'landmarks'; scene.add(group);
   const list = [], v = new THREE.Vector3();
   const centroid = i => { const r = ring(i); let sx = 0, sz = 0; for (let k = 0; k < r.length; k += 2) { sx += r[k]; sz += r[k + 1]; } return [sx / (r.length / 2), sz / (r.length / 2)]; };
-  const addLm = ({ name, x, z, build, size, height, rot = 0, hp = 2.2, scale = K, ob = 'ring' }) => {
-    const g = build(); g.position.set(x, city.heightAt(x, z), z); g.rotation.y = rot; g.scale.setScalar(scale); group.add(g);
-    const lm = { name, g, x, z, y: g.position.y, size: size * scale, H: height * scale, hp, hp0: hp, k: 0, dead: false, free: [], rot };
-    const n = Math.max(8, Math.round(size * scale * 3.14 / 5)); // lingkar rintangan: truk dan karakter tertahan di kaki landmark
-    for (let i = 0; i < n; i++) { const a = i / n * TAU; lm.free.push(city.addObstacle(x + Math.cos(a) * size * scale * 0.5, z + Math.sin(a) * size * scale * 0.5, 2.5)); }
+  const addLm = ({ name, x, z, build, size, height, rot = 0, hp = 2.2, scale = K, hs = 1, ob = 'ring' }) => { // hs: pelebaran mendatar (peta ini membentang 2x mendatar dibanding tinggi)
+    const g = build(); g.position.set(x, city.heightAt(x, z), z); g.rotation.y = rot; g.scale.set(scale * hs, scale, scale * hs); group.add(g);
+    const lm = { name, g, x, z, y: g.position.y, size: size * scale * hs, H: height * scale, hp, hp0: hp, k: 0, dead: false, free: [], rot, hs };
+    const n = Math.max(8, Math.round(size * scale * hs * 3.14 / 5)); // lingkar rintangan: truk dan karakter tertahan di kaki landmark
+    for (let i = 0; i < n; i++) { const a = i / n * TAU; lm.free.push(city.addObstacle(x + Math.cos(a) * size * scale * hs * 0.5, z + Math.sin(a) * size * scale * hs * 0.5, 2.5)); }
     void ob; list.push(lm); return lm;
   };
   const artAt = re => { const a = art.find(t => re.test(t[2])); return a ? [wx(a[0]), wz(a[1])] : null; };
   const nm = names.find(([, n]) => n === 'Monumen Nasional'); // pusat halaman Monas dari denah OSM
   const mp = nm ? centroid(nm[0]) : null;
   if (mp) addLm({ name: 'Monas', x: mp[0], z: mp[1], build: monas, size: 46, height: 132, hp: 6 });
-  { const U = city.net.U, S = (sx, sz) => [wx(sx * U), wz(sz * U)]; // satuan irisan = 2 x meter nyata (Gambir dan Bundaran HI cocok dengan peta nyata dalam ±20 m); Istiqlal dan Katedral ada di luar irisan data (di utara tepi peta)
-    const a = S(841, -2927), b = S(1027, -3111); /* dari koordinat nyata (Istiqlal 6°10′13″S 106°49′51″E, Katedral 6°10′10″S 106°49′54″E) terhadap Monas; tepat sampai kira-kira 50 m */ addLm({ name: 'Masjid Istiqlal', x: a[0], z: a[1], build: istiqlal, size: 150, height: 97, hp: 7 }); addLm({ name: 'Katedral Jakarta', x: b[0], z: b[1], build: katedral, size: 70, height: 66, hp: 4.5 }); }
+  { // letak dari denah OSM sungguhan (data diperluas ke utara dan Senayan); bentuk dibuat sendiri, denah aslinya diratakan di city.js
+    const at = n => { const e = names.find(([, nn]) => nn === n); if (!e) return null; const c = centroid(e[0]), r = ring(e[0]); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < r.length; k += 2) { x0 = Math.min(x0, r[k]); x1 = Math.max(x1, r[k]); z0 = Math.min(z0, r[k + 1]); z1 = Math.max(z1, r[k + 1]); } return { x: c[0], z: c[1], w: x1 - x0, d: z1 - z0 }; };
+    let o;
+    if ((o = at('Masjid Istiqlal'))) addLm({ name: 'Masjid Istiqlal', x: o.x, z: o.z, build: istiqlal, size: 150, height: 97, hp: 7, hs: 2 });
+    if ((o = at('Katedral Jakarta'))) addLm({ name: 'Katedral Jakarta', x: o.x, z: o.z, build: katedral, size: 70, height: 66, hp: 4.5, hs: 2 });
+    if ((o = at('Stadion Utama Gelora Bung Karno'))) addLm({ name: 'Stadion Utama GBK', x: o.x, z: o.z, build: gbk, size: 260, height: 45, hp: 9, hs: 2 });
+    if ((o = at('Gedung Nusantara'))) addLm({ name: 'Gedung Nusantara DPR/MPR', x: o.x, z: o.z, build: nusantara, size: 130, height: 60, hp: 6, hs: 2 });
+  }
   let p;
   if ((p = artAt(/Selamat Datang/))) addLm({ name: 'Monumen Selamat Datang', x: p[0], z: p[1], build: selamatDatang, size: 8, height: 26, hp: 1.6 });
   if ((p = artAt(/Kuda/))) addLm({ name: 'Patung Kuda', x: p[0], z: p[1], build: patungKuda, size: 7, height: 14, hp: 1.4, rot: Math.PI / 2 });
@@ -130,12 +153,12 @@ export function makeLandmarks(city, scene) {
       const d = Math.hypot(l.x - v.x, l.z - v.z); l.g.visible = d - l.size < 3600;
       if (!l.dead || l.k >= 1) continue;
       l.t += dt; const dur = 1.6 + l.H / 55; l.k = Math.min(1, l.t / dur); const c = l.k * l.k * (3 - 2 * l.k), s = 1 - 0.94 * c, base = l.size * 0.12 / K; // tinggi menyusut; sedikit condong dan melebar
-      l.g.scale.set(K * (1 + 0.14 * c), K * s, K * (1 + 0.14 * c)); l.g.rotation.z = Math.sin(l.k * 3.1) * 0.05 * (l.size > 20 * K ? 1 : 2); void base;
+      l.g.scale.set(K * l.hs * (1 + 0.14 * c), K * s, K * l.hs * (1 + 0.14 * c)); l.g.rotation.z = Math.sin(l.k * 3.1) * 0.05 * (l.size > 20 * K ? 1 : 2); void base;
       const front = l.H * s; city.state.onCollapsing?.({ x: l.x, y: l.y, z: l.z, h: l.H, r: l.size * 0.5, k: l.k, front, dt });
       city.debris(l.x, l.y + front, l.z, l.size * 0.45, Math.floor(Math.min(80, l.H * 0.5) * dt / dur * 12 + Math.random()));
     }
   };
   const restore = () => { for (const dc of decos.values()) { dc.t = -1; dc.g.position.y = dc.y0; dc.g.rotation.x = 0; dc.g.scale.setScalar(1); dc.g.visible = true; }
-    for (const l of list) { if (!l.dead && l.hp === l.hp0) continue; const was = l.dead; l.dead = false; l.hp = l.hp0; l.k = 0; l.g.scale.setScalar(K); l.g.rotation.z = 0; if (!was) continue; l.free = []; const n = Math.max(8, Math.round(l.size * 3.14 / 5)); for (let i = 0; i < n; i++) { const a = i / n * TAU; l.free.push(city.addObstacle(l.x + Math.cos(a) * l.size * 0.5, l.z + Math.sin(a) * l.size * 0.5, 2.5)); } } };
+    for (const l of list) { if (!l.dead && l.hp === l.hp0) continue; const was = l.dead; l.dead = false; l.hp = l.hp0; l.k = 0; l.g.scale.set(K * l.hs, K, K * l.hs); l.g.rotation.z = 0; if (!was) continue; l.free = []; const n = Math.max(8, Math.round(l.size * 3.14 / 5)); for (let i = 0; i < n; i++) { const a = i / n * TAU; l.free.push(city.addObstacle(l.x + Math.cos(a) * l.size * 0.5, l.z + Math.sin(a) * l.size * 0.5, 2.5)); } } };
   return { hit, update, restore, list, group, setVisible: vis => { group.visible = vis; } };
 }

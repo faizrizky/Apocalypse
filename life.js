@@ -95,7 +95,7 @@ export function makeLife(city, scene) {
 
   // ---- helikopter ----
   const NH = 4, heliMesh = inst(HELI, NH), rotorMesh = inst(ROTOR, NH, new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0.35, side: THREE.DoubleSide, vertexColors: false }));
-  const helis = []; for (let i = 0; i < NH; i++) helis.push({ cx: (hash(i) - 0.5) * 3000, cz: (hash(i + 9) - 0.5) * 6000, R: 400 + hash(i + 4) * 500, a: hash(i + 2) * 6.28, alt: 260 + hash(i + 6) * 140, w: (0.06 + hash(i + 1) * 0.04) * (i % 2 ? -1 : 1), alive: true, fall: 0, x: 0, y: 0, z: 0 });
+  const helis = []; for (let i = 0; i < NH; i++) helis.push({ cx: city.spawn.x + (hash(i) - 0.5) * 3000, cz: city.spawn.z + (hash(i + 9) - 0.5) * 6000, R: 400 + hash(i + 4) * 500, a: hash(i + 2) * 6.28, alt: 260 + hash(i + 6) * 140, w: (0.06 + hash(i + 1) * 0.04) * (i % 2 ? -1 : 1), alive: true, fall: 0, x: 0, y: 0, z: 0 });
 
   const VS = K * 0.5, PS = K * 0.45, camPos = new THREE.Vector3(); let acc = 0, seedN = 1, rot = 0;
   const paint = (v, k = 1) => { col.setHex(v.kind === 'bus' ? BUSCOL[v.cidx % 3] : v.kind === 'bike' ? CARCOL[(v.cidx + 3) % 8] : CARCOL[v.cidx]).multiplyScalar(k); v.mesh.setColorAt(v.slot, col); };

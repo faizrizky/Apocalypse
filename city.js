@@ -51,7 +51,7 @@ export async function loadCity({ url = './assets/city/city.json.gz', onProgress 
   };
 
   // ---- peta penutup lahan (taman, air, lapangan) dilukis di kanvas 6 m/piksel, dibaca shader tanah ----
-  const PX = 16, LW = Math.ceil(W / PX), LH = Math.ceil(H / PX), canvas = document.createElement('canvas'); canvas.width = LW; canvas.height = LH;
+  const PX = Math.max(16, Math.ceil(Math.max(W, H) / 4000)), LW = Math.ceil(W / PX), LH = Math.ceil(H / PX), canvas = document.createElement('canvas'); canvas.width = LW; canvas.height = LH;
   const g2 = canvas.getContext('2d'), toPx = (x, z) => [(x - X0) / PX, (z - Z0) / PX];
   const LAND = ['rgba(86,112,58,1)', 'rgba(130,126,108,1)', 'rgba(52,82,92,1)', 'rgba(150,144,130,1)'];
   const LU = data.lu, LUC = ['rgba(150,142,128,.5)', 'rgba(166,150,128,.5)', 'rgba(150,150,154,.5)', 'rgba(128,128,132,.55)', 'rgba(112,128,92,.6)', 'rgba(104,128,96,.6)', 'rgba(140,130,118,.5)', 'rgba(120,134,100,.55)', 'rgba(158,146,124,.5)', 'rgba(138,138,134,.5)'];
@@ -101,7 +101,7 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
   diffuseColor.rgb = mix(base, detail, fade * ${atlas ? '1.' : '0.'}); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gR;');
   };
-  const EXTRA = 5600, HALF = Math.max(W, H) / 2 + EXTRA, GX0 = -HALF, GZ0 = -HALF, GW = HALF * 2, GH = HALF * 2; // dataran melewati tepi peta (dunia persegi karena batas permainan simetris)
+  const EXTRA = 5600, GX0 = X0 - EXTRA, GZ0 = Z0 - EXTRA, GW = W + EXTRA * 2, GH = H + EXTRA * 2; // dataran melewati tepi peta; petak dibangun hanya saat kamera mendekat (dunia puluhan kilometer)
   const groundTiles = [], earth = new THREE.Color(0x8c877b), n3 = new THREE.Vector3();
   // petak tanah: simpul tiap 25 m di kejauhan; dekat pemain diganti versi halus (2,5 m) supaya parit Kamehameha, retakan gempa, dan kawah tampak benar
   const FINE = 2.5, FINE_NEAR = 420, FINE_KEEP = 900;
@@ -116,14 +116,17 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeBoundingSphere();
     return geo;
   };
-  for (let tx = 0; tx < Math.ceil(GW / TILE); tx++) for (let tz = 0; tz < Math.ceil(GH / TILE); tz++) {
+  const NTX = Math.ceil(GW / TILE), NTZ = Math.ceil(GH / TILE), tileMap = new Set();
+  const ensureTile = (tx, tz) => {
+    if (tx < 0 || tz < 0 || tx >= NTX || tz >= NTZ || tileMap.has(tx * 100003 + tz)) return false; tileMap.add(tx * 100003 + tz);
     const coarse = groundGeo(tx, tz, STEP), m = new THREE.Mesh(coarse, groundMat); m.receiveShadow = true; m.userData = { tx, tz, coarse, fine: null };
-    group.add(m); groundTiles.push(m);
-  }
+    group.add(m); groundTiles.push(m); return true;
+  };
+  const prefill = (px, pz, r) => { for (let tx = Math.floor((px - r - GX0) / TILE); tx <= Math.floor((px + r - GX0) / TILE); tx++) for (let tz = Math.floor((pz - r - GZ0) / TILE); tz <= Math.floor((pz + r - GZ0) / TILE); tz++) ensureTile(tx, tz); };
   onProgress('Membangun gedung…', 0.3); await frame();
 
   // ---- gedung ----
-  for (const [i, nm] of data.names) if (/^Monumen Nasional$/.test(nm)) data.b.h[i] = 0.3; // blok denah halaman Monas diratakan; Monas sendiri dipasang landmarks.js
+  for (const [i, nm] of data.names) if (/^(Monumen Nasional|Masjid Istiqlal|Katedral Jakarta|Stadion Utama Gelora Bung Karno|Gedung Nusantara)$/.test(nm)) data.b.h[i] = 0.3; // blok denah halaman Monas diratakan; Monas sendiri dipasang landmarks.js
   const B = data.b, N = B.h.length, bx = new Float32Array(N), bz = new Float32Array(N), brad = new Float32Array(N), bbase = new Float32Array(N), bstyle = new Uint8Array(N), rings = new Array(N);
   for (let i = 0; i < N; i++) {
     const r = []; for (let k = B.o[i]; k < B.o[i + 1]; k += 2) r.push(wx(B.c[k]), wz(B.c[k + 1])); rings[i] = r;
@@ -147,7 +150,7 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
       .replace('#include <common>', `#include <common>
         attribute float aId; attribute float aU; uniform sampler2D tBld, tDmg; uniform float uTime; varying vec4 vB; varying vec4 vD; varying float vHt; ${QUAKE_GLSL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        float sty = floor(aId / 32768.); int bid = int(aId - sty * 32768. + .5); ivec2 tc = ivec2(bid & ${DW - 1}, bid >> 8);
+        float sty = floor(aId / 65536.); int bid = int(aId - sty * 65536. + .5); ivec2 tc = ivec2(bid & ${DW - 1}, bid >> 8);
         vec4 bi = texelFetch(tBld, tc, 0), dm = texelFetch(tDmg, tc, 0);
         float rel = transformed.y - bi.z, rnd = fract(sin(float(bid) * 12.9898) * 43758.5453);
         vB = vec4(rel, aU, sty, rnd); vD = dm; vHt = bi.w / ${K.toFixed(2)};
@@ -217,7 +220,7 @@ void bldMacroBands(float H, float yb, float xCoord, float effFloor, vec2 fwUv, f
     let v = 0, t = 0;
     const put = (x, y, z, nx, ny, nz, c, id, u) => { pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z; nor[v * 3] = nx * 127; nor[v * 3 + 1] = ny * 127; nor[v * 3 + 2] = nz * 127; col[v * 3] = c[0] * 255; col[v * 3 + 1] = c[1] * 255; col[v * 3 + 2] = c[2] * 255; aid[v] = id; au[v] = u; return v++; };
     for (const i of list) {
-      const r = rings[i], n = r.length / 2, y0 = bbase[i] - 1.2, y1 = bbase[i] + 0.3 + B.h[i] * K, c = PAL[bstyle[i]][Math.floor(hash(i) * 4) % 4], id = bstyle[i] * 32768 + i;
+      const r = rings[i], n = r.length / 2, y0 = bbase[i] - 1.2, y1 = bbase[i] + 0.3 + B.h[i] * K, c = PAL[bstyle[i]][Math.floor(hash(i) * 4) % 4], id = bstyle[i] * 65536 + i;
       const sh = 0.88 + 0.24 * hash(i + 91), cw = [c[0] * sh, c[1] * sh, c[2] * sh], cr = [cw[0] * 0.85, cw[1] * 0.85, cw[2] * 0.85];
       let u = 0;
       for (let k = 0; k < n; k++) {
@@ -470,7 +473,8 @@ void bldMacroBands(float H, float yb, float xCoord, float effFloor, vec2 fwUv, f
       // tidak digambar bila di luar jarak, atau seluruhnya di belakang kamera (bidang tegak lurus arah pandang); frustum three.js membuang sisanya yang di luar layar
       const cull = (list, max, sphere) => { for (const m of list) { const s = sphere(m), dx = s.center.x - cx, dz = s.center.z - cz, d = Math.hypot(dx, dz); m.visible = d - s.radius < max && (d < s.radius + 40 || dx * fx + dz * fz > -s.radius - 40); } };
       cull(bldTiles, DRAW.buildings, m => m.geometry.boundingSphere); cull(roadMeshes, DRAW.roads, m => m.geometry.boundingSphere); cull(treeTiles, DRAW.trees, m => m.boundingSphere);
-      let built = 0;
+      let built = 0, made = 0; const R = DRAW.ground + TILE;
+      for (let tx = Math.floor((cx - R - GX0) / TILE); tx <= Math.floor((cx + R - GX0) / TILE) && made < 8; tx++) for (let tz = Math.floor((cz - R - GZ0) / TILE); tz <= Math.floor((cz + R - GZ0) / TILE) && made < 8; tz++) if (ensureTile(tx, tz)) made++;
       for (const m of groundTiles) {
         const s = m.userData.coarse.boundingSphere, dx = s.center.x - cx, dz = s.center.z - cz, d = Math.hypot(dx, dz);
         m.visible = d - s.radius < DRAW.ground && (d < s.radius + 40 || dx * fx + dz * fz > -s.radius - 40);
@@ -536,6 +540,7 @@ void bldMacroBands(float H, float yb, float xCoord, float effFloor, vec2 fwUv, f
   // di data ini tidak ada jalan besar di sekitar Monas (irisan terpotong di utara), jadi truk mulai di halaman selatan Monas, menghadap tugu
   for (let off = 420; off < 900; off += 40) { if (buildingAt(mx, mz + off) < 0) { spawn = { x: mx, z: mz + off, heading: Math.PI }; break; } }
   const scatter = (cx, cz, n = 12) => { const out = []; for (let k = 0; out.length < n && k < 400; k++) { const a = hash(k * 3 + 1) * 6.28, d = 40 + hash(k * 5 + 2) * 160, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (buildingAt(x, z) < 0 && buildingAt(x + 3 * K, z) < 0 && buildingAt(x, z + 3 * K) < 0) out.push([x, z]); } return out; };
+  prefill(spawn.x, spawn.z, DRAW.ground * 0.6);
   onProgress('Kota siap', 1);
   return { group, heightAt: ground, half: { x: W / 2, z: H / 2 }, K, N, spawn, barrels: scatter(spawn.x, spawn.z), damage, damageLine, update, restore, collapseAll, buildingAt, roofAt, resolve, state, heightOf: i => B.h[i] * K, centre: i => [bx[i], bz[i]], addObstacle: addOb, debris, net: { U, wx, wz, RK, L: data.l, art: data.art, names: data.names, B, ring: i => rings[i] }, stats: () => ({ buildings: N, roads: RK.k.length, trees: TR.length / 3, live: live.size, tiles: bldTiles.length }) };
 }

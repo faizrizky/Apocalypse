@@ -680,7 +680,7 @@ const setMap = async id => {
       city.state.onCollapse = ({ x, y, z, h, r }) => cityCollapse(x, y, z, h, r);
       city.state.onCollapsing = collapsing;
       life = makeLife(city, scene);
-      landmarks = makeLandmarks(city, scene); weather = makeWeather(scene, city.half);
+      landmarks = makeLandmarks(city, scene); weather = makeWeather(scene, { x: 9000, z: 12000 }, city.spawn);
       renderer.compile(scene, camera); // bahan baru dikompilasi sekarang, bukan saat bencana pertama (menghindari macet sesaat)
       { const dmg = city.damage; city.damage = (x, z, r, p, ...a) => { life.blast(x, z, Math.min(r, 700)); landmarks.hit(x, z, r, p); return dmg(x, z, r, p, ...a); }; } // ledakan dan runtuhan juga melempar kendaraan dan membuat orang lari
       await jaeger?.warm?.(renderer, scene, camera).catch(() => {});
