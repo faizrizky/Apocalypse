@@ -249,11 +249,11 @@ function makeStrikes(host, world) {
     if (hammer.gold < 0.5 || s.satellite || s.to) return push(s);
     // mode All Father: tiap sambaran serangan jauh lebih besar dan ditemani dua sambaran susulan
     push({ ...s, power: (s.power ?? 1) * 1.6, life: (s.life ?? 0.42) * 1.3 });
-    for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, d = h * rnd(2, 6); push({ x: s.x + Math.cos(a) * d, z: s.z + Math.sin(a) * d, above: s.above, power: rnd(0.7, 1.2), delay: (s.delay ?? 0) + rnd(0.05, 0.3), mute: true, satellite: true }); }
+    for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, d = h * rnd(2, 6); push({ x: s.x + Math.cos(a) * d, z: s.z + Math.sin(a) * d, above: s.above, power: rnd(0.7, 1.2), delay: (s.delay ?? 0) + rnd(0.05, 0.3), mute: true, satellite: true, faint: s.faint }); }
   };
   const land = s => { // saat menyentuh tanah
     s.lit = true; const p = s.power;
-    world.flash(Math.min(0.14, 0.07 * p)); world.shake(0.9 * p);
+    world.flash(Math.min(0.14, 0.07 * p) * (s.faint ? 0.15 : 1)); /* faint: sambaran beruntun, kilat layarnya tidak boleh menumpuk jadi kabut putih */ world.shake(0.9 * p);
     if (s.loud && clapAge > 0.6) { clapAge = 0; world.audio()?.play('clap', { offset: 0.5, volume: 0.26 * Math.min(p, 1.3), rate: rnd(0.85, 1.25), length: 2.6, wet: 0.2 }); } // sambaran susulan lebih pelan dan berjarak, supaya tidak bertumpuk jadi bising
     else if (!s.mute) world.audio()?.play('blast', { volume: 0.18 * p, rate: rnd(0.7, 1.3), wet: 0.4 });
     if (s.to) return;

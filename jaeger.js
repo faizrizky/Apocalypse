@@ -238,6 +238,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     self.active = true; root.visible = true;
     if (self.mode !== 'hidden') return; // sudah ada di gurun (mungkin sedang tergeletak): tinggal ambil kendali
     Object.assign(self, { x, z, heading, y: floorAt(x, z), vx: 0, vy: 0, vz: 0 });
+    self.focus.set(x, self.y + 9.8 * size, z); // kamera langsung menatap karakter, tidak menyusul dari tempat lama
     springs.x.set(STAND); springs.v.fill(0);
     to('stand');
   };

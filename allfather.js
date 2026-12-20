@@ -11,6 +11,7 @@ import { jagged, ribbon, makeBoltMesh } from './lightning.js';
 import { SCARS, syncScars } from './world.js';
 import { base, crackle, makeEyes, makeHammerSound, GRIP } from './thor.js';
 import { makeOdinFx } from './odin.js';
+import { limbsOf, wrap, carry } from './aura.js';
 import { AURA_VERT, AURA_FRAG, BODY_VERT, BODY_FRAG, SPIKES } from './ssb.js';
 
 const rnd = THREE.MathUtils.randFloat;
@@ -41,7 +42,7 @@ export function makeAllFather(host, world) {
   self.gold = false;
 
   // ---- benda efek ----
-  const sky = makeBoltMesh(scene, [0, 0, 0]), body = makeBoltMesh(scene, [0, 0, 0]);
+  const sky = makeBoltMesh(scene, [0, 0, 0]), body = makeBoltMesh(scene, [0, 0, 0]), follow = carry(body, host);
   const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false };
   const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1, 1, 72, 40, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({ ...add, side: THREE.DoubleSide, vertexShader: AURA_VERT, fragmentShader: gold(AURA_FRAG),
     uniforms: { time: { value: 0 }, power: { value: 0 }, flare: { value: 2.5 }, white: { value: 0.7 }, tint: { value: new THREE.Color(0.05, 0.7, 2.3) } } }));
@@ -66,8 +67,7 @@ export function makeAllFather(host, world) {
   // ---- keadaan ----
   const P = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), mid = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3(), tint = new THREE.Color(), light = new THREE.Color();
   const forks = Array.from({ length: 8 }, () => new THREE.Vector3());
-  // ruas badan yang dililit listrik: [tulang awal, tulang akhir, jari-jari dalam tinggi badan]
-  const limbs = [rig.R, rig.L].flatMap(s => [[s.up, s.fore, 0.062], [s.fore, s.wrist, 0.055], [s.thigh, s.calf, 0.085], [s.calf, s.ankle, 0.065]]).concat([[rig.spine[0], rig.chestBone, 0.15], [rig.spine[0], rig.chestBone, 0.16], [rig.chestBone, rig.headBone, 0.13]]);
+  const limbs = limbsOf(rig);
   let after = 9, aura = 0, skyDue = 0, bodyDue = 0, sparkDue = 0, flashDue = 0, hum = null, song = null, scar = null;
   // lagu All Father: riff mulai saat skill ditekan, teriakan pertamanya (detik 10,02 di rekaman) jatuh tepat di ledakan; diulang selama mode kuning
   const sing = at => { if (!song || song.ended) song = world.audio()?.play('allfather', { offset: at, loop: true, loopStart: 2.1, loopEnd: 141.5, volume: 0.001 }) ?? null; };
@@ -116,14 +116,6 @@ export function makeAllFather(host, world) {
     for (let i = 0; i < 150; i++) { const a = Math.random() * 6.28, s = rnd(7, 26); dust.emit(P.set(self.feet.x, ground + 0.2, self.feet.z), V.set(Math.cos(a) * s, rnd(0.4, 4), Math.sin(a) * s), rnd(0.8, 2), rnd(0.8, 2.4), 0.4, ground); }
     scar = SCARS.find(s => s.depth === 0) ?? SCARS.reduce((a, b) => a.heat < b.heat ? a : b);
     Object.assign(scar, { ax: host.x, az: host.z, bx: host.x, bz: host.z + 0.01, width: h * 1.2, depth: 0, heat: 0.25 });
-  };
-
-  // listrik melilit satu ruas badan, menempel di permukaannya
-  const wrap = (out, [from, to, r], width) => {
-    from.getWorldPosition(A); to.getWorldPosition(B); N.copy(B).sub(A).normalize();
-    const side = new THREE.Vector3(N.z, 0.3, -N.x).cross(N).normalize(), other = new THREE.Vector3().crossVectors(N, side), a0 = rnd(0, 6.28), turn = rnd(2, 4.5) * (Math.random() < 0.5 ? -1 : 1), pts = [];
-    for (let i = 0; i <= 5; i++) { const a = a0 + turn * i / 5, k = r * h * rnd(0.95, 1.25); pts.push(new THREE.Vector3().lerpVectors(A, B, i / 5).addScaledVector(side, Math.cos(a) * k).addScaledVector(other, Math.sin(a) * k)); }
-    ribbon(pts.flatMap((p, i) => i < 5 ? jagged(p, pts[i + 1], 0.035 * h, 2).slice(0, -1) : [p]), width, camera, out);
   };
 
   self.update = (dt, time) => {
@@ -175,10 +167,12 @@ export function makeAllFather(host, world) {
     if ((bodyDue -= dt) <= 0) {
       bodyDue = 0.05; const out = [], settled = on && t < ALL.fall ? 1 : 0.6, w = h * 0.0055;
       if (on && charge > 0.01) crackle(out, hammer.head, h * (0.16 + 0.22 * charge), 2 + Math.round(4 * charge), h * 0.007, camera);
-      for (const l of limbs) if (Math.random() < spread * settled) wrap(out, l, w);
+      for (const l of limbs) if (Math.random() < spread * settled) wrap(out, l, w, h, camera);
       if (Math.random() < spread * 0.5) crackle(out, mid, h * 0.4, 1, w, camera); // sesekali melompat keluar dari badan
       if (out.length) body.set(out); else body.visible = false;
     }
+
+    follow();
 
     // aura tipis kuning: baru menyala saat ledakan
     aura = approach(aura, self.gold ? 1 : 0, self.gold ? 6 : 2.5, dt);

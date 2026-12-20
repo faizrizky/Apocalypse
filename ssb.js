@@ -11,6 +11,7 @@ import { pose, blend, clip, C } from './rig.js';
 import { makeParticles } from './fx.js';
 import { jagged, ribbon, makeBoltMesh } from './lightning.js';
 import { SCARS, syncScars } from './world.js';
+import { makeGroundAura, limbsOf, wrap, carry } from './aura.js';
 
 const rnd = THREE.MathUtils.randFloat;
 const { smoothstep, clamp } = THREE.MathUtils;
@@ -154,7 +155,7 @@ export function makeSuperSaiyanBlue(host, world) {
   const paintHair = on => { for (const h of hair) h.o.material = on ? h.blue : h.black; };
   for (const m of parts) { m.layers.set(1); m.frustumCulled = false; m.visible = false; scene.add(m); }
   rocks.frustumCulled = false; rocks.visible = false; scene.add(rocks);
-  const arcs = makeBoltMesh(scene, [3, 6, 14]);
+  const arcs = makeBoltMesh(scene, [3, 6, 14]), follow = carry(arcs, host), limbs = limbsOf(host.rig, 0.85), floor = makeGroundAura(host, world, { tint: [0.1, 0.75, 2.6] });
   const sparks = makeParticles({ max: 2400, color: 0x9fe4ff, drag: 0.4, fire: true });
   const glow = makeParticles({ max: 900, color: 0x6fc4ff, drag: 1.1, grow: 3, swirl: 1.2, fire: true });
   scene.add(sparks.mesh, glow.mesh);
@@ -219,6 +220,7 @@ export function makeSuperSaiyanBlue(host, world) {
     self.cancel();
     self.phase = 'idle'; self.blue = self.busy = false; paintHair(false);
     aura = pillarK = burstK = flashK = enter = cam = 0; ringT = 9;
+    floor.kill();
     for (const m of [...parts, ...shells.map(s => s.m), rocks, arcs]) m.visible = false;
     for (const r of rockS) r.state = 'off';
     for (const s of shardS) s.age = 9;
@@ -317,6 +319,16 @@ export function makeSuperSaiyanBlue(host, world) {
       }
       arcs.set(out);
     } else if (rise && t > 1.2 && t < SSB.settle) arcs.visible = true;
+    else if (self.phase === 'blue' || rise && t >= SSB.settle) { // sudah berubah: listrik halus sesekali melilit badan, jauh lebih sedikit dan tipis daripada All Father
+      if ((arcDue -= dt) <= 0) {
+        arcDue = rnd(0.06, 0.1); const out = [];
+        for (const l of limbs) if (Math.random() < 0.16) wrap(out, l, h * 0.0028, h, world.camera);
+        arcs.set(out);
+      }
+      arcs.visible = true;
+    }
+    follow();
+    floor.update(dt, self.phase === 'blue' ? 0.8 : rise ? Math.max(0.5 * gather, after) : 0, h * (1.5 + 1.5 * pillarK), 1 + 2 * pillarK);
 
     // batu: terangkat pelan lalu terlempar saat ledakan, jatuh, hilang
     let anyRock = false;
