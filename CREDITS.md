@@ -55,3 +55,5 @@ Petak utara dan Senayan diunduh dari **OpenStreetMap** lewat Overpass API publik
 `allfather-theme.mp3`: "Immigrant Song" oleh Led Zeppelin (Jimmy Page & Robert Plant), album *Led Zeppelin III* (1970). Hak cipta milik pemegang haknya (Atlantic Records / Warner). Tidak disertakan di repo (lihat `.gitignore`), hanya untuk dimainkan di komputer pemilik game.
 
 `allfather-voice.mp3`: seruan "All-fathers, give me strength", potongan adegan film Marvel. Hak cipta © Marvel Studios / Disney. Tidak disertakan di repo (lihat `.gitignore`).
+
+Suara Naruto: `rasengan.mp3`, `rasenshuriken.mp3`, `rasenshuriken-blast.mp3`, `kagebunshin.mp3`, dan `oodama-voice.mp3` adalah potongan dari efek suara dan adegan anime Naruto Shippuden (unduhan pemilik game); hak cipta pada pemegang haknya masing-masing.

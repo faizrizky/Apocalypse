@@ -3,8 +3,8 @@ import { engineRpm, TOP } from './drive.js';
 
 const BASE_RPM = 1000;
 const MASTER = 1.5; // 3x lebih keras dari sebelumnya (0,5)
-const LAZY = ['odin', 'mjolnir', 'hum', 'allfather', 'peal', 'bigThunder', 'clap', 'theme', 'kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup']; // 5,8 MB: jangan dimuat di HP kalau Abhaya Mudra tidak dipakai
-const SAMPLES = { mjolnir: 'mjolnir.mp3', hum: 'mjolnir-hum.flac', allfather: 'allfather-theme.mp3', odin: 'allfather-voice.mp3', peal: 'thunder-peal.mp3', bigThunder: 'thunder-big.mp3', clap: 'thunder-clap.mp3', rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3', rocket: 'rocket-launch.mp3', kameVoice: 'kame-voice.m4a', kamePower: 'kame-power.mp3', ultra: 'ultra-instinct.m4a', sunSong: 'sun-song.m4a', ssbVoice: 'ssb-voice.m4a', dbs: 'dbs-theme.m4a', powerup: 'powerup.flac' };
+const LAZY = ['rasengan', 'rasenshuriken', 'shurikenBlast', 'kagebunshin', 'oodama', 'odin', 'mjolnir', 'hum', 'allfather', 'peal', 'bigThunder', 'clap', 'theme', 'kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup']; // 5,8 MB: jangan dimuat di HP kalau Abhaya Mudra tidak dipakai
+const SAMPLES = { rasengan: 'rasengan.mp3', rasenshuriken: 'rasenshuriken.mp3', shurikenBlast: 'rasenshuriken-blast.mp3', kagebunshin: 'kagebunshin.mp3', oodama: 'oodama-voice.mp3', mjolnir: 'mjolnir.mp3', hum: 'mjolnir-hum.flac', allfather: 'allfather-theme.mp3', odin: 'allfather-voice.mp3', peal: 'thunder-peal.mp3', bigThunder: 'thunder-big.mp3', clap: 'thunder-clap.mp3', rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3', rocket: 'rocket-launch.mp3', kameVoice: 'kame-voice.m4a', kamePower: 'kame-power.mp3', ultra: 'ultra-instinct.m4a', sunSong: 'sun-song.m4a', ssbVoice: 'ssb-voice.m4a', dbs: 'dbs-theme.m4a', powerup: 'powerup.flac' };
 
 // V8 diesel: 8 ledakan per 2 putaran, tiap silinder sedikit beda supaya "bergelombang"
 export function engineSamples(rate) {
@@ -25,8 +25,8 @@ export function engineSamples(rate) {
   return out.map(v => v / peak * 0.95);
 }
 
-export function makeAudio() {
-  const ctx = new AudioContext();
+export function makeAudio(light = false) {
+  const ctx = new AudioContext(light ? { sampleRate: 24000 } : {}); // HP: rekaman yang sudah didekode ikut laju ini, jadi memorinya separuh
   const master = ctx.createGain();
   master.gain.value = MASTER;
   // pembatas puncak, bukan pemampat berat: kompresor bawaan (ambang -24 dB, rasio 12) membuat semua suara kecil
@@ -148,7 +148,7 @@ export function makeAudio() {
   })();
   const playing = new Set(), handles = new Set();
   // suara kamehameha 2,2x lebih keras, dan selama skill aktif suara lain (ledakan, dll.) diredam supaya kamehameha selalu paling dominan
-  const THUNDER = new Set(['peal', 'bigThunder', 'clap', 'mjolnir', 'hum', 'allfather', 'odin']); // guntur, palu, dan lagu Thor: ikut jalur depan, tanpa dikeraskan
+  const THUNDER = new Set(['peal', 'bigThunder', 'clap', 'mjolnir', 'hum', 'allfather', 'odin', 'rasengan', 'rasenshuriken', 'shurikenBlast', 'kagebunshin', 'oodama']); // guntur, palu, dan lagu Thor: ikut jalur depan, tanpa dikeraskan
   const KAME = new Set(['kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup', ...THUNDER]);
   let booms = [], loud = []; const LOUD = 7; // jumlah volume yang masih berbunyi (disaring dari suara sunyi dan loop latar)
   const others = gain(1); // semua suara selain kamehameha/musik; dim() meredamnya, termasuk yang sedang berbunyi

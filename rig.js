@@ -140,7 +140,20 @@ export function makeRig(model, names) {
     out2.copy(dir).multiplyScalar(dist).addScaledVector(out1, -l1).normalize();
   };
 
-  const rig = { chestBone: spine.at(-1), headBone: neck.at(-1), spine, neck, R, L, bones, data, hip: hipY, unit: u, profile: names.name, chest: new THREE.Quaternion(), leanQ: new THREE.Quaternion(), offset: new THREE.Quaternion() };
+  // model yang pose bind-nya jongkok dan bungkuk (Naruto): pose dibuat untuk badan tegak, jadi pinggul dinaikkan setinggi kakinya, langkah dilebarkan sebanding, dan punggungnya ditegakkan
+  const rig = { upright: { k: 1, fwd: 0, stoop: 0 }, chestBone: spine.at(-1), headBone: neck.at(-1), spine, neck, R, L, bones, data, hip: hipY, unit: u, profile: names.name, chest: new THREE.Quaternion(), leanQ: new THREE.Quaternion(), offset: new THREE.Quaternion() };
+  // tangan model seperti itu sudah setengah mengepal: sumbu tekuk dan sisa tekukannya diukur dari ruas jarinya, supaya telapaknya bisa benar-benar terbuka
+  rig.seal = 0; // 0..1 jari segel: telunjuk dan jari tengah lurus, sisanya mengepal
+  rig.setUpright = u => {
+    rig.upright = u;
+    for (const A of [R, L]) {
+      const at = b => data.get(b).at, roots = A.fingers.filter(b => !A.fingers.some(p => p !== b && p.getObjectById(b.id))), wrist = at(A.wrist); if (!roots.length) continue;
+      const hand = roots.reduce((v, b) => v.add(at(b)), new THREE.Vector3()).divideScalar(roots.length).sub(wrist).normalize(), curlAxis = new THREE.Vector3(); let rest = 0;
+      for (const r of roots) { const chain = A.fingers.filter(b => r.getObjectById(b.id)), tip = at(chain.at(-1)).clone().sub(at(chain.at(-2))).normalize(); curlAxis.add(hand.clone().cross(tip)); rest += hand.angleTo(tip) / 3 / roots.length; }
+      A.curl = { axis: curlAxis.normalize(), rest };
+      if (A.palmN) { A.palmF = hand; A.palmN = hand.clone().cross(curlAxis).multiplyScalar(-1).normalize(); } // telapak = sisi tempat jari menekuk
+    }
+  };
   const ua = new THREE.Vector3(), fa = new THREE.Vector3(), foot = new THREE.Vector3(), local = new THREE.Vector3(), hip = new THREE.Vector3(), t = new THREE.Vector3(), c = new THREE.Vector3(), pole = new THREE.Vector3(), ik1 = new THREE.Vector3(), ik2 = new THREE.Vector3();
   // jangkauan lengan dan tinggi bahu saat berdiri (satuan model): skill memakai ini supaya pose tangannya pas di karakter mana pun
   rig.armLength = R.uLen + R.fLen;
@@ -150,18 +163,18 @@ export function makeRig(model, names) {
   // x = kanal pose · lean = grup di pinggul · drop(side, x, z) = tinggi tanah di bawah telapak (satuan model) · aim = { k, dir } bidikan dua tangan (kerangka root)
   // reach = { k, R, L, pole } : pergelangan kanan/kiri menuju titik di kerangka root (satuan model, kaki di y = 0, depan +z)
   rig.apply = (x, lean, { drop, aim, reach } = {}) => {
-    const g = k => x[C[k]], air = clamp(g('air'), 0, 1);
+    const g = k => x[C[k]], { k: LK, fwd, stoop } = rig.upright, lift = (LK - 1) * (HIP - ANKLE) * u, air = clamp(g('air'), 0, 1);
     for (const b of bones) b.quaternion.copy(data.get(b).q);
     rig.leanQ.copy(rig.offset).multiply(q1.setFromEuler(e.set(g('bp'), g('by'), g('br'), 'ZXY')));
     lean.quaternion.copy(rig.leanQ); // ZXY: miring berputar di sumbu terbang, juga saat badan sudah mendatar
     const low = drop ? Math.min(0, drop(R.sign, g('axR') * R.sign * u, g('azR') * u), drop(L.sign, g('axL') * u, g('azL') * u)) * (1 - air) : 0;
-    lean.position.set(g('hx') * u, hipY + g('hy') * u + low, g('hz') * u);
+    lean.position.set(g('hx') * u, hipY + lift + g('hy') * u * LK + low, g('hz') * u + fwd * (1 - air));
 
     // punggung melengkung dibagi rata ke semua ruas tulang punggung, kepala dibagi ke ruas leher
-    q4.setFromEuler(e.set(g('sp') / spine.length, g('sy') / spine.length, g('sr') / spine.length, 'YXZ'));
+    q4.setFromEuler(e.set((g('sp') - stoop) / spine.length, g('sy') / spine.length, g('sr') / spine.length, 'YXZ'));
     rig.chest.copy(rig.leanQ);
     for (const b of spine) { turn(b, q4); rig.chest.multiply(q4); }
-    q4.setFromEuler(e.set(g('np') / neck.length, g('ny') / neck.length, 0, 'YXZ'));
+    q4.setFromEuler(e.set((g('np') + stoop * 0.15) / neck.length, g('ny') / neck.length, 0, 'YXZ'));
     for (const b of neck) turn(b, q4);
 
     const aimK = aim?.k ?? 0;
@@ -170,6 +183,7 @@ export function makeRig(model, names) {
       turn(A.clav, qS);
       ua.set(g('ux' + s) * A.sign, g('uy' + s), g('uz' + s)).normalize();
       fa.set(g('fx' + s) * A.sign, g('fy' + s), g('fz' + s)).normalize();
+      if (stoop) { ua.applyAxisAngle(KNEE, stoop); fa.applyAxisAngle(KNEE, stoop); } // arah lengan tetap terhadap badan, bukan terhadap punggung yang ditegakkan
       if (aimK > 0.001) {
         q4.copy(rig.chest).invert();
         if (s === 'R') { // lengan kanan lurus ke sasaran, siku sedikit menekuk
@@ -210,12 +224,12 @@ export function makeRig(model, names) {
         q4.multiply(Wc); q3.copy(Wc).slerp(q4, reach.k);
         A.wrist.quaternion.copy(A.fore.getWorldQuaternion(q4).invert().multiply(q3));
       }
-      q4.setFromEuler(e.set(0, 0, -A.sign * g('curl' + s)));
-      for (const b of A.fingers) turn(b, q4);
+      if (A.curl) for (const b of A.fingers) { const c = g('curl' + s) + ((/Index|Middle/.test(b.name) ? 0 : 1.4) - g('curl' + s)) * rig.seal; turn(b, q4.setFromAxisAngle(A.curl.axis, c - A.curl.rest)); }
+      else { q4.setFromEuler(e.set(0, 0, -A.sign * g('curl' + s))); for (const b of A.fingers) turn(b, q4); }
 
       // kaki: sasaran pergelangan di kerangka tanah, di udara ikut kerangka badan
-      foot.set(g('ax' + s) * A.sign * u, g('ay' + s) * u + A.lift, g('az' + s) * u);
-      local.copy(foot); local.y -= hipY; local.applyQuaternion(rig.leanQ).add(lean.position);
+      foot.set(g('ax' + s) * A.sign * u, g('ay' + s) * u + A.lift, g('az' + s) * u * LK);
+      local.copy(foot); local.y = (local.y - hipY) * LK; local.applyQuaternion(rig.leanQ).add(lean.position);
       if (drop && air < 1) foot.y += drop(A.sign, foot.x, foot.z);
       foot.lerp(local, air);
       hip.copy(A.hip).applyQuaternion(rig.leanQ).add(lean.position);

@@ -158,13 +158,13 @@ export function base(host, world, key, done) {
   self.h = host.hip * host.scale * 1.65; // tinggi badan (m)
   self.air = false;
   self.begin = () => {
-    if (hammer.away) { hammer.recall(); return false; } // palu masih di luar: dipanggil dulu
+    if (hammer?.away) { hammer.recall(); return false; } // palu masih di luar: dipanggil dulu
     if (self.phase !== 'idle' || !host.active || host.skill?.busy || (host.mode !== 'stand' && host.mode !== 'fly')) return false;
-    voices = []; world.audio()?.dim(0.4); self.phase = 'on'; self.t = 0; self.busy = true; self.air = host.mode === 'fly'; self.fresh = true; hammer.clear();
+    voices = []; world.audio()?.dim(0.4); self.phase = 'on'; self.t = 0; self.busy = true; self.air = host.mode === 'fly'; self.fresh = true; hammer?.clear();
     return true;
   };
   self.press = () => self.start(); self.release = () => {}; self.space = () => {};
-  hammer.camera = camera; hammer.heightAt = world.heightAt;
+  if (hammer) { hammer.camera = camera; hammer.heightAt = world.heightAt; }
   let voices = [];
   self.sound = (name, o) => { const v = world.audio()?.play(name, o); if (v) voices.push(v); };
   // tiga rekaman guntur: peal = gemuruh bergulung (alas), clap = sambaran tajam, bigThunder = ledakan panjang. offset melewati hening di awal rekaman
@@ -175,7 +175,7 @@ export function base(host, world, key, done) {
   self.puff = (n, speed) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = rnd(0.2, 1) * speed; world.dust.emit(new THREE.Vector3(self.feet.x, self.feet.y + 0.1, self.feet.z), new THREE.Vector3(Math.cos(a) * s, rnd(0.2, 1.4), Math.sin(a) * s), rnd(0.6, 1.4), rnd(0.3, 0.9), 0.35, self.feet.y); } };
   self.finish = () => {
     if (self.phase === 'idle') return;
-    world.audio()?.dim(1); self.phase = 'idle'; self.rise = 0; self.reach = null; self.stiff = 1; host.flare.k = 0; hammer.clear();
+    world.audio()?.dim(1); self.phase = 'idle'; self.rise = 0; self.reach = null; self.stiff = 1; host.flare.k = 0; hammer?.clear();
     Object.assign(world.screen, { chroma: 0, vignette: 0, lines: 0, dim: 0 }); world.screen.wave.w = 0;
   };
   self.cancel = () => { if (self.phase === 'idle') return; voices.forEach(v => v.stop(0.2)); self.finish(); self.stopped?.(); };
@@ -211,7 +211,7 @@ export const crackle = (out, at, radius, count, width, camera) => {
 };
 
 // perpindahan kamera skill: mengitari badan (sudut, jarak, tinggi) dari gambar terakhir ke gambar baru, jadi tidak meloncat dan tidak menembus Thor
-function makeDirector(host, world) {
+export function makeDirector(host, world) {
   const { camera } = world, look = new THREE.Vector3(), last = new THREE.Vector3(), lastLook = new THREE.Vector3(), off = new THREE.Vector3(), offLook = new THREE.Vector3(), V = new THREE.Vector3(), Q = new THREE.Quaternion();
   const polar = (p, out) => { const x = p.x - host.focus.x, z = p.z - host.focus.z; return out.set(Math.atan2(x, z), Math.hypot(x, z), p.y - host.focus.y); };
   let id = null, was = null, age = 9, length = 1, fov = 60, offFov = 0;
