@@ -1,6 +1,6 @@
 # Apocalypse
 
-Game Three.js di browser: truk, drone, dan karakter (Gipsy Danger, Goku, Naruto, Mint, Thor, Iron Man) di tengah bencana (nuklir, tornado, gempa, planet hancur, hujan petir). Dua peta: **Gurun** dan **Jakarta Pusat**.
+Game Three.js di browser: truk, drone, dan karakter (Gipsy Danger, Goku, Naruto, Thor, Iron Man) di tengah bencana (nuklir, tornado, gempa, planet hancur, hujan petir). Dua peta: **Gurun** dan **Jakarta Pusat**.
 
 Jalankan: `python serve.py` lalu buka http://localhost:5179/
 

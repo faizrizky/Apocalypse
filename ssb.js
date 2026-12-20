@@ -33,7 +33,7 @@ const NOISE = `float h2(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 
   float fbm(vec2 q){ float v = 0., a = .5; for (int i = 0; i < 4; i++) { v += a * n2(q); q = q * 2.03 + 17.3; a *= .5; } return v; }`;
 // aura api: cangkang tetesan air terbalik (lebar di pinggang, runcing di atas); lidah api mengalir ke atas di tepi siluet,
 // tengahnya tembus pandang supaya badan tetap terlihat, inti tepi cyan-putih, luar biru (warna referensi)
-const AURA_VERT = `uniform float time, flare; varying vec3 vN, vW; varying float vY, vA;
+export const AURA_VERT = `uniform float time, flare; varying vec3 vN, vW; varying float vY, vA;
   ${NOISE}
   void main(){
     vec3 p = position; float y = uv.y, a = atan(p.z, p.x);
@@ -44,7 +44,7 @@ const AURA_VERT = `uniform float time, flare; varying vec3 vN, vW; varying float
     vN = normalize(mat3(modelMatrix) * normal); vW = w.xyz; vY = y; vA = a;
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
-const AURA_FRAG = `uniform float time, power, white; uniform vec3 tint; varying vec3 vN, vW; varying float vY, vA;
+export const AURA_FRAG = `uniform float time, power, white; uniform vec3 tint; varying vec3 vN, vW; varying float vY, vA;
   ${NOISE}
   void main(){
     vec3 v = normalize(cameraPosition - vW);
@@ -61,7 +61,7 @@ const AURA_FRAG = `uniform float time, power, white; uniform vec3 tint; varying 
   }`;
 // aura yang menempel di badan (cara game anime: salinan mesh karakter yang digelembungkan mengikuti normal, ikut skinning/animasi),
 // lalu ditarik ke atas oleh noise menjadi lidah api biru listrik; tepinya tajam seperti anime, tengahnya tembus pandang
-const BODY_VERT = `#include <common>
+export const BODY_VERT = `#include <common>
   #include <skinning_pars_vertex>
   uniform float time, inflate, lift; varying vec3 vW, vN;
   ${NOISE}
@@ -79,7 +79,7 @@ const BODY_VERT = `#include <common>
     vW = wp.xyz; vN = wn;
     gl_Position = projectionMatrix * viewMatrix * wp;
   }`;
-const BODY_FRAG = `uniform float time, power, edge, white, crisp; uniform vec3 tint; varying vec3 vW, vN;
+export const BODY_FRAG = `uniform float time, power, edge, white, crisp; uniform vec3 tint; varying vec3 vW, vN;
   ${NOISE}
   void main(){
     vec3 v = normalize(cameraPosition - vW);
@@ -92,7 +92,7 @@ const BODY_FRAG = `uniform float time, power, edge, white, crisp; uniform vec3 t
     gl_FragColor = vec4(col * a * power, 1.);
   }`;
 // sinar jarum yang memancar dari badan saat ledakan (video 14-15)
-const SPIKES = `uniform float time, power; varying vec2 p;
+export const SPIKES = `uniform float time, power; varying vec2 p;
   float h(float x){ return fract(sin(x * 78.233) * 43758.5); }
   void main(){
     float r = length(p), a = atan(p.y, p.x), u = a / 6.2831853 * 40.;

@@ -73,11 +73,12 @@
     #select .hint { position: fixed; bottom: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: #f2f2f4f2; font-size: 10px; letter-spacing: .08em; }
   }
   #swap, #jaeger { display: none !important; } /* ganti karakter hanya lewat menu karakter */
-  #skills { position: fixed; z-index: 2; left: 7vw; top: 42%; display: none; flex-direction: column; gap: 6px; pointer-events: none; }
+  #skills { position: fixed; z-index: 2; left: 12px; top: 42%; display: none; flex-direction: column; gap: 6px; pointer-events: none; }
   #skills.on { display: flex; }
-  #skills div { display: flex; align-items: center; gap: 10px; width: 260px; padding: 5px 10px; color: #fff; font: 600 15px system-ui, sans-serif; letter-spacing: .03em; text-shadow: 0 1px 2px #000; background: linear-gradient(90deg, #000000b0, #00000055 70%, transparent); border-bottom: 1px solid #ffffff55; }
+  #skills div { display: flex; align-items: center; gap: 10px; width: 215px; padding: 5px 10px; color: #fff; font: 600 15px system-ui, sans-serif; letter-spacing: .03em; text-shadow: 0 1px 2px #000; background: linear-gradient(90deg, #000000b0, #00000055 70%, transparent); border-bottom: 1px solid #ffffff55; }
   #skills b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 13px; }
-  #skills div.busy { opacity: .45; }
+  #skills { opacity: .45; transition: opacity .12s; } #skills.armed { opacity: 1; } #skills.armed div { border-bottom-color: #fff; }
+  #skills small { padding: 0 10px; color: #fff; font: 600 11px system-ui, sans-serif; letter-spacing: .05em; text-shadow: 0 1px 2px #000; }
   #swap { position: fixed; right: 150px; top: 12px; z-index: 1; padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; }
   #flash { position: fixed; inset: 0; background: #fff6e0; opacity: 0; pointer-events: none; }
   #disasters { position: fixed; right: 12px; top: 52px; z-index: 1; display: flex; flex-direction: column; gap: 6px; }
@@ -114,6 +115,7 @@
     #back { left: calc(60px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); height: 40px; }
     #select .cards { grid-template-columns: repeat(auto-fill, 140px); gap: 16px; padding: 16px; } .card { width: 140px; height: 200px; } #select .logo { display: none; }
     #hud { top: calc(60px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); bottom: auto; right: auto; max-width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)); padding: 4px 8px; font-size: 11px; background: #0005; pointer-events: none; }
+    #skills.on { display: none; } /* di HP skill punya tombol sendiri */
     #touch { display: contents; }
     .pad { position: fixed; z-index: 1; bottom: calc(14px + env(safe-area-inset-bottom)); touch-action: none; opacity: .5; transition: opacity .15s; }
     .pad:active, .pad.on { opacity: .9; }
@@ -129,6 +131,9 @@
     #jfly .sk { position: relative; width: 72px; height: 72px; min-width: 0; padding: 0; border: 2px solid #ffffffd0; border-radius: 50%; display: grid; place-items: center; align-content: center; gap: 1px; color: #fff; text-shadow: 0 1px 2px #0008; box-shadow: 0 4px 14px #0006, inset 0 0 14px #fff3; transition: transform .08s, filter .15s; }
     #jfly .sk.one { background: radial-gradient(circle at 35% 30%, #8fd0ff, #2f7de1 55%, #183f8f); }
     #jfly .sk.two { background: radial-gradient(circle at 35% 30%, #9ff6ff, #17b3c8 55%, #0b5d6b); }
+    #jfly .sk.three { grid-column: 1 / -1; background: radial-gradient(circle at 35% 30%, #fff0a8, #e0a41a 55%, #7a4d06); }
+    #jfly .sk[hidden] { display: none; }
+    @media (max-height: 480px) { body.jag #jfly:has(.three:not([hidden])) { grid-template-columns: repeat(3, 72px); } #jfly .sk.three { grid-column: auto; } #jfly .mini.mj { grid-column: auto; width: 72px; font-size: 10px; } } /* HP mendatar: tiga skill sebaris supaya tidak menabrak tombol suara */
     #jfly .sk b { font: 800 22px/1 system-ui, sans-serif; }
     #jfly .sk span { max-width: 64px; font: 700 9px/1.1 system-ui, sans-serif; letter-spacing: .03em; text-align: center; text-transform: uppercase; }
     #jfly .sk:active { transform: scale(.9); filter: brightness(1.35); background-color: transparent; }
@@ -136,6 +141,7 @@
     #jfly .sk:active::after { border-color: #fff8; animation: ring .5s ease-out infinite; }
     @keyframes ring { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
     #jfly .mini { width: 72px; min-width: 0; height: 34px; padding: 0; border: 1px solid #ffffff90; border-radius: 17px; background: #0007; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); font-size: 12px; letter-spacing: .04em; }
+    #jfly .mj { grid-column: 1 / -1; width: 100%; } #jfly .mj[hidden] { display: none; }
     body.busy #jfly .sk:not(:active) { filter: grayscale(.6) brightness(.8); }
     #fly button, #jfly button, #extra button { min-width: 64px; height: 48px; border: 1px solid #fff; border-radius: 24px; background: #0004; color: #fff; font: 600 13px system-ui, sans-serif; touch-action: none; }
     #fly button:active, #jfly button:active, #extra button:active { background: #b3261acc; }
@@ -196,6 +202,8 @@
 </div><div id="jfly">
 <button type="button" class="sk one" data-code="Digit1" data-ctrl><b>1</b><span>Kamehameha</span></button>
 <button type="button" class="sk two" data-code="Digit2" data-ctrl><b>2</b><span>Super Saiyan</span></button>
+<button type="button" class="sk three" data-code="Digit3" data-ctrl hidden><b>3</b><span></span></button>
+<button type="button" class="mini mj" data-code="Mjolnir" hidden>Putar Mjolnir</button>
 <button type="button" class="mini" data-code="ShiftLeft">Turbo</button>
 <button type="button" class="mini" data-code="KeyG">Nuklir</button>
 </div></div>
@@ -226,6 +234,9 @@ import { makeAbhaya } from './abhaya.js';
 import { makeKamehameha } from './kamehameha.js';
 import { bindSkills, skillSet } from './skill.js';
 import { makeSuperSaiyanBlue } from './ssb.js';
+import { makeHammerThrow, makeThunder } from './thor.js';
+import { makeAllFather } from './allfather.js';
+import { makeMjolnir } from './mjolnir.js';
 import { makeApocalypse } from './apocalypse.js';
 import { makeSun } from './sun.js';
 import { loadTruck, WHEEL_R, AXLES, TRACK } from './truck.js';
@@ -455,8 +466,7 @@ const HUMANOIDS = {
     idle: 'idle_', idleYaw: 1.2, walk: false, run: false, comboSpeed: 1.8, // diam: kuda-kuda menyamping; jalan dan lari: langkah prosedural Gipsy (gaya 'hero')
      combo: ['hit 4_', 'hit 2_', 'kick 1_', 'hit 10_', 'kick 2_', 'hit 5_', 'kick 4_', 'hit 1_', 'kick 3_', 'hit 7_', 'kick 5_', 'kick 6_', 'kick 7_', 'hit 9_', 'kick 8_', 'hit 3_'], skills: KAME, borrow: BORROW.borrow } },
   naruto: { name: 'NARUTO', url: './assets/naruto.glb', size: 0.13, gait: 'hero', moves: { idle: 'idle_', walk: false, run: 'run_', runAlways: true, jog: 13, dash: 36, wind: true, comboSpeed: 2.2, combo: ['punch_', 'pocket knife kick_', 'pocket knife kick2_'], ...BORROW } },
-  mint: { name: 'MINT', url: './assets/mint.glb', size: 0.13, gait: 'female', moves: { idle: 'player_019', ...BORROW } },
-  thor: { name: 'THOR', url: './assets/thor.glb', size: 0.15, takeoff: 'hammer', moves: BORROW },
+  thor: { name: 'THOR', url: './assets/thor.glb', size: 0.15, takeoff: 'hammer', skill1: 'Lempar Mjolnir', skill2: 'Petir Mjolnir', skill3: 'All Father Strength' },
   ironman: { name: 'IRON MAN', url: './assets/ironman.glb', size: 0.15, boosters: true, moves: BORROW }
 };
 const fighters = {};
@@ -468,15 +478,17 @@ const useLightsOf = who => { for (const f of Object.values(fighters)) if (f?.lig
 const makeFighter = id => { const before = sceneLights(); return loadJaeger(HUMANOIDS[id].url, { scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, gaitStyle: HUMANOIDS[id].gait, collide: (p, r, y) => mapId === 'city' && city ? city.resolve(p, r, y) : false, ambientDust: () => mapId !== 'city', onCue: (cue, at_) => {
   const at = jaeger;
   if (mapId === 'city' && (cue === 'launch' || cue === 'boost' || cue === 'land')) city.damage(at.x, at.z, cue === 'boost' ? 320 : 170, cue === 'boost' ? 0.8 : 1.0);
-  if (cue === 'prep') audio?.play('charge', { volume: 1.6, rate: 0.8, wet: 0.2 });
+  if (id === 'thor' && cue === 'prep') audio?.play('crackle', { volume: 1.4, rate: 1.2, loop: true, length: 2.4 }); // listrik di palu; suara putarannya dari hammer.whirl
+  else if (cue === 'prep') audio?.play('charge', { volume: 1.6, rate: 0.8, wet: 0.2 });
   else if (cue === 'strain') { audio?.play('rumble', { volume: 1.4, rate: 0.6, length: 4, wet: 0.3 }); audio?.play('crackle', { volume: 1.2, rate: 0.5, length: 3 }); }
   else if (cue === 'shot') shock = Math.max(shock, calm ? 0.1 : at_ ? 1.2 : 0.25);
   else if (cue === 'hurl') { audio?.play('blast', { rate: 0.6, volume: 1.6, wet: 0.6 }); shock = Math.max(shock, calm ? 0.2 : 3); }
   else if (cue === 'thud') { audio?.thud(6 + 16 * at_); audio?.play('shake', { volume: 0.5 + 1.2 * at_, rate: 0.7 }); shock = Math.max(shock, calm ? 0.05 : 1.6 * at_); }
   else if (cue === 'getup') audio?.play('charge', { volume: 0.7, rate: 0.6, wet: 0.2 });
   else if (cue === 'launch') {
-    for (const [rate, delay, volume] of [[0.55, 0, 2.4], [0.35, 0.08, 2.2], [0.9, 0.25, 1.4]]) audio?.play('blast', { rate, delay, volume, wet: 1 });
-    audio?.play('nuclear', { volume: 1.5, rate: 0.9, wet: 0.4 }); audio?.play('shake', { volume: 2, rate: 0.6 });
+    const boomLen = id === 'thor' ? 3.5 : undefined; // gemuruh panjangnya (15 detik) menutupi suara palu saat terbang
+    for (const [rate, delay, volume] of [[0.55, 0, 2.4], [0.35, 0.08, 2.2], [0.9, 0.25, 1.4]]) audio?.play('blast', { rate, delay, volume, wet: 1, length: boomLen });
+    audio?.play('nuclear', { volume: 1.5, rate: 0.9, wet: 0.4, length: boomLen }); audio?.play('shake', { volume: 2, rate: 0.6 });
     shock = calm ? 0.4 : 10; sway.pitchV += 4; planetFlash = Math.max(planetFlash, calm ? 0.2 : 0.6);
     const away = Math.hypot(car.x - at.x, car.z - at.z) || 1;
     push.x += (car.x - at.x) / away * 26; push.z += (car.z - at.z) / away * 26;
@@ -493,7 +505,7 @@ const makeFighter = id => { const before = sceneLights(); return loadJaeger(HUMA
   else if (cue === 'swing') { audio?.play('shake', { volume: 0.7, rate: 1.7 }); shock = Math.max(shock, calm ? 0.02 : 0.25); } // pukulan combo
   else if (cue === 'step') { audio?.play('shake', { volume: 0.5 + 1.3 * at_, rate: 0.7 - 0.2 * at_ }); shock = Math.max(shock, calm ? 0.02 : 0.1 + 0.9 * at_); }
   else if (cue === 'land') { audio?.play('blast', { rate: 0.5, volume: 1.4, wet: 0.8 }); shock = Math.max(shock, calm ? 0.2 : 3); }
-} }).then(j => (fighters[id] = Object.assign(j.equip(skillSet([makeKamehameha(j, skillWorld), makeSuperSaiyanBlue(j, skillWorld)])), { id, name: HUMANOIDS[id].name, lights: [...sceneLights()].filter(l => !before.has(l)).map(l => { l.userData.home = l.parent; return l; }) }))).catch(e => { console.warn(HUMANOIDS[id].name, 'tidak dimuat:', e); return null; }); }; // skill dipasang di sini: plug n play
+} }).then(j => (fighters[id] = Object.assign(j.equip(skillSet(j.hammer ? [makeHammerThrow(j, skillWorld), makeThunder(j, skillWorld), makeAllFather(j, skillWorld), makeMjolnir(j, skillWorld)] : [makeKamehameha(j, skillWorld), makeSuperSaiyanBlue(j, skillWorld)])), { id, name: HUMANOIDS[id].name, lights: [...sceneLights()].filter(l => !before.has(l)).map(l => { l.userData.home = l.parent; return l; }) }))).catch(e => { console.warn(HUMANOIDS[id].name, 'tidak dimuat:', e); return null; }); }; // skill dipasang di sini: plug n play
 loading('Memuat Gipsy Danger…', 0.7);
 let jaeger = coarse ? null : await makeFighter('jaeger');
 loading('Hampir siap…', 0.9);
@@ -547,14 +559,25 @@ addEventListener('keyup', e => setKey(e, false));
 addEventListener('blur', () => { for (const k in input) input[k] = false; });
 
 // kamera: sudut relatif terhadap arah truk
-const view = { yaw: -0.32, pitch: 0.17 };
+const view = { yaw: -0.32, pitch: 0.17, zoom: 1 }; // zoom: pengali jarak kamera (kecil = dekat)
+const zoomBy = k => { if (!(piloting && fpv)) view.zoom = THREE.MathUtils.clamp(view.zoom * k, 0.3, 4); };
 const dom = renderer.domElement;
 const aim = document.getElementById('aim'), pointer = new THREE.Vector2(0, 0.1), ray = new THREE.Raycaster();
 let dragged = 0, firing = false;
 const touches = new Map();
 const placeAim = () => { aim.style.left = (pointer.x + 1) / 2 * innerWidth + 'px'; aim.style.top = (1 - pointer.y) / 2 * innerHeight + 'px'; };
 placeAim();
+dom.addEventListener('wheel', e => { // scroll, atau cubit di trackpad (terkirim sebagai wheel + ctrlKey)
+  e.preventDefault();
+  zoomBy(Math.exp(THREE.MathUtils.clamp(e.deltaY * (e.deltaMode ? 16 : 1) * (e.ctrlKey ? 0.01 : 0.0015), -0.25, 0.25)));
+}, { passive: false });
 dom.addEventListener('pointermove', e => {
+  if (touches.size > 1) { // cubit dua jari: zoom, kamera dan bidikan diam
+    if (!touches.has(e.pointerId)) return;
+    const gap = () => { const [a, b] = [...touches.values()]; return Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)); }, before = gap();
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); zoomBy(before / gap());
+    return;
+  }
   pointer.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
   placeAim();
   const from = touches.get(e.pointerId);
@@ -567,10 +590,22 @@ dom.addEventListener('pointermove', e => {
   view.pitch = THREE.MathUtils.clamp(view.pitch + dy * 0.004, mapId === 'city' ? -0.6 : -0.02, 1.2); // di kota boleh mendongak (negatif) untuk melihat Monas dan menara
 });
 // mouse/trackpad: klik kanan (tekan 2 jari di trackpad) lalu geser memutar kamera; klik kiri menembak. Layar sentuh: geser dengan satu jari.
-dom.addEventListener('pointerdown', e => { dragged = 0; if (e.pointerType === 'mouse' && e.button !== 2) return; dom.setPointerCapture(e.pointerId); touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+dom.addEventListener('pointerdown', e => { dragged = touches.size ? 99 : 0; /* jari kedua = cubit, bukan tembakan */ if (e.pointerType === 'mouse' && e.button !== 2) return; dom.setPointerCapture(e.pointerId); touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
 dom.addEventListener('contextmenu', e => e.preventDefault());
 dom.addEventListener('lostpointercapture', e => touches.delete(e.pointerId));
 dom.addEventListener('pointerup', e => { if (e.button === 0 && dragged < 6) firing = true; });
+
+// Thor: tahan Shift + klik kiri = putar Mjolnir, lepas = lempar, klik kanan (tanpa geser) = panggil. Pakai mousedown/up: pointerdown tidak terkirim untuk tombol kedua
+let spinning = false, callFrom = null;
+const sendMjolnir = type => dispatchEvent(new KeyboardEvent(type, { code: 'Mjolnir' }));
+dom.addEventListener('mousedown', e => {
+  if (e.button === 2) callFrom = { x: e.clientX, y: e.clientY };
+  else if (e.button === 0 && e.shiftKey && jaeger?.active && jaeger.hammer) { spinning = true; sendMjolnir('keydown'); }
+});
+addEventListener('mouseup', e => {
+  if (e.button === 0 && spinning) { spinning = false; sendMjolnir('keyup'); }
+  else if (e.button === 2 && callFrom) { if (jaeger?.active && Math.hypot(e.clientX - callFrom.x, e.clientY - callFrom.y) < 6) jaeger.hammer?.recall(); callFrom = null; }
+});
 
 // browser baru mengizinkan suara setelah ada tombol atau klik
 let audio;
@@ -736,7 +771,6 @@ const CHARS = [
   { id: 'jaeger', name: 'Gipsy Danger', level: 33, plus: 1, f: 'mecha', color: '#e08a2c' },
   { id: 'goku', name: 'Goku', level: 34, plus: 2, f: 'land', color: '#e0612c', fit: 'scale(1.17)', fo: '50% 82%' },
   { id: 'naruto', name: 'Naruto', level: 34, plus: 2, f: 'land', color: '#f08a24', fit: 'translateY(11%)' },
-  { id: 'mint', name: 'Mint', level: 33, plus: 1, f: 'land', color: '#5fd3c0', fit: 'translateY(15%)' },
   { id: 'thor', name: 'Thor', level: 35, plus: 2, f: 'air', color: '#3a6fd8', fit: 'translateY(11%)' },
   { id: 'ironman', name: 'Iron Man', level: 35, plus: 2, f: 'air', color: '#c8322a', fit: 'scale(1.19)' }
 ];
@@ -753,7 +787,7 @@ const resetGame = () => {
   restoreWorld();
   audio?.stopAll(); audio?.dim(1); // ekor suara karakter dan bencana tidak ikut ke menu
 };
-const openSelect = () => { const was = current(); resetGame(); mapChoice = mapId; syncMapButtons(); pick(was); selectEl.hidden = false; backButton.hidden = true; skillsEl.classList.remove('on'); for (const k in input) input[k] = false; };
+const openSelect = () => { const was = current(); resetGame(); mapChoice = mapId; syncMapButtons(); pick(was); selectEl.hidden = false; backButton.hidden = true; for (const k in input) input[k] = false; };
 const deploy = async () => {
   if (deploying) return;
   const id = chosen; // pilihan bisa berubah selama model dimuat
@@ -772,6 +806,9 @@ const deploy = async () => {
     useLightsOf(fighters[id]);
     if (!fighters[id].warmed) { fighters[id].warmed = true; await fighters[id].warm(renderer, scene, camera).catch(() => {}); } // pemanasan ulang sekali: objek yang dimuat setelah pemanasan awal (Zeus, patung) ikut dikompilasi
     jaeger = fighters[id];
+    { const b = document.querySelector('#jfly .three'); b.hidden = !HUMANOIDS[id].skill3; document.querySelector('#jfly .mj').hidden = !jaeger.hammer; b.querySelector('span').textContent = HUMANOIDS[id].skill3 ?? ''; }
+    document.querySelector('#jfly .two span').textContent = HUMANOIDS[id].skill2 ?? 'Super Saiyan';
+    if (id === 'thor') for (const n of ['odin', 'mjolnir', 'hum', 'peal', 'bigThunder', 'clap', 'allfather']) audio?.preload(n); // palu, guntur, dan lagu Thor
     document.querySelector('#jfly .one span').textContent = HUMANOIDS[id].skill1 ?? 'Kamehameha'; // nama skill di tombol HP dan menu Ctrl
     if (!jaeger.active) await toggleJaeger();
     if (!jaeger.active) return;
@@ -798,17 +835,20 @@ for (const t of selectEl.querySelectorAll('nav button')) t.addEventListener('cli
   for (const u of selectEl.querySelectorAll('nav button')) u.setAttribute('aria-pressed', u === t);
   for (const c of cardsEl.children) c.hidden = t.dataset.f !== 'all' && c.dataset.f !== t.dataset.f;
 });
-// menu skill (referensi gambar 2): tahan Ctrl saat memakai Gipsy, daftar skill muncul; tekan angkanya
+// menu skill: selalu tampil selama memakai karakter, redup; menyala saat Ctrl ditahan, lalu tekan angkanya
 const skillsEl = document.getElementById('skills');
-const showSkills = on => {
-  const ok = on && jaeger?.active && selectEl.hidden && (jaeger.mode === 'stand' || jaeger.mode === 'fly');
-  if (ok) skillsEl.innerHTML = [['1', HUMANOIDS[jaeger.id]?.skill1 ?? 'Kamehameha', '#2f7de1'], ['2', jaeger.skill?.list[1]?.blue ? 'Kembali normal' : 'Super Saiyan Blue', '#17b3c8']]
-    .map(([k, n, c]) => `<div class="${jaeger.skill?.busy ? 'busy' : ''}"><b style="background: ${c}">${k}</b>${n}</div>`).join('');
-  skillsEl.classList.toggle('on', !!ok);
+let ctrlHeld = false, skillsHtml = '';
+const drawSkills = () => {
+  const on = !!jaeger?.active && selectEl.hidden, ready = on && !jaeger.skill?.busy && (jaeger.mode === 'stand' || jaeger.mode === 'fly');
+  skillsEl.classList.toggle('on', on); skillsEl.classList.toggle('armed', ready && ctrlHeld);
+  if (!on) return;
+  const who = HUMANOIDS[jaeger.id], list = [['1', who?.skill1 ?? 'Kamehameha', '#2f7de1'], ['2', jaeger.skill?.list[1]?.blue ? 'Kembali normal' : who?.skill2 ?? 'Super Saiyan Blue', '#17b3c8'], ...(who?.skill3 ? [['3', jaeger.skill?.list[2]?.gold ? 'Kembali normal' : who.skill3, '#e0a41a']] : [])];
+  const html = `<small>${jaeger.hammer ? jaeger.hammer.away ? 'Klik kanan: panggil Mjolnir' : 'Tahan Shift + klik: putar & lempar' : ''}</small><small>Tahan Ctrl + angka</small>` + list.map(([k, n, c]) => `<div><b style="background: ${c}">${k}</b>${n}</div>`).join('');
+  if (html !== skillsHtml) skillsEl.innerHTML = skillsHtml = html;
 };
-addEventListener('keydown', e => { if (e.key === 'Control') showSkills(true); else if (e.ctrlKey && /^Digit[12]$/.test(e.code)) showSkills(false); }); // skill dipilih: menu ditutup
-addEventListener('keyup', e => { if (e.key === 'Control') showSkills(false); });
-addEventListener('blur', () => showSkills(false));
+addEventListener('keydown', e => { if (e.key === 'Control') ctrlHeld = true; });
+addEventListener('keyup', e => { if (e.key === 'Control') ctrlHeld = false; });
+addEventListener('blur', () => { ctrlHeld = false; });
 loading('Siap', 1);
 setTimeout(() => { load.remove(); openSelect(); }, 450);
 
@@ -838,7 +878,7 @@ const lean = { x: 0, z: 0 }, tumble = { t: 0, length: 1, turns: 0 }, push = { x:
 const solid = (x, z) => Math.max(heightAt(x, z) + quake.offset(x, z), waterAt(x, z) - 1.2);
 const wreck = makeTumbler({ size: [1.25, 1.35, 3.6], lift: 1.5, groundAt: solid }), droneWreck = makeTumbler({ size: [1, 0.14, 0.45], lift: 0.1, groundAt: solid, bounce: 0.4 });
 const waves = [], wreckQ = new THREE.Quaternion(), wreckE = new THREE.Euler(0, 0, 0, 'YXZ'), jagSubject = { get position() { return jaeger?.focus; } };
-let jagReach = 30, aimShift = 0; // aimShift = sudut kamera yang ditahan selama membidik
+let jagReach = 30, zoomK = 1, aimShift = 0; // aimShift = sudut kamera yang ditahan selama membidik
 // dorongan menjauhi ledakan + naik + putaran menjungkir, makin dekat makin kuat (k 0..1)
 const hurlBody = (body, object, at, velocity, x, z, k, lift) => {
   const dx = at.x - x, dz = at.z - z, r = Math.hypot(dx, dz) || 1, nx = dx / r, nz = dz / r, spin = (1.6 + 2.6 * k) * rnd(0.7, 1.3);
@@ -1026,7 +1066,8 @@ renderer.setAnimationLoop(() => {
   view.yaw += ((input.camRight ? 1 : 0) - (input.camLeft ? 1 : 0)) * 1.8 * dt;
   const focus = jag ? jaeger.focus : piloting ? drone.position : truck.position;
   jagReach += ((jag ? 30 * Math.max(0.3, jaeger.scale / 0.2) + 10 * jaeger.boost + 14 * jaeger.punch - 5 * jaeger.charge + (jaeger.mode === 'rag' ? 8 : 0) : 30) - jagReach) * (1 - Math.exp(-2.6 * dt));
-  const lookY = focus.y + (jag ? 1 : piloting ? 0.3 : 2.2), reach = jag ? jagReach : piloting ? 5.5 : 14.4;
+  zoomK += (view.zoom - zoomK) * (1 - Math.exp(-10 * dt));
+  const lookY = focus.y + (jag ? 1 : piloting ? 0.3 : 2.2) * Math.min(1, zoomK), reach = (jag ? jagReach : piloting ? 5.5 : 14.4) * zoomK;
   const followed = follow;
   follow += ((jag ? jaeger.heading : piloting ? d.heading : car.heading) - follow) * (1 - Math.exp(-3.5 * dt));
   // membidik: badan Gipsy menoleh ke sasaran tapi kamera diam (kalau ikut menoleh, sasarannya bergeser terus dan Gipsy berputar tanpa henti).
@@ -1077,7 +1118,7 @@ renderer.setAnimationLoop(() => {
   }
   if (!(piloting && fpv)) planet.frame(camera, jag ? jagSubject : truck, calm); // adegan planet mengambil alih kamera
   if (!(piloting && fpv)) abhaya.frame(camera, jag ? jagSubject : truck);       // dan adegan Abhaya Mudra
-  if (jag) jaeger.skill?.frame(camera, dt);                                       // skill karakter (Kamehameha) paling akhir
+  if (jag) { jaeger.skill?.frame(camera, dt); jaeger.director?.frame(dt); }                                       // skill karakter (Kamehameha) paling akhir
   // awan setinggi ini tidak muat: sudut pandang melebar dan menengadah, arah kiri-kanan tetap milik pemain
   wide += ((nuke.active && nuke.age < 16 ? 1 : 0) - wide) * (1 - Math.exp(-1.2 * dt));
   nova += ((star.age !== null && star.age < 12 ? 1 : 0) - nova) * (1 - Math.exp(-1.5 * dt));
@@ -1100,7 +1141,7 @@ renderer.setAnimationLoop(() => {
   if (jag && (jaeger.aim > 0.001 || jaeger.skill?.busy)) { if (atSun) jaeger.target.copy(jaeger.focus).addScaledVector(SUN_DIR, 1000); else jaeger.target.set(goal.x, goal.y, goal.z); } // bidikan mengikuti kursor
   if (jag) { // Gipsy mengangkat lengan dan membidik dulu; pelurunya keluar dari kepalan kanannya sendiri (jaeger.js)
     if (atSun) P.copy(jaeger.focus).addScaledVector(SUN_DIR, 1000); else P.set(goal.x, goal.y, goal.z).addScaledVector(ray.ray.direction, Math.min(8, camera.position.distanceTo(goal) * 0.004)) /* sedikit menembus titik bidik: sasaran jauh di tepi atap tetap kena walau muncung lebih rendah dari kamera */;
-    if (firing && !jaeger.melee()) jaeger.fire(P, { toSun: atSun }); // karakter berkombo (Goku, Naruto) memukul, bukan menembak
+    if (firing && !jaeger.hammer && !jaeger.melee()) jaeger.fire(P, { toSun: atSun }); // karakter berkombo (Goku, Naruto) memukul, Thor melempar palu (Shift + klik): keduanya tidak menembak
     if (nukeRequested || input.nuke) jaeger.fire(P, { nuke: true, toSun: atSun });
     firing = nukeRequested = false;
   } else if (firing || nukeRequested || input.nuke) {
@@ -1253,12 +1294,13 @@ renderer.setAnimationLoop(() => {
   audio?.update(car.speed, !!(ctl.up || ctl.down), boost, !!car.airborne, !car.airborne && heightAt(car.x, car.z) < waterAt(car.x, car.z));
   audio?.drone(rpm, camera.position.distanceTo(drone.position));
   const text = jag
-    ? `${jaeger.name} · ${{ stand: jaeger.aim > 0.3 ? 'membidik' : 'siap', brace: 'mengumpulkan tenaga', launch: 'LEPAS LANDAS', fly: jaeger.charge > 0.3 ? 'mengumpulkan tenaga' : jaeger.boost > 0.5 ? 'TURBO' : 'terbang', land: 'mendarat', touch: 'mendarat', rag: 'TERPENTAL', getup: 'bangkit' }[jaeger.mode]} · tinggi ${Math.max(0, jaeger.y - heightAt(jaeger.x, jaeger.z)).toFixed(0)} m · ${Math.round(Math.hypot(jaeger.vx, jaeger.vy, jaeger.vz) * 3.6)} km/j\n${jaeger.mode === 'stand' ? (jaeger.skill?.busy ? (jaeger.skill.hud() || `KAMEHAMEHA · ${{ charge: 'ka-me-ha-me…', fire: 'HAAA!', end: 'selesai', idle: '' }[jaeger.skill.phase]} · lepas 1: tembak · Spasi (1 masih ditahan): perbesar`) : 'W/S: jalan · Shift: lari · A/D: belok · Spasi: lepas landas · Klik: tembak · Ctrl: skill')  : 'W/S: maju/mundur · A/D: putar · Spasi/X: naik/turun · Shift: turbo · X dekat tanah: mendarat'} · Q/E/klik kanan+geser: kamera · 1-6: bencana · R: pulihkan`
+    ? `${jaeger.name} · ${{ stand: jaeger.aim > 0.3 ? 'membidik' : 'siap', brace: 'mengumpulkan tenaga', launch: 'LEPAS LANDAS', fly: jaeger.charge > 0.3 ? 'mengumpulkan tenaga' : jaeger.boost > 0.5 ? 'TURBO' : 'terbang', land: 'mendarat', touch: 'mendarat', rag: 'TERPENTAL', getup: 'bangkit' }[jaeger.mode]} · tinggi ${Math.max(0, jaeger.y - heightAt(jaeger.x, jaeger.z)).toFixed(0)} m · ${Math.round(Math.hypot(jaeger.vx, jaeger.vy, jaeger.vz) * 3.6)} km/j\n${jaeger.mode === 'stand' ? (jaeger.skill?.busy ? (jaeger.skill.hud() || `KAMEHAMEHA · ${{ charge: 'ka-me-ha-me…', fire: 'HAAA!', end: 'selesai', idle: '' }[jaeger.skill.phase]} · lepas 1: tembak · Spasi (1 masih ditahan): perbesar`) : 'W/S: jalan · Shift: lari · A/D: belok · Spasi: lepas landas · ' + (jaeger.hammer ? 'Tahan Shift+klik: putar Mjolnir, lepas: lempar · Klik kanan: panggil' : 'Klik: tembak') + ' · Ctrl: skill')  : 'W/S: maju/mundur · A/D: putar · Spasi/X: naik/turun · Shift: turbo · X dekat tanah: mendarat'} · Q/E/klik kanan+geser: kamera · Scroll: zoom · 1-6: bencana · R: pulihkan`
     : piloting
     ? `DRONE · tinggi ${Math.max(0, d.y - ground2 - DRONE.skid).toFixed(0)} m · ${Math.round(Math.hypot(d.vx, d.vz) * 3.6)} km/j · jarak ${Math.hypot(d.x - car.x, d.z - car.z).toFixed(0)} m · baterai ${Math.ceil(d.battery)}%${d.rth ? ' · PULANG OTOMATIS' : d.battery <= DRONE.lowBattery ? ' · BATERAI LEMAH' : ''}\nSpasi/X: naik/turun · W/S: maju/mundur · A/D: putar · Z/C: geser · Shift: sport · R: pulang · F: kamera FPV · Q/E/klik kanan+geser: lihat · Klik: roket · G: nuklir · 1-6: bencana · bidik matahari!`
-    : `TRUK · ${Math.round(speed * 3.6)} km/j\nWASD: setir · Spasi: rem · Shift: NOS · Shift+Spasi: terbang · Q/E/klik kanan+geser: kamera · Klik: roket · G: nuklir · 1-6: bencana · R: pulihkan · bidik matahari!`;
+    : `TRUK · ${Math.round(speed * 3.6)} km/j\nWASD: setir · Spasi: rem · Shift: NOS · Shift+Spasi: terbang · Q/E/klik kanan+geser: kamera · Scroll: zoom · Klik: roket · G: nuklir · 1-6: bencana · R: pulihkan · bidik matahari!`;
   const shown = handheld.matches ? text.split('\n')[0] : text; // di HP daftar tombol keyboard tidak perlu
   if (hud.textContent !== shown) hud.textContent = shown;
+  drawSkills();
   document.body.classList.toggle('busy', !!(jag && jaeger.skill?.busy)); // tombol skill meredup selama skill berjalan
   const sp = screenPass.uniforms; // efek layar dari skill
   sp.chroma.value = screenState.chroma; sp.vignette.value = screenState.vignette; sp.lines.value = calm ? 0 : screenState.lines; sp.dim.value = screenState.dim ?? 0;

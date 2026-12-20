@@ -54,7 +54,7 @@ export function makeSprings() {
   const s = { x, v, cut: true };
   // follow = seberapa kecepatan sasaran ikut diteruskan (1 = siklus jalan tidak tertinggal); stiff = pengali frekuensi
   s.step = (target, dt, { stiff = 1, loose = 0 } = {}) => {
-    const steps = Math.max(1, Math.ceil(dt / 0.006)), h = dt / steps;
+    const steps = Math.max(1, Math.ceil(dt / 0.006 * Math.max(1, stiff / 1.5))) /* pegas kaku butuh langkah lebih rapat: tanpa ini nilainya bolak-balik tiap frame (lutut berkedip) */, h = dt / steps;
     for (let i = 0; i < n; i++) {
       const foot = feet[i];
       const f = foot ? feel[i][1] + (1.7 - feel[i][1]) * loose : feel[i][1] * stiff, z = foot ? feel[i][2] + (0.6 - feel[i][2]) * loose : feel[i][2];

@@ -124,7 +124,6 @@ assert.equal(detectProfile(['ValveBiped.Bip01_Pelvis', 'R_UpperArm_12']).name, '
 assert.equal(detectProfile(['mixamorigHips', 'mixamorigRightArm']).name, 'mixamo', 'rangka Mixamo dikenali');
 assert.equal(detectProfile(['mixamorigHips']).upperArm('L'), 'LeftArm', 'nama tulang kiri/kanan Mixamo');
 assert.equal(detectProfile(['Hips_04', 'LeftUpLeg_0176']).name, 'hik', 'rangka Naruto (tanpa awalan mixamorig) dikenali');
-assert.equal(detectProfile(['Bip001-Pelvis_099']).name, 'biped', 'rangka Mint (3ds Max Biped) dikenali');
 assert.equal(detectProfile(['pelvis_530', 'spine_01_429']).name, 'unreal', 'rangka Thor dikenali');
 assert.throws(() => detectProfile(['Bone001', 'Bone002']), /tidak dikenal/, 'rangka asing: pesan jelas, bukan diam-diam salah');
 import { chargeAt, CHANT } from './chant.js';

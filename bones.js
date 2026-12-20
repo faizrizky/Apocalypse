@@ -26,13 +26,6 @@ export const PROFILES = {
     thigh: side('RightUpLeg_', 'LeftUpLeg_'), calf: side('RightLeg_', 'LeftLeg_'), ankle: side('RightFoot_', 'LeftFoot_'), sole: side('RightToeBase_', 'LeftToeBase_'),
     finger: /Hand(Index|Middle|Ring|Pinky)\d_\d+$/, thumb: /HandThumb1_\d+$/
   },
-  biped: { // 3ds Max Biped (Mint)
-    match: /Bip001-Pelvis/,
-    spine: ['Bip001-Spine_', 'Bip001-Spine1_', 'Bip001-Spine2_'], neck: ['Bip001-Neck_', 'Bip001-Head_'],
-    clavicle: s => `Bip001-${s}-Clavicle`, upperArm: s => `Bip001-${s}-UpperArm`, forearm: s => `Bip001-${s}-Forearm`, hand: s => `Bip001-${s}-Hand_`,
-    thigh: s => `Bip001-${s}-Thigh`, calf: s => `Bip001-${s}-Calf`, ankle: s => `Bip001-${s}-Foot_`, sole: s => `Bip001-${s}-Toe0_`,
-    finger: /Bip001-[LR]-Finger[1-4]\d?_/, thumb: /Bip001-[LR]-Finger0_/
-  },
   unreal: { // rangka gaya Unreal (Thor, Marvel Rivals); nama berakhiran _<nomor>
     match: /pelvis_\d+.*spine_01_/,
     spine: ['spine_02_', 'spine_03_', 'spine_04_', 'spine_05_'], neck: ['neck_01_', 'head_'],

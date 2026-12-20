@@ -3,8 +3,8 @@ import { engineRpm, TOP } from './drive.js';
 
 const BASE_RPM = 1000;
 const MASTER = 1.5; // 3x lebih keras dari sebelumnya (0,5)
-const LAZY = ['theme', 'kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup']; // 5,8 MB: jangan dimuat di HP kalau Abhaya Mudra tidak dipakai
-const SAMPLES = { rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3', rocket: 'rocket-launch.mp3', kameVoice: 'kame-voice.m4a', kamePower: 'kame-power.mp3', ultra: 'ultra-instinct.m4a', sunSong: 'sun-song.m4a', ssbVoice: 'ssb-voice.m4a', dbs: 'dbs-theme.m4a', powerup: 'powerup.flac' };
+const LAZY = ['odin', 'mjolnir', 'hum', 'allfather', 'peal', 'bigThunder', 'clap', 'theme', 'kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup']; // 5,8 MB: jangan dimuat di HP kalau Abhaya Mudra tidak dipakai
+const SAMPLES = { mjolnir: 'mjolnir.mp3', hum: 'mjolnir-hum.flac', allfather: 'allfather-theme.mp3', odin: 'allfather-voice.mp3', peal: 'thunder-peal.mp3', bigThunder: 'thunder-big.mp3', clap: 'thunder-clap.mp3', rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3', rocket: 'rocket-launch.mp3', kameVoice: 'kame-voice.m4a', kamePower: 'kame-power.mp3', ultra: 'ultra-instinct.m4a', sunSong: 'sun-song.m4a', ssbVoice: 'ssb-voice.m4a', dbs: 'dbs-theme.m4a', powerup: 'powerup.flac' };
 
 // V8 diesel: 8 ledakan per 2 putaran, tiap silinder sedikit beda supaya "bergelombang"
 export function engineSamples(rate) {
@@ -32,7 +32,11 @@ export function makeAudio() {
   // pembatas puncak, bukan pemampat berat: kompresor bawaan (ambang -24 dB, rasio 12) membuat semua suara kecil
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -6; limiter.knee.value = 6; limiter.ratio.value = 4; limiter.attack.value = 0.003; limiter.release.value = 0.25;
-  master.connect(limiter).connect(ctx.destination);
+  // penahan puncak terakhir: suara keras boleh dinaikkan tanpa pecah
+  const wall = ctx.createDynamicsCompressor();
+  wall.threshold.value = -3; wall.knee.value = 0; wall.ratio.value = 20; wall.attack.value = 0.001; wall.release.value = 0.12;
+  const trim = ctx.createGain(); trim.gain.value = 0.9; // kompresor bawaan menaikkan sendiri keluarannya sedikit
+  master.connect(limiter).connect(wall).connect(trim).connect(ctx.destination);
 
   const gain = (value, to = master) => {
     const g = ctx.createGain();
@@ -144,13 +148,14 @@ export function makeAudio() {
   })();
   const playing = new Set(), handles = new Set();
   // suara kamehameha 2,2x lebih keras, dan selama skill aktif suara lain (ledakan, dll.) diredam supaya kamehameha selalu paling dominan
-  const KAME = new Set(['kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup']);
+  const THUNDER = new Set(['peal', 'bigThunder', 'clap', 'mjolnir', 'hum', 'allfather', 'odin']); // guntur, palu, dan lagu Thor: ikut jalur depan, tanpa dikeraskan
+  const KAME = new Set(['kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup', ...THUNDER]);
   let booms = [], loud = []; const LOUD = 7; // jumlah volume yang masih berbunyi (disaring dari suara sunyi dan loop latar)
   const others = gain(1); // semua suara selain kamehameha/musik; dim() meredamnya, termasuk yang sedang berbunyi
   // putar rekaman; rate < 1 = lebih berat dan lambat, wet = porsi gema
   const play = (name, { volume = 1, rate = 1, delay = 0, wet = 0, length, loop = false, reverse = false, offset = 0, loopStart, loopEnd, until } = {}) => {
     if (!buffers[name]) return;
-    const k = name === 'theme' ? 3.2 : name === 'kameVoice' ? 3.6 : name === 'kamePower' ? 1.2 : KAME.has(name) ? 2.4 : 1; // chant dan "HA" paling depan
+    const k = name === 'theme' ? 3.2 : name === 'kameVoice' ? 3.6 : name === 'kamePower' ? 1.2 : THUNDER.has(name) ? 1 : KAME.has(name) ? 2.4 : 1; // chant dan "HA" paling depan
     volume *= k;
     if (!(KAME.has(name) || name === 'theme' || name === 'sunSong')) { // anggaran kekerasan: banyak dentuman serentak (tepukan Abhaya, runtuhan) membuat limiter menekan SEMUA suara sampai terdengar mati
       const t0 = ctx.currentTime + delay, dur = Math.min(length ?? (buffers[name].duration / Math.max(rate, 0.1)), 6);
@@ -171,7 +176,7 @@ export function makeAudio() {
     if (until) source.start(start, offset, (until - offset) / rate); else source.start(start, offset); // until: berhenti tepat di detik ini dalam rekaman
     if (length) { g.gain.setValueAtTime(volume, start + length * 0.7); g.gain.linearRampToValueAtTime(0, start + length); source.stop(start + length); }
     playing.add(source);
-    source.onended = () => { playing.delete(source); handles.delete(handle); g.disconnect(); send.disconnect(); };
+    source.onended = () => { playing.delete(source); handles.delete(handle); handle.ended = true; g.disconnect(); send.disconnect(); };
     // stop(fade): suara mengecil halus lalu berhenti, tidak terpotong tiba-tiba
     const handle = { stop(fade = 0.4) {
       const t = ctx.currentTime;
@@ -248,6 +253,14 @@ export function makeAudio() {
       source.connect(band);
       source.start(now);
       source.stop(now + 0.35);
+      source.onended = () => g.disconnect();
+    },
+    // desir benda berat menyapu udara (putaran dan lemparan palu Thor)
+    whoosh(volume = 1) {
+      const now = ctx.currentTime, g = gain(0, others), band = filter('bandpass', 260, 1.1, g), source = ctx.createBufferSource();
+      g.gain.setValueAtTime(0.001, now); g.gain.exponentialRampToValueAtTime(1.5 * volume, now + 0.09); g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      band.frequency.exponentialRampToValueAtTime(950, now + 0.1); band.frequency.exponentialRampToValueAtTime(220, now + 0.3);
+      source.buffer = noise; source.connect(band); source.start(now, Math.random()); source.stop(now + 0.3);
       source.onended = () => g.disconnect();
     },
     // gemuruh panjang: dentum sangat rendah, noise bergulung, lalu gema susulan

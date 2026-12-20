@@ -10,7 +10,7 @@ Game ini memakai model dan suara dari pihak lain. Semuanya dipakai sesuai lisens
 
 - **The Buddha statue in a mountain** oleh AshSkag — [sketchfab.com](https://sketchfab.com/3d-models/the-buddha-statue-in-a-mountain-53d144d6c081439f9aa5dc1b753ce1ce) — lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Dipakai untuk adegan Abhaya Mudra.
 
-- **Goku (goku_animaciones)**, **Naruto (naruto_animaciones)**, **Mint swimsuit animated (Neverness to Everness)** — unduhan Sketchfab; pembuat dan lisensi belum dicatat, lengkapi sebelum dibagikan. Karakter milik pemegang haknya masing-masing.
+- **Goku (goku_animaciones)**, **Naruto (naruto_animaciones)** — unduhan Sketchfab; pembuat dan lisensi belum dicatat, lengkapi sebelum dibagikan. Karakter milik pemegang haknya masing-masing.
 - **Thor (Marvel Rivals)** dan **Iron Man Mark VII** — unduhan Sketchfab (thor__marvel_rivals.glb, iron-man-with_no_rig.glb); pembuat dan lisensi belum dicatat, lengkapi sebelum dibagikan. Karakter milik Marvel. Thor: animasi yang tidak dipakai dibuang, tekstur jadi WebP. Iron Man: rangka Mixamo dan skinning dibuat otomatis (jarak ke ruas tulang).
 
 ## Musik dan efek suara (CC0, tanpa kewajiban kredit)
@@ -43,3 +43,15 @@ Penyaringan kotak analitik atas jejak piksel untuk jendela, pita lantai, spandre
 ### Data peta tambahan (Overpass)
 
 Petak utara dan Senayan diunduh dari **OpenStreetMap** lewat Overpass API publik (`overpass-api.de`), lisensi [ODbL](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors. Diubah ke format game oleh `scripts/extend-city.mjs` dan digabung ke `assets/city/city.json.gz`. Data itu diambil langsung dari OSM, bukan dari JakSim.
+
+### Guntur skill Thor
+
+`thunder-peal.mp3` (peals of thunder, Universfield), `thunder-big.mp3` (thunder for anime, LordSonny), `thunder-clap.mp3` (thunder clap, u_q2hb2391vb): diberikan pemilik game. Nama berkasnya berpola unduhan Pixabay, tetapi halaman sumber dan lisensinya belum dipastikan; periksa sebelum dibagikan.
+
+### Suara palu Thor dan lagu All Father
+
+`mjolnir.mp3` dan `mjolnir-hum.flac` (dibuat dari ekor rekaman yang sama): "Thor's Hammer sound FX (Mjolnir)", unduhan YouTube dari pemilik game; pembuat dan lisensinya belum dipastikan, periksa sebelum dibagikan.
+
+`allfather-theme.mp3`: Led Zeppelin, "Immigrant Song" (1970), berhak cipta. Tidak disertakan di repo (lihat `.gitignore`), hanya untuk dimainkan di komputer pemilik game.
+
+`allfather-voice.mp3`: seruan "All-fathers, give me strength", potongan adegan film Marvel, berhak cipta. Tidak disertakan di repo (lihat `.gitignore`).
