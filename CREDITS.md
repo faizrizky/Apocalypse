@@ -52,6 +52,6 @@ Petak utara dan Senayan diunduh dari **OpenStreetMap** lewat Overpass API publik
 
 `mjolnir.mp3` dan `mjolnir-hum.flac` (dibuat dari ekor rekaman yang sama): "Thor's Hammer sound FX (Mjolnir)", unduhan YouTube dari pemilik game; pembuat dan lisensinya belum dipastikan, periksa sebelum dibagikan.
 
-`allfather-theme.mp3`: Led Zeppelin, "Immigrant Song" (1970), berhak cipta. Tidak disertakan di repo (lihat `.gitignore`), hanya untuk dimainkan di komputer pemilik game.
+`allfather-theme.mp3`: "Immigrant Song" oleh Led Zeppelin (Jimmy Page & Robert Plant), album *Led Zeppelin III* (1970). Hak cipta milik pemegang haknya (Atlantic Records / Warner). Tidak disertakan di repo (lihat `.gitignore`), hanya untuk dimainkan di komputer pemilik game.
 
-`allfather-voice.mp3`: seruan "All-fathers, give me strength", potongan adegan film Marvel, berhak cipta. Tidak disertakan di repo (lihat `.gitignore`).
+`allfather-voice.mp3`: seruan "All-fathers, give me strength", potongan adegan film Marvel. Hak cipta © Marvel Studios / Disney. Tidak disertakan di repo (lihat `.gitignore`).
