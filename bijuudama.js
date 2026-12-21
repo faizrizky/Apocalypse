@@ -1,4 +1,4 @@
-// Jurus Naruto khusus Biju Mode (Ctrl+1), dan bagian yang dipakai bersama jurus Kurama (summon.js) dan Chou Biju Rasenshuriken (chou.js):
+// Bagian yang dipakai bersama jurus-jurus besar Naruto: Bijuudama Kurama (summon.js), Chou Biju Rasenshuriken (chou.js), Rasen Tarengan (tarengan.js):
 //   BIJUUDAMA (anime Naruto Shippuden): butiran chakra biru dan merah tersedot dari segala arah menjadi bola ungu-hitam raksasa, dimampatkan sampai berurat lava,
 //     ditembakkan; ledakannya bola cahaya bertepi jingga, selubung bening di luarnya, cincin seperti Saturnus, dinding debu
 // Tahan tombol: terus mengisi (bola dan ledakan makin besar). Ledakan berjalan sendiri walau Naruto sudah bebas bergerak.
@@ -60,7 +60,7 @@ const PILLAR = `uniform float time, k; uniform vec3 tint; varying vec3 o, n, v; 
   void main(){ float f = face(n, v), a = atan(o.x, o.z), s = n2(vec2(a * 4., o.y * 14. - time * 7.)); gl_FragColor = vec4((tint + vec3(.5, .35, .2) * f) * pow(f, 2.) * (.4 + .8 * s) * smoothstep(.5, .1, o.y) * k, 1.); }`;
 
 // warna ledakan: api emas (bawaan) atau biru-putih (Bijuudama Kurama di anime, kubah di cakrawala)
-const GOLD = { edge: [1.15, .2, .01], shell: [.9, .22, .1], rays: [1.2, .34, .04], belt: [1, .5, .22], pillar: [1.1, .3, .04], own: 0 }; export const AZURE = { edge: [.1, .26, 1.3], shell: [.2, .4, 1.2], rays: [.25, .45, 1.4], belt: [.45, .65, 1.25], pillar: [.2, .4, 1.2], own: 1 };
+const GOLD = { edge: [1.15, .2, .01], shell: [.9, .22, .1], rays: [1.2, .34, .04], belt: [1, .5, .22], pillar: [1.1, .3, .04], own: 0 }; export const TARE = { edge: [.12, .4, 1.2], shell: [.3, .6, 1.2], rays: [.3, .6, 1.3], belt: [.5, .75, 1.2], pillar: [.25, .55, 1.2], own: 1 }; export const AZURE = { edge: [.1, .26, 1.3], shell: [.2, .4, 1.2], rays: [.25, .45, 1.4], belt: [.45, .65, 1.25], pillar: [.2, .4, 1.2], own: 1 };
 function makeNova(scene, camera, hue = GOLD) {
   const sphere = new THREE.SphereGeometry(1, 72, 48), col = hue.edge;
   const core = put(scene, sphere, BALL, CORE, { tint: tint(col), own: { value: hue.own }, fade: { value: -1 } }, { order: 2, side: THREE.FrontSide });
@@ -98,16 +98,22 @@ export const farAim = (target, host, near, far) => {
   if (flat > near * 0.2) { target.x *= k; target.z *= k; } else target.set(Math.sin(host.heading), 0, Math.cos(host.heading)).multiplyScalar(near);
   target.add(host.focus); target.y = -1e9;
 };
+// tahan tombol: 100% saat bola penuh, naik rata sampai 1000% dalam FILL detik; tidak ditahan: tetap 100%
+export const FILL = 5, fillOf = charge => Math.min(1, charge / FILL), percent = charge => Math.round(100 + 900 * fillOf(charge));
+// sasaran yang terlalu dekat untuk ledakan sebesar R digeser menjauh searah bidikan: Naruto tidak berdiri di dalamnya
+export const standOff = (target, host, R, world) => { const x = target.x - host.x, z = target.z - host.z, d = Math.hypot(x, z); if (d < R && d > 0.01) { const low = target.y - world.heightAt(target.x, target.z) < 6; target.x = host.x + x / d * R; target.z = host.z + z / d * R; if (low) target.y = world.heightAt(target.x, target.z) + 0.6; } };
 // bagian yang sama untuk semua jurus sekelas Bijuudama: tahan untuk mengisi, bidikan, ledakan
 export function common(host, world, stage, code, T, { hue = GOLD, ready = () => host.gold && !host.ride } = {}) {
   const { scene, camera, heightAt, dust, weapons } = world, self = base(host, world, { code, ctrl: true }, T.go + T.done), v = () => new THREE.Vector3();
   self.h = stage.h; const h = self.h, nova = makeNova(scene, camera, hue), target = v(), P = v(), V = v(); let boom = null, scar = null;
   Object.assign(self, { target, held: false, charge: 0, loop: null });
-  self.power = () => 1 + smoothstep(self.charge, 0, 6);
+  self.power = () => 1 + 1.6 * fillOf(self.charge); /* pengali ledakan */ self.swell = () => 1 + 0.9 * fillOf(self.charge); // pengali bola
   self.hum = kind => { self.loop?.stop(0.35); self.loop = kind ? world.audio()?.hold(kind) ?? null : null; }; // suara mengisi: menyambung terus dari bola terbentuk sampai dilempar
+  const begin = self.begin; self.begin = () => { const ok = begin(); if (ok) self.reaimed = false; return ok; };
   self.press = () => { if (ready()) { self.held = true; self.start(); } }; self.release = () => { self.held = false; };
-  self.tick = dt => { const filling = self.held && self.t >= T.full && self.t < T.full + 0.1; if (filling) { self.charge += dt; self.loop?.level(smoothstep(self.charge, 0, 6)); } const before = self.t; self.t += filling ? 0 : dt * (self.t < T.go - 0.1 ? 0.76 : 1); /* ancang-ancang lebih berat, lemparannya tetap cepat */ return x => before < x && self.t >= x; };
+  self.tick = dt => { const filling = self.held && self.t >= T.full && self.t < T.full + 0.1; if (filling) { self.charge += dt; self.loop?.level(fillOf(self.charge)); } if (!self.reaimed && self.t >= T.full + 0.12 && self.phase === 'on') { self.reaimed = true; self.aim(self.R); } /* bidikan yang dipakai: yang terakhir, saat tombol dilepas */ const before = self.t; self.t += filling ? 0 : dt * (self.t < T.go - 0.1 ? 0.76 : 1); /* ancang-ancang lebih berat, lemparannya tetap cepat */ return x => before < x && self.t >= x; };
   self.aim = R => { // cukup jauh supaya Naruto tidak di dalam ledakannya sendiri
+    self.R = R;
     target.copy(host.target).sub(host.focus); if (target.lengthSq() < 1) target.set(Math.sin(host.heading), 0, Math.cos(host.heading)).multiplyScalar(80);
     self.sunward = towardSun(world, target); farAim(target, host, R * 1.6, 230 * world.reach()); target.y = Math.max(target.y, heightAt(target.x, target.z) + h * 0.4);
   };
@@ -116,7 +122,7 @@ export function common(host, world, stage, code, T, { hue = GOLD, ready = () => 
   self.explode = size => {
     if (self.sunward) world.sun.hit();
     const ground = world.solid(target.x, target.z), low = target.y - ground < 5 * h, away = Math.hypot(target.x - host.x, target.z - host.z), R = Math.min(size * clamp(away / 120, 1, 1.5), Math.max(5 * h, away / 1.2)); // sasaran jauh: ledakannya dibesarkan supaya tetap menjulang
-    boom = { age: 0, at: target.clone().setY(low ? ground + 0.28 * R : target.y), ground, low, R, due: 0, puff: 0 }; const a = world.audio(); a?.play('bijuudama', { volume: 1.8, offset: 4.42, wet: 0.4 }); a?.play('gemuruh', { volume: 1.2, rate: 0.75, wet: 0.5 });
+    boom = { age: 0, at: target.clone().setY(low ? ground + 0.28 * R : target.y), ground, low, R, due: 0, puff: 0 }; const a = world.audio(); a?.play('damaBumi', { volume: 1.7, wet: 0.3 }); if (hue !== TARE) a?.play('damaLedak', { volume: 1.8 }); a?.play('gemuruh', { volume: 1.2, rate: 0.75, wet: 0.5 });
     world.shake(16); world.flash(0.35); world.blast?.(target.x, target.z, R * 1.5, 1.6);
     a?.play('nuclear', { volume: 2.2, rate: 0.85, wet: 0.5 }); a?.play('massive', { volume: 2, rate: 0.5, wet: 0.6 }); a?.play('bassDrop', { volume: 3, rate: 0.8, wet: 0.4 }); a?.play('massive', { volume: 1.6, rate: 0.8, delay: 0.55, wet: 0.6 });
     if (low && Math.abs(ground - heightAt(target.x, target.z)) < 1) { scar = SCARS.find(s => s.depth === 0) ?? SCARS.reduce((p, q) => p.heat < q.heat ? p : q); Object.assign(scar, { ax: target.x, az: target.z, bx: target.x, bz: target.z + 0.01, width: R * 0.85, depth: 0, heat: 0.7 }); }
@@ -207,50 +213,5 @@ export function makeDama(world, h, color = RED, N_ORB = 190) {
     },
     gone() { ball.visible = aura.visible = orbs.visible = bolt.visible = false; }
   };
-  return self;
-}
-
-// ---- Ctrl+1: Bijuudama ----
-export function makeBijuudama(host, world, stage) {
-  const T = { form: 0.75, full: 3.3, crush: 3.45, ready: 4.25, wind: 4.6, go: 4.95, done: 1.3 }, { heightAt, dust } = world, self = common(host, world, stage, 'Digit1', T), { h, target } = self, dama = makeDama(world, h);
-  const v = () => new THREE.Vector3(), at = v(), from = v(), dir = v(), P = v(), V = v(), N = v(); let radius = 0, hitAt = 1e9, flight = 1;
-  self.stopped = () => { dama.hide(); self.hum(null); host.flare.color = undefined; };
-  self.start = () => { if (!self.begin()) return; self.endBlast(); self.charge = 0; hitAt = 1e9; self.aim(17 * h); self.sound('charge', { volume: 1.8, rate: 0.5, wet: 0.4 }); self.sound('rumble', { volume: 1.4, rate: 0.6, length: 9 }); };
-  self.hud = () => `BIJUUDAMA · ${self.t < T.crush ? (self.held && self.t >= T.full ? `mengisi terus ${Math.round(self.power() * 100)}% · lepas: tembak` : 'mengumpulkan chakra biru dan merah · tahan: terus mengisi') : self.t < T.go ? 'memampatkan…' : self.t < hitAt ? 'DITEMBAKKAN!' : 'KEHANCURAN!'}`;
-  self.pose = (want, dt, time) => {
-    const out = self.drive(want, [[0.45, CALL], [T.form, CALL], [T.form + 0.6, BEAR], [T.crush, BEAR], [T.ready, CRUSH], [T.wind, CRUSH], [T.go - 0.08, BACK], [T.go + 0.06, LAUNCH], [T.go + 0.7, LAUNCH], [T.go + T.done, STAND]], dt, self.air); if (!out) return;
-    const t = self.t, strain = self.phase === 'on' ? smoothstep(t, T.form, T.full) * (1 - smoothstep(t, T.go, T.go + 0.3)) : 0;
-    out[C.hy] += 0.4 * strain * Math.sin(time * 44); self.stiff = self.phase === 'on' && Math.abs(t - T.go) < 0.4 ? 3.6 : 1.6; blend(want, want, out, self.enter);
-  };
-  self.update = (dt, time) => {
-    self.frameOf(); self.updateBlast(dt, time); if (self.phase !== 'on') return;
-    const passed = self.tick(dt), t = self.t, { feet, F } = self, pw = self.power();
-    if (t < T.go) self.face(dt);
-    if (passed(T.form)) self.hum('dama');
-    if (passed(T.crush)) { self.sound('mampat', { volume: 1.2, rate: 0.9 }); self.whoosh(2); self.sound('powerup', { volume: 1.3, rate: 0.7 }); }
-    if (passed(T.ready)) { world.shake(5); world.flash(0.15); self.sound('blast', { volume: 1, rate: 0.6, wet: 0.5 }); }
-    const grown = smoothstep(t, T.form, T.full), crush = smoothstep(t, T.crush, T.ready), full = h * (0.04 + 1.95 * grown) * (0.75 + 0.25 * pw), hot = Math.max(crush, 0.25 * smoothstep(self.charge, 0, 4));
-    if (t < T.go) { radius = (t > T.form ? 1 : 0) * lerp(full, h * 0.85, crush) * (1 + 0.025 * Math.sin(time * 31)); const push = smoothstep(t, T.wind, T.go); at.copy(feet).addScaledVector(F, h * lerp(0.08, 0.35, push)).addScaledVector(UP, h * lerp(1.24, 1.12, crush) + radius); }
-    if (passed(T.go)) {
-      from.copy(at); self.block(from); dir.copy(target).sub(from); flight = clamp(dir.length() / 125, 0.55, 1.5); dir.normalize(); hitAt = T.go + flight; dama.shoot(from, dir);
-      self.hum(null); self.whoosh(2.4); host.kick({ hz: 40, sp: 5 }); world.shake(9); world.flash(0.2); world.beam?.(from.x, from.z, target.x, target.z, 9, 1); const a = world.audio(); a?.play('bijuudama', { volume: 1.8, offset: 1.38, length: 3 }); a?.play('blast', { volume: 2, rate: 0.6, wet: 0.5 }); a?.play('rocket', { volume: 1.6, rate: 1.3, length: 1.6, wet: 0.3 });
-      for (let i = 0; i < 110; i++) { const q = Math.random() * 6.28, s = rnd(6, 26); dust.emit(P.copy(feet).setY(feet.y + 0.2), V.set(Math.cos(q) * s, rnd(0.4, 4), Math.sin(q) * s), rnd(0.9, 2), rnd(0.8, 2.4), 0.4, feet.y); }
-    }
-    const u = clamp((t - T.go) / flight, 0, 1), flying = t >= T.go && t < hitAt;
-    if (flying) {
-      at.lerpVectors(from, target, u * (0.7 + 0.3 * u)); radius = h * lerp(0.85, 2.4, smoothstep(u, 0, 0.6)) * (0.6 + 0.4 * pw); at.y = Math.max(at.y, heightAt(at.x, at.z) + radius * 0.8);
-      for (let i = 0; i < 3; i++) { N.crossVectors(dir, UP).multiplyScalar(rnd(-1, 1)); P.copy(at).addScaledVector(N, h).setY(heightAt(at.x, at.z) + 0.3); dust.emit(P, V.copy(N).multiplyScalar(18).setY(rnd(2, 9)), rnd(0.9, 2), rnd(1.4, 3.6), 0.45, P.y); } // alur debu terbelah
-    }
-    if (passed(hitAt)) { dama.gone(); self.explode(19 * h * Math.sqrt(world.reach()) * pw); }
-    if (t < hitAt) dama.show(dt, time, at, radius, { k: smoothstep(t, T.form, T.form + 0.8), hot: flying ? 1 : hot, flying, pull: smoothstep(t, 0.35, T.form + 0.4) * (1 - smoothstep(t, T.crush, T.ready - 0.1)), quick: smoothstep(self.charge, 0, 4), floor: feet.y + 0.05 * h });
-    if (t >= T.go) dama.fly(time, at, radius, u, t < hitAt ? 1 : 1 - smoothstep(t, hitAt, hitAt + 0.7));
-    if (t > T.form + 0.6 && t < T.go) dama.spark(dt, at, radius, hot, feet); else dama.quiet();
-    const force = Math.max(0.4 * grown, crush); if (t > 0.4 && t < T.go && !self.air) stirSand(self, world, h, dt, 0.4 + force);
-    world.shake((0.7 * grown + 1.5 * crush + 0.8 * smoothstep(self.charge, 0, 5)) * (1 - smoothstep(t, T.go, T.go + 0.5)));
-    host.flare.color = hot > 0.5 || flying ? 0xff5020 : 0x8040ff; host.flare.k = t < hitAt ? h * (3 * grown + 5 * hot) : 0; host.flare.at.copy(at);
-    const s = world.screen, dusk = smoothstep(t, 0.2, T.form + 1) * (1 - smoothstep(t, hitAt, hitAt + 0.4)); s.center.set(0.5, 0.5); s.dim = Math.max(t > hitAt ? s.dim : 0, 0.4 * dusk); if (t < hitAt) { s.vignette = 0.55 * dusk; s.chroma = 0.35 * crush; } s.lines = flying ? 0.7 : 0.25 * crush * (1 - smoothstep(t, T.go, T.go + 0.2));
-    if (t >= Math.max(hitAt + 0.75, T.go + T.done)) { dama.hide(); host.flare.color = undefined; self.finish(); }
-  };
-  self.frame = () => { const t = self.t; if (self.phase !== 'on' || t < 0.08) return; if (t < T.form) self.shotFront(2.6, 2.2, 0.6, 0.7, 50, 'call'); else if (t < T.form + 1.6) { const k = smoothstep(t, T.form, T.form + 1.6); self.shotFront(lerp(3.4, 6.6, k), lerp(0.4, 0.1, k), 0.3, lerp(1, 2.2, k), 62, 'gather'); } }; // singkat, lalu kembali ke kamera permainan
   return self;
 }

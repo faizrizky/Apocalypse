@@ -1,11 +1,11 @@
-// Senpou: Chou Biju Rasenshuriken (Ctrl+2 saat Biju Mode), mengikuti video gim Ultimate Ninja Storm detik 5–14:
+// Senpou: Chou Biju Rasenshuriken (Ctrl+2 saat menunggangi Kurama Biju), mengikuti video gim Ultimate Ninja Storm detik 5–14:
 //   Naruto melayang di antara telinga Kurama Biju dengan tangan kanan terangkat, delapan bunshin mengelilinginya; masing-masing memikul Rasenshuriken satu biju
 //   -> busur sembilan planet bercincin di depan Kurama, pita angin putih berputar -> Naruto mengayun, semuanya melesat beruntun dengan ekor cahaya
 //   -> berkumpul di sasaran -> mulut Kurama menembakkan Bijuudama merah, sinar magenta menembusnya -> satu ledakan raksasa
-// Kalau Kurama belum ditunggangi, ia muncul untuk jurus ini lalu larut lagi. Tahan tombol: terus mengisi.
+// Tahan tombol: terus mengisi; dilepas: Naruto meneriakkan nama jurusnya, lalu melempar.
 import * as THREE from 'three';
 import { pose, blend, ANKLE } from './rig.js';
-import { common, put, makeDama, makeFeed, tint, SWING, NOISE, FLAT, BALL, FACE, AURA, BEAM, RING, CORE, WIDE } from './bijuudama.js';
+import { fillOf, percent, common, put, makeDama, makeFeed, tint, SWING, NOISE, FLAT, BALL, FACE, AURA, BEAM, RING, CORE, WIDE } from './bijuudama.js';
 
 const rnd = THREE.MathUtils.randFloat;
 const { smoothstep, lerp, clamp } = THREE.MathUtils;
@@ -61,55 +61,59 @@ const PLANET = `uniform float time, k, kind; uniform vec3 tint; varying vec3 o, 
 const GUST = `uniform float time, k; varying vec2 p; ${NOISE}
   void main(){ float a = fract(p.x * .5 + .5 - time * .22), y = p.y, tail = smoothstep(0., .5, a) * smoothstep(1., .93, a), w = .2 + .8 * a, n = fbm(vec2(a * 9. - time, y * 3.));
     gl_FragColor = vec4(vec3(.95, .97, 1.08), smoothstep(w, w * .35, abs(y) + (n - .5) * .5) * tail * k * .5); }`;
-const HANG = pose({ hy: 1, bp: 0.06, sp: -0.1, sr: 0.05, np: -0.12, R: { cu: 0.6, u: [0.16, 0.98, 0.08], f: [0.04, 1, 0.03], curl: 0.1, a: [5, 7, -2], tp: 0.95, kn: 0.15 }, L: { u: [0.62, -0.72, -0.2], f: [0.45, -0.75, 0.3], curl: 0.8, a: [6, 15, 5], tp: 0.75, kn: 0.25 } }); // melayang, lengan kanan memikul bola, satu lutut ditarik
-const WIND = pose({ hy: 0, bp: -0.12, by: -0.5, sp: -0.14, sy: -0.45, ny: 0.8, np: 0.02, R: { cu: 0.45, u: [0.55, 0.6, -0.58], f: [0.2, 0.85, -0.48], curl: 0.05 }, L: { u: [0.4, -0.15, 0.9], f: [0.1, 0.05, 1], curl: 0.2 } });
+export const HANG = pose({ hy: 1, bp: 0.06, sp: -0.1, sr: 0.05, np: -0.12, R: { cu: 0.6, u: [0.16, 0.98, 0.08], f: [0.04, 1, 0.03], curl: 0.1, a: [5, 7, -2], tp: 0.95, kn: 0.15 }, L: { u: [0.62, -0.72, -0.2], f: [0.45, -0.75, 0.3], curl: 0.8, a: [6, 15, 5], tp: 0.75, kn: 0.25 } }); // melayang, lengan kanan memikul bola, satu lutut ditarik
+export const WIND = pose({ hy: 0, bp: -0.12, by: -0.5, sp: -0.14, sy: -0.45, ny: 0.8, np: 0.02, R: { cu: 0.45, u: [0.55, 0.6, -0.58], f: [0.2, 0.85, -0.48], curl: 0.05 }, L: { u: [0.4, -0.15, 0.9], f: [0.1, 0.05, 1], curl: 0.2 } });
 const BLAST = { edge: [1.35, 0.42, 0.02], shell: [1.1, 0.12, 0.75], rays: [1.25, 0.2, 0.6], belt: [1.1, 0.5, 0.8], pillar: [1.2, 0.3, 0.55], own: 2 };
 
+// bunshin yang jauh dari kamera: satu pose dipanggang dari bunshin sungguhan, digambar sekaligus (tidak perlu rangka sendiri-sendiri)
+export function bakeClones(stage, scene, stance, count) {
+  const clones = [], d = stage.doubles[0], x = new THREE.Vector3(); d.show(stance); d.form.holder.visible = true; for (let i = 0; i < 40; i++) d.step(stance, 0.03, 0, 0, 0, 0); d.form.follow(); d.root.updateMatrixWorld(true);
+    for (const m of d.form.meshes) { if (!m.isSkinnedMesh) continue; m.skeleton.update(); const g = new THREE.BufferGeometry(), src = m.geometry.attributes.position, at = new Float32Array(src.count * 3); for (let i = 0; i < src.count; i++) { m.getVertexPosition(i, x).applyMatrix4(m.matrixWorld).toArray(at, i * 3); } g.setAttribute('position', new THREE.BufferAttribute(at, 3)); if (m.geometry.attributes.uv) g.setAttribute('uv', m.geometry.attributes.uv); if (m.geometry.index) g.setIndex(m.geometry.index); if (m.geometry.attributes.color) g.setAttribute('color', m.geometry.attributes.color); g.computeVertexNormals(); const many = new THREE.InstancedMesh(g, m.material, count); many.frustumCulled = false; many.visible = false; scene.add(many); clones.push(many); }
+    d.form.holder.visible = false; d.hide(); return clones;
+}
+
 export function makeChou(host, world, stage) {
-  const T = { rise: 0.35, poof: 1.75, form: 2.1, full: 3.9, wind: 4.15, go: 4.7, done: 5.2 }, { scene, camera, heightAt } = world, self = common(host, world, stage, 'Digit2', T, { hue: BLAST, ready: () => host.gold && (!host.ride || host.ride.gold) }), { h, target } = self, S = 44 * h;
+  const T = { rise: 0.35, poof: 1.75, form: 2.1, full: 3.9, wind: 6.55, go: 7.2, done: 5.2 }, { scene, camera, heightAt } = world, self = common(host, world, stage, 'Digit2', T, { hue: BLAST, ready: () => host.gold && host.ride?.jog && host.ride.gold }), { h, target } = self, S = 44 * h;
   const v = () => new THREE.Vector3(), P = v(), V = v(), N = v(), up = v(), centre = v(), C = v(), W = v(), mid = v(), shot = v(), jaw = v(), way = v(), aimed = v(), seatAt = v(), M = new THREE.Matrix4(), one = new THREE.Vector3(), R3 = new THREE.Quaternion(), disc = new THREE.PlaneGeometry(2, 2), sphere = new THREE.SphereGeometry(1, 40, 28), tube = new THREE.CylinderGeometry(1, 0.35, 1, 20, 1, true);
-  const flight = 1.15, gap = 0.075, met = T.go + 8 * gap + flight, load = T.go + 0.95, shoot = met + 0.55, merge = shoot + 0.6, end = merge + 2.3; let own = false, foot = 0;
+  const flight = 1.15, gap = 0.075, met = T.go + 8 * gap + flight, load = T.go + 0.95, shoot = met + 0.55, merge = shoot + 0.6, end = merge + 2.3;
   // bola ke-i di busur: a = sudut dari puncak; urutan lepas dari tengah ke tepi
   const stars = BEASTS.map((b, i) => ({ ...b, i, a: (i - NARUTO) / 4 * 2.2, late: Math.abs(i - NARUTO) * 0.16, order: i === NARUTO ? 0 : i < NARUTO ? (NARUTO - i) * 2 - 1 : (i - NARUTO) * 2, at: v(), from: v(), bend: v(), last: v(), dir: v(),
     blades: makeBlades(scene, b.c.map(x => 0.4 * x + 0.45), 3), heart: put(scene, sphere, BALL, PLANET, { tint: tint(b.c), kind: { value: b.kind } }, { order: 5, side: THREE.FrontSide }), glow: put(scene, disc, FLAT, AURA, { tint: tint(b.c) }, { order: 2, add: true }), trail: put(scene, tube, BALL, BEAM, { tint: tint(b.c) }, { order: 2, add: true }), burst: put(scene, sphere, BALL, CORE, { tint: tint(b.c), own: { value: 1 }, fade: { value: -1 } }, { order: 2, side: THREE.FrontSide }) }));
   const rings = Array.from({ length: 12 }, () => Object.assign(put(scene, disc, FLAT, RING, { tint: tint([0.7, 0.8, 1]) }, { order: 3, add: true }), { born: -9 })), gusts = [0, 1, 2].map(i => put(scene, new THREE.CylinderGeometry(1, 1, 0.16, 72, 1, true), FLAT, GUST, {}, { order: 4 })), dama = makeDama(world, h, { fly: [1.4, 0.3, 0.03], beam: [1.35, 0.1, 0.95], ring: [1.1, 0.6, 0.35] }, 60), breath = makeFeed(world, [1, 1, 1], 1);
-  // delapan bunshin: satu pose dipanggang dari bunshin sungguhan, digambar sekaligus (kecil dan jauh dari kamera, jadi tidak perlu rangka sendiri-sendiri)
-  const clones = []; { const d = stage.doubles[0], x = v(); d.show(HANG); d.form.holder.visible = true; for (let i = 0; i < 40; i++) d.step(HANG, 0.03, 0, 0, 0, 0); d.form.follow(); d.root.updateMatrixWorld(true);
-    for (const m of d.form.meshes) { if (!m.isSkinnedMesh) continue; m.skeleton.update(); const g = new THREE.BufferGeometry(), src = m.geometry.attributes.position, at = new Float32Array(src.count * 3); for (let i = 0; i < src.count; i++) { m.getVertexPosition(i, x).applyMatrix4(m.matrixWorld).toArray(at, i * 3); } g.setAttribute('position', new THREE.BufferAttribute(at, 3)); if (m.geometry.attributes.uv) g.setAttribute('uv', m.geometry.attributes.uv); if (m.geometry.index) g.setIndex(m.geometry.index); if (m.geometry.attributes.color) g.setAttribute('color', m.geometry.attributes.color); g.computeVertexNormals(); const many = new THREE.InstancedMesh(g, m.material, 8); many.frustumCulled = false; many.visible = false; scene.add(many); clones.push(many); }
-    d.form.holder.visible = false; d.hide(); }
+  const clones = bakeClones(stage, scene, HANG, 8);
   const RAD = i => h * (i === NARUTO ? 3.2 : 2.9), hideStar = s => { s.blades.hide(); s.heart.visible = s.glow.visible = s.trail.visible = false; };
   const clear = () => { for (const s of stars) { hideStar(s); s.burst.visible = false; } for (const m of [...rings, ...gusts, ...clones]) m.visible = false; dama.hide(); breath.hide(); };
-  const leave = () => { if (own) { own = false; if (host.ride) stage.dismount(); } else if (host.ride) { host.ride.calm(); host.ride.hover = 0; } };
-  self.stopped = () => { clear(); self.hum(null); host.flare.color = undefined; if (host.ride) host.ride.calm(); own = false; };
-  self.start = () => { if (!self.begin()) return; self.endBlast(); self.charge = 0; own = !host.ride; self.aim(34 * h); if (own) host.heading = Math.atan2(target.x - host.x, target.z - host.z); foot = heightAt(host.x, host.z); self.sound('segel', { volume: 2.2, offset: 0.38, length: 1.15 }); self.sound('kagebunshin', { volume: 1.1 }); self.sound('charge', { volume: 1.6, rate: 0.6, wet: 0.4 }); for (const m of rings) m.born = -9; };
-  self.hud = () => `CHOU BIJU RASENSHURIKEN · ${self.t < T.wind ? (self.held && self.t >= T.full ? `mengisi terus ${Math.round(self.power() * 100)}% · lepas: lempar` : 'sembilan biju meminjamkan chakranya · tahan: terus mengisi') : self.t < shoot ? 'SEMBILAN RASENSHURIKEN!' : self.t < merge ? 'BIJUUDAMA!' : 'KEHANCURAN!'}`;
+  const leave = () => { if (host.ride) { host.ride.calm(); host.ride.hover = 0; } };
+  self.stopped = () => { clear(); self.hum(null); host.flare.color = undefined; leave(); };
+  self.start = () => { if (!self.begin()) return; self.endBlast(); self.charge = 0; self.aim(34 * h); self.sound('segel', { volume: 2.2, offset: 0.38 }); self.sound('kagebunshin', { volume: 1.1 }); self.sound('charge', { volume: 1.6, rate: 0.6, wet: 0.4 }); for (const m of rings) m.born = -9; };
+  self.hud = () => `CHOU BIJU RASENSHURIKEN · ${self.t < T.wind ? (self.held && self.t >= T.full ? `mengisi terus ${percent(self.charge)}% · lepas: lempar` : 'sembilan biju meminjamkan chakranya · tahan: terus mengisi') : self.t < shoot ? 'SEMBILAN RASENSHURIKEN!' : self.t < merge ? 'BIJUUDAMA!' : 'KEHANCURAN!'}`;
   self.pose = (want, dt, time) => {
     const t = self.t, out = self.drive(want, [[0.4, HANG], [T.wind, HANG], [T.go - 0.1, WIND], [T.go + 0.07, SWING], [T.go + 1, SWING], [T.go + 1.7, HANG], [end - 0.4, HANG], [T.go + T.done, STAND]], dt, self.phase === 'on' && t > T.rise + 0.4 && t < end - 0.3); if (!out) return;
     self.stiff = self.phase === 'on' && Math.abs(t - T.go) < 0.4 ? 3.6 : 1.6; blend(want, want, out, self.enter);
   };
   const ringAt = (at, dir, size, time) => { const m = rings.reduce((a, b) => a.born < b.born ? a : b); m.born = time; m.position.copy(at); m.size = size; m.quaternion.setFromUnitVectors(FORE, dir); };
   self.update = (dt, time) => {
-    self.frameOf(); self.updateBlast(dt, time); if (self.phase !== 'on') return; if (self.t > T.rise + 0.1 && !host.ride) { self.cancel(); return; }
-    const passed = self.tick(dt), t = self.t, { F, L } = self, pw = self.power(), more = smoothstep(self.charge, 0, 6), a = world.audio();
-    if (passed(T.rise)) { if (own) stage.mount(true, P.copy(self.feet)); else self.whoosh(2); host.ride.hover = 3 * h; }
-    const ride = host.ride; if (!ride) return;
+    self.frameOf(); self.updateBlast(dt, time); if (self.phase !== 'on') return; if (!host.ride) { self.cancel(); return; }
+    const passed = self.tick(dt), t = self.t, { F, L } = self, pw = self.power(), more = fillOf(self.charge), a = world.audio();
+    if (passed(T.rise)) { self.whoosh(2); host.ride.hover = 3 * h; }
+    const { ride } = host; if (passed(T.full + 0.12)) self.sound('chouBijuu', { volume: 1.7 }); // "Senpou... Chou Bijuu... Rasenshuriken!"
     if (t < T.go) { const y = Math.atan2(target.x - host.x, target.z - host.z) - host.heading; host.heading += Math.atan2(Math.sin(y), Math.cos(y)) * (1 - Math.exp(-2.2 * dt)); }
     seatAt.copy(ride.seat);
-    if (passed(1.35)) { a?.play('kyuubi', { volume: 1.8, rate: 0.8, wet: 0.5, length: 4.8 }); world.shake(6); } if (passed(T.form)) self.hum('chou');
+    if (passed(1.35)) { a?.play('kyuubiPendek', { volume: 1.9, rate: 0.9, wet: 0.5 }); ride.yell(2.1); world.shake(6); } if (passed(T.form)) self.hum('chou');
     // Kurama duduk tegak bertumpu kedua tangan; mengaum saat muncul, lalu membuka mulut untuk Bijuudama
     const roar = smoothstep(t, 1.2, 1.4) * (1 - smoothstep(t, 2, 2.4)), maw = smoothstep(t, load - 0.2, load + 0.25) * (1 - smoothstep(t, merge + 0.5, merge + 1.1));
     Object.assign(ride.act, { fan: smoothstep(t, T.rise + 0.1, 1.3) * (1 - smoothstep(t, end - 0.7, end - 0.05)), still: smoothstep(t, T.rise + 0.1, 1.3) * (1 - smoothstep(t, end - 0.7, end - 0.05)), open: Math.max(roar, maw), raise: 0 });
     // pusat busur di depan dada; bola puncaknya tepat di atas telapak Naruto
-    const top = RAD(NARUTO) * (1 + 0.15 * more) + 0.12 * h, rx = 0.42 * S, ry = 0.36 * S; if (t < T.go) centre.copy(self.palm).addScaledVector(UP, top - ry);
+    const top = RAD(NARUTO) * (1 + 0.6 * more) + 0.12 * h, rx = 0.42 * S, ry = 0.36 * S; if (t < T.go) centre.copy(self.palm).addScaledVector(UP, top - ry);
     if (passed(T.poof)) { for (let i = 0; i < 4; i++) self.sound('asap', { volume: 1, rate: rnd(0.85, 1.15), delay: i * 0.06 }); for (const s of stars) if (s.i !== NARUTO) for (let i = 0; i < 9; i++) { V.randomDirection(); stage.poof.emit(P.copy(centre).addScaledVector(L, Math.sin(s.a) * rx).addScaledVector(UP, Math.cos(s.a) * ry - top - h * rnd(0, 1)), V.multiplyScalar(h * rnd(1, 3)), rnd(0.5, 1), h * rnd(0.3, 0.6), rnd(0, 0.08)); } }
     if (passed(T.go)) {
-      self.block(P.copy(centre).addScaledVector(UP, ry)); self.sound('fuuton', { volume: 1.4, offset: 1.1 }); host.kick({ hz: 30, sp: 4 }); world.shake(7); self.hum(null); a?.play('shurikenBlast', { volume: 1.6, offset: 0.4, length: 4 });
+      self.block(P.copy(centre).addScaledVector(UP, ry)); host.kick({ hz: 30, sp: 4 }); world.shake(7); self.hum(null); a?.play('shurikenBlast', { volume: 1.6, offset: 0.4, length: 4 });
       C.copy(target); if (C.y - heightAt(C.x, C.z) < 9 * h) C.y = heightAt(C.x, C.z) + 9 * h; way.copy(C).sub(centre).normalize(); // berkumpul melayang di atas sasaran
       for (const s of stars) { s.from.copy(s.at); s.last.copy(s.at); s.bend.copy(L).multiplyScalar(Math.sin(s.a) * 0.18 * S).addScaledVector(UP, Math.cos(s.a) * 0.12 * S); }
     }
     let k8 = 0; const cloneOn = smoothstep(t, T.poof, T.poof + 0.12) * (1 - smoothstep(t, T.go + 0.75, T.go + 0.95)); mid.set(0, 0, 0);
     for (const s of stars) {
-      const born = smoothstep(t, T.form + s.late, T.form + s.late + 0.9), go = T.go + s.order * gap, u = clamp((t - go) / flight, 0, 1), rad = RAD(s.i) * (1 + 0.15 * more) * (1 + 0.02 * Math.sin(time * 27 + s.i)), swirl = time * 1.5 + s.i / 9 * 6.283;
+      const born = smoothstep(t, T.form + s.late, T.form + s.late + 0.9), go = T.go + s.order * gap, u = clamp((t - go) / flight, 0, 1), rad = RAD(s.i) * (1 + 0.6 * more) * (1 + 0.02 * Math.sin(time * 27 + s.i)), swirl = time * 1.5 + s.i / 9 * 6.283;
       P.copy(centre).addScaledVector(L, Math.sin(s.a) * rx).addScaledVector(UP, Math.cos(s.a) * ry + (s.i === NARUTO ? 0 : 0.4 * h * Math.sin(time * 1.4 + s.i))).addScaledVector(F, (1 - Math.cos(s.a)) * 0.05 * S);
       if (t < go) s.at.copy(P); else { // melesat hampir sejajar, mendekat, lalu mengitari titik kumpul
         const e = u * u * (3 - 2 * u) * 0.45 + u * 0.55, q = (1 - smoothstep(t, shoot, merge)) * smoothstep(u, 0.5, 1); s.last.copy(s.at); V.copy(C).addScaledVector(L, Math.cos(swirl) * 5.5 * h * q).addScaledVector(UP, Math.sin(swirl) * 5.5 * h * q); s.at.lerpVectors(s.from, V, e).addScaledVector(s.bend, Math.sin(Math.PI * u)); }
@@ -131,10 +135,10 @@ export function makeChou(host, world, stage) {
     const blow = smoothstep(t, T.form - 0.3, T.form + 0.6) * (1 - smoothstep(t, T.go + 0.2, T.go + 0.9)); gusts.forEach((m, i) => { const r = S * [0.42, 0.58, 0.5][i]; if (m.show(P.copy(ride.body.group.position).addScaledVector(F, 0.25 * S).setY(seatAt.y - S * [0.05, 0.22, 0.36][i]), r, time * (1 + 0.6 * more) * [1, 0.8, 1.2][i] + i * 1.9, blow)) m.rotation.set(0.12 * (i - 1), i * 2.1, 0.1 - 0.12 * i); });
     // Bijuudama penutup
     if (t > load && t < merge) {
-      const q = smoothstep(t, load, shoot - 0.3), tight = smoothstep(t, shoot - 0.3, shoot - 0.05), u = clamp((t - shoot) / (merge - shoot), 0, 1); let rad = S * lerp(0.115 * q, 0.085, tight) * (0.85 + 0.15 * pw);
-      if (passed(load)) { self.hum('dama'); self.sound('bijuudama', { volume: 1.6, length: 1.35 }); }
-      if (t < shoot) { ride.body.muzzle(shot, jaw); shot.addScaledVector(jaw, rad * 0.95); } else shot.lerpVectors(aimed, C, u * (0.6 + 0.4 * u));
-      if (passed(shoot)) { aimed.copy(shot); way.copy(C).sub(shot).normalize(); dama.shoot(shot, way); self.hum(null); self.whoosh(2.4); world.shake(12); world.flash(0.2); a?.play('kyuubi', { volume: 1.8, offset: 4.45, rate: 0.75, wet: 0.5 }); a?.play('bijuudama', { volume: 2, offset: 1.38, length: 3 }); a?.play('blast', { volume: 2.2, rate: 0.5, wet: 0.5 }); world.beam?.(shot.x, shot.z, C.x, C.z, 16, 1); }
+      const q = smoothstep(t, load, shoot - 0.3), tight = smoothstep(t, shoot - 0.3, shoot - 0.05), u = clamp((t - shoot) / (merge - shoot), 0, 1); let rad = S * lerp(0.115 * q, 0.085, tight) * self.swell();
+      if (passed(load)) { self.hum('dama'); self.sound('damaIsi', { volume: 1.6 }); }
+      if (t < shoot) { ride.body.muzzle(shot, jaw); shot.addScaledVector(jaw, rad * 0.95); aimed.copy(shot); /* titik tolak tembakan: selalu bola yang terakhir di mulut */ } else shot.lerpVectors(aimed, C, u * (0.6 + 0.4 * u));
+      if (passed(shoot)) { aimed.copy(shot); way.copy(C).sub(shot).normalize(); dama.shoot(shot, way); self.hum(null); self.whoosh(2.4); world.shake(12); world.flash(0.2); a?.play('damaSinar', { volume: 2 }); a?.play('blast', { volume: 2.2, rate: 0.5, wet: 0.5 }); world.beam?.(shot.x, shot.z, C.x, C.z, 16, 1); }
       dama.show(dt, time, shot, Math.max(0.01, rad), { hot: Math.max(0.55 * q, tight, t > shoot ? 1 : 0), flying: t > shoot, pull: q * (1 - tight), reach: 0.5 * S, size: 0.32 * S, quick: 1 }); breath.breath(shot, Math.max(3 * rad, 0.2 * S), time, q * (1 - smoothstep(t, shoot - 0.15, shoot))); if (t < shoot && q > 0.2) dama.spark(dt, shot, rad, tight, ride.body.group.position); else dama.quiet();
       if (t > shoot) dama.fly(time, shot, rad, u, 1);
     }

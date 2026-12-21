@@ -189,7 +189,7 @@ export function makeBiju(host, world, gltf, doubles) {
     form.holder.visible = on || self.gold;
     for (const d of doubles) { for (const o of d.base) o.visible = !self.gold; d.form.holder.visible = self.gold; }
   };
-  const settle = gold => { self.gold = gold; host.gold = gold; revert = -1; swap(false); wipe.u.wLine.value = gold ? 1e6 : -1e6; wipe.u.wHeat.value = wipe.u.wDark.value = 0; if (gold) { hum?.stop(0.2); hum = world.audio()?.play('powerup', { volume: 0.7, loop: true, loopStart: 3, loopEnd: 8.2431 }) ?? null; } else { hum?.stop(1); hum = null; } };
+  const settle = gold => { self.gold = gold; host.gold = gold; revert = -1; swap(false); wipe.u.wLine.value = gold ? 1e6 : -1e6; wipe.u.wHeat.value = wipe.u.wDark.value = 0; if (gold) { hum?.stop(0.2); hum = world.audio()?.hold('jubah', { volume: 0.55, fade: 1.2 }) ?? null; } else { hum?.stop(1); hum = null; } };
   const hideFx = () => { host.flare.color = undefined; world.screen.ember = 0;  for (const m of [seal, ...walls, halo, wave, ...tails]) m.visible = false; };
 
   self.press = () => { if (host.ride) return; if (self.gold) { if (revert < 0 && !host.skill?.busy) { revert = 0; hum?.stop(1.2); hum = null; swap(true); world.audio()?.whoosh(1); } } else if (revert < 0) self.start(); };
@@ -217,7 +217,7 @@ export function makeBiju(host, world, gltf, doubles) {
 
   const burst = () => {
     world.shake(9); world.flash(0.22); host.kick({ hy: 40, sp: -4 }); world.blast?.(spot.x, spot.z, 9 * h, 1);
-    const a = world.audio(); a?.play('massive', { volume: 1.7, rate: 0.75, wet: 0.5 }); a?.play('bassDrop', { volume: 2.4, wet: 0.3 }); a?.play('kyuubi', { volume: 1.7, rate: 0.85, wet: 0.5, delay: 0.15, length: 4.8 }); self.sound('powerup', { volume: 1.6 }); // auman Kurama
+    const a = world.audio(); a?.play('massive', { volume: 1.7, rate: 0.75, wet: 0.5 }); a?.play('bassDrop', { volume: 2.4, wet: 0.3 }); a?.play('kyuubi', { volume: 1.7, rate: 0.9, wet: 0.5, delay: 0.15 }); self.sound('bijuNyala', { volume: 2.2, wet: 0.3 }); self.sound('powerup', { volume: 1.3 }); // jubah menyala, auman Kurama
     if (!self.air && Math.abs(world.solid(spot.x, spot.z) - heightAt(spot.x, spot.z)) < 1) { scar = SCARS.find(s => s.depth === 0) ?? SCARS.reduce((p, q) => p.heat < q.heat ? p : q); Object.assign(scar, { ax: spot.x, az: spot.z, bx: spot.x, bz: spot.z + 0.01, width: h * 1.4, depth: 0, heat: 0.4 }); }
     for (let i = 0; i < 150; i++) { const q = Math.random() * 6.28, s = rnd(8, 34); dust.emit(P.set(spot.x + Math.cos(q) * 0.4 * h, spot.y + 0.3, spot.z + Math.sin(q) * 0.4 * h), V.set(Math.cos(q) * s, rnd(0.5, 6), Math.sin(q) * s), rnd(1.2, 2.6), rnd(0.8, 2.6), 0.45, spot.y); }
     for (let i = 0; i < 420; i++) { V.randomDirection().multiplyScalar(rnd(4, 26)); V.y = Math.abs(V.y); embers.emit(P.copy(spot).setY(spot.y + h * rnd(0.2, 0.9)), V, rnd(0.8, 2.4), rnd(0.02, 0.065) * h, 1, -1e3); }
@@ -230,7 +230,7 @@ export function makeBiju(host, world, gltf, doubles) {
       const drawn = smoothstep(t, T.seal, T.seal + 1.7), gone = smoothstep(t, T.tails - 0.6, T.done), swallow = smoothstep(t, T.swallow, T.wipe + 0.3), out = smoothstep(t, T.burst, T.burst + 0.5);
       if (passed(T.seal + 1.7)) { world.shake(1.4); self.whoosh(1.4); self.sound('blast', { volume: 0.7, rate: 0.7, wet: 0.4 }); }
       if (passed(T.wipe - 0.1)) self.sound('jubah', { volume: 1.9, wet: 0.3 });
-      if (passed(T.swallow)) { self.sound('powerup', { volume: 1.2, rate: 0.8 }); self.whoosh(1.8); }
+      if (passed(T.swallow)) { self.sound('bijuBakar', { volume: 1.7 }); self.sound('powerup', { volume: 1.2, rate: 0.8 }); self.whoosh(1.8); }
       if (passed(T.burst)) burst();
       // segel
       seal.visible = true; seal.material.uniforms.time.value = time * (1 + 2.2 * swallow); seal.material.uniforms.draw.value = drawn; seal.material.uniforms.k.value = (0.8 + 0.5 * swallow + 0.5 * Math.exp(-Math.max(0, t - T.burst) * 2) * out) * (1 - gone);

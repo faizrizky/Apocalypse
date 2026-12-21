@@ -53,8 +53,22 @@ export function makeGolden(gltf, beast, wrap = m => m) {
   const root = bones.TAIL_00, rootQ = new THREE.Quaternion(), rootP = V(), unit = root.getWorldScale(V()).x, groupQ = new THREE.Quaternion();
   const links = tails.map(t => t.map((b, j) => ({ q: b.quaternion.clone(), out: (t[j + 1] ?? t[j]).position.clone() }))), tips = tails.map(V), qw = new THREE.Quaternion(), P = V(), N = new THREE.Quaternion();
   const spans = links.map(t => t.reduce((s, r) => s + r.out.length() * unit, 0)), dirs = Array.from({ length: LINKS }, V), ball = V(); let pouring = 0;
+  // ekor menirukan ekor beast (klipnya yang luwes): tiap ekor emas mengikuti ekor beast terdekat, arah tiap ruas diambil dari tiga ruas beast
+  const bb = beast.bones, mime = Array.from({ length: TAILS }, () => [V(), V(), V()]), pair = [], BT = Array.from({ length: 4 }, V);
+  const follow = () => {
+    if (pair.length !== TAILS) { // pasangan dicari sekali: ekor diurutkan dari kiri ke kanan di tiap badan, lalu dipasangkan menurut urutan
+      const side = (t, g) => g.worldToLocal(t.getWorldPosition(A)).x, order = xs => xs.map((x, i) => i).sort((a, b) => xs[a] - xs[b]);
+      const gs = order(tails.map(t => side(t[0], group))), bs = order(Array.from({ length: TAILS }, (_, m) => side(beast.bones['Tail' + (m + 1) + '1'], beast.group)));
+      gs.forEach((g, r) => { pair[g] = bs[r]; });
+    }
+    group.getWorldQuaternion(groupQ).invert();
+    for (let i = 0; i < TAILS; i++) {
+      const b = [1, 2, 3].map(j => beast.bones['Tail' + (pair[i] + 1) + j]); for (let k = 0; k < 3; k++) b[k].getWorldPosition(BT[k]); BT[3].copy(BT[2]).multiplyScalar(2).sub(BT[1]);
+      for (let k = 0; k < 3; k++) mime[i][k].subVectors(BT[k + 1], BT[k]).normalize().applyQuaternion(groupQ);
+    }
+  };
   const fan = (time, grow, pour) => { // grow 0: menjulur ke belakang (berlari), 1: mengipas di atas badan
-    group.getWorldQuaternion(groupQ).invert(); root.getWorldQuaternion(rootQ).premultiply(groupQ); group.worldToLocal(root.getWorldPosition(rootP));
+    follow(); group.getWorldQuaternion(groupQ).invert(); root.getWorldQuaternion(rootQ).premultiply(groupQ); group.worldToLocal(root.getWorldPosition(rootP));
     tails.forEach((t, i) => {
       if (pouring > 0.001) tailCurve(i, A.copy(t[0].position).multiplyScalar(unit).applyQuaternion(rootQ).add(rootP), ball, pour.r / group.scale.x, spans[i], dirs, time);
       const s = (i - 4) / 4, a = s * 1.42; qw.copy(rootQ); P.copy(t[0].position).multiplyScalar(unit).applyQuaternion(rootQ).add(rootP);
@@ -63,7 +77,7 @@ export function makeGolden(gltf, beast, wrap = m => m) {
         D.set(Math.sin(a) * (0.55 + 0.75 * up) + sway, lerp(0.35, 1.05, up) * Math.cos(a) + 0.18 * (1 - over) - 0.25 * over * Math.cos(a), lerp(-0.95, 0.1, up) + 0.85 * over + 0.6 * sway); // keluar ke belakang, naik mengipas, ujungnya melengkung ke depan
         // dikendarai: terbelah ke kiri dan kanan, yang tengah menjuntai ke tanah, supaya punggung dan kepalanya tidak tertutup dari kamera di belakang
         const az = i === 4 ? 0 : Math.sign(s) * (lerp(1.15, 0.8, trail) + 0.5 * Math.abs(s)) * (1 - 0.25 * u), wave = 0.16 * u * Math.sin(time * 2.1 - u * 3 + i * 1.3);
-        B.set(Math.sin(az) + wave, i === 4 ? lerp(-1.4, 0.1, smoothstep(u, 0.1, 0.5)) : lerp(-0.25, -0.6, smoothstep(u, 0, 0.3)) - 0.4 * trail + 0.95 * smoothstep(u, 0.4, 1) + wave, -Math.cos(az)); D.lerp(B, 1 - grow).normalize(); if (pouring > 0.001) D.lerp(dirs[j], smoothstep(pouring * 1.6 - 0.6 * (1 - u), 0, 1)).normalize();
+        B.set(Math.sin(az) + wave, i === 4 ? lerp(-1.4, 0.1, smoothstep(u, 0.1, 0.5)) : lerp(-0.25, -0.6, smoothstep(u, 0, 0.3)) - 0.4 * trail + 0.95 * smoothstep(u, 0.4, 1) + wave, -Math.cos(az)); { const f = u * 2, k0 = Math.min(1, Math.floor(f)), m = mime[i]; B.lerpVectors(m[k0], m[k0 + 1], f - k0).normalize(); } D.lerp(B, 1 - grow).normalize(); if (pouring > 0.001) D.lerp(dirs[j], smoothstep(pouring * 1.6 - 0.6 * (1 - u), 0, 1)).normalize();
         N.copy(qw).multiply(r.q); A.copy(r.out).applyQuaternion(N).normalize(); Q.setFromUnitVectors(A, D); N.premultiply(Q);
         b.quaternion.copy(qw).invert().multiply(N); qw.copy(N); P.addScaledVector(A.copy(r.out).applyQuaternion(N), unit * (j === LINKS - 1 ? 1.1 : 1));
       });
@@ -71,7 +85,7 @@ export function makeGolden(gltf, beast, wrap = m => m) {
     });
   };
 
-  const bb = beast.bones, on = (n, out) => bb[n].getWorldPosition(out), dir = (a, b, out) => on(b, out).sub(on(a, B)).normalize(), pelvis = V(), hips = V(), chest = V(), shoulders = V(), snout = V(), ears = V(), d = V(), l = V(), jawQ = bones.CHIN.quaternion.clone();
+  const on = (n, out) => bb[n].getWorldPosition(out), dir = (a, b, out) => on(b, out).sub(on(a, B)).normalize(), pelvis = V(), hips = V(), chest = V(), shoulders = V(), snout = V(), ears = V(), d = V(), l = V(), jawQ = bones.CHIN.quaternion.clone();
   const point = (name, d, left, from = SPINE) => setWorld(bones[name], Q.setFromRotationMatrix(basis(M, d, left).multiply(basis(M2, from, LEFT).transpose())).multiply(restW[name]));
   let grow = 0.6, trail = 0, clock = 0;
   const self = {
@@ -96,9 +110,9 @@ export function makeGolden(gltf, beast, wrap = m => m) {
       group.updateMatrixWorld(true);
       // tinggi telapak depan dan belakang disamakan dengan beast lewat angguk badan dan geseran
       const U = group.scale.x, S = beast.group.scale.x, low = (a, b, off) => { group.worldToLocal(at(a, A)); group.worldToLocal(at(b, B)); return A.y < B.y ? [A.y - off, A.z] : [B.y - off, B.z]; }, L = beast.lift('L'), R = beast.lift('R');
-      const goal = (x, y) => Math.max(0, Math.min(x, y)) * S / U * (1 - k); for (let i = 0; i < 2; i++) { const [fy, fz] = low('WRIST_L', 'WRIST_R', PALM), [by, bz] = low('TOE2_L', 'TOE2_R', SOLE); model.rotation.x += THREE.MathUtils.clamp(((fy - goal(L.hand, R.hand)) - (by - goal(L.foot, R.foot))) / Math.max(12, fz - bz), -0.3, 0.3); model.updateMatrixWorld(true); }
+      const goal = (x, y) => Math.max(0, Math.min(x, y)) * S / U * (1 - k); for (let i = 0; i < 4; i++) { const [fy, fz] = low('WRIST_L', 'WRIST_R', PALM), [by, bz] = low('TOE2_L', 'TOE2_R', SOLE); model.rotation.x += THREE.MathUtils.clamp(((fy - goal(L.hand, R.hand)) - (by - goal(L.foot, R.foot))) / Math.max(12, fz - bz), -0.3, 0.3); model.updateMatrixWorld(true); }
       const [by] = low('TOE2_L', 'TOE2_R', SOLE), [fy] = low('WRIST_L', 'WRIST_R', PALM); group.worldToLocal(at('WAIST', A)); group.worldToLocal(on('Hip', B)); // pinggul di tempat pinggul beast
-      model.position.set(lerp(B.x, 0, k) - A.x, -(by - goal(L.foot, R.foot) + fy - goal(L.hand, R.hand)) / 2, lerp(B.z, stillWaist.z - 14, k) - A.z);
+      model.position.set(lerp(B.x, 0, k) - A.x, -Math.min(by - goal(L.foot, R.foot), fy - goal(L.hand, R.hand)), /* yang terendah tepat di tanah: tidak melayang dan tidak tenggelam, apa pun jurusnya */ lerp(B.z, stillWaist.z - 14, k) - A.z);
       bones.CHIN.quaternion.copy(jawQ).multiply(Q.setFromAxisAngle(X, 0.55 * open)); group.updateMatrixWorld(true);
       const want = Math.max(0.05, o.fan ?? 0, o.raise > 0.8 ? 0.4 : 0); trail += (smoothstep(Math.abs(move), 24, 80) - trail) * (1 - Math.exp(-2 * dt)); grow += (want - grow) * (1 - Math.exp(-2.2 * dt)); pouring += ((o.pour?.k ?? 0) - pouring) * (1 - Math.exp(-3.2 * dt)); if (o.pour) group.worldToLocal(ball.copy(o.pour.at)); fan(clock, grow, o.pour); group.updateMatrixWorld(true);
     },
@@ -134,8 +148,15 @@ export function makeBeast(gltf) {
       if (hit && hit.time >= hit.getClip().duration - 0.25) hit = null; hitK += ((hit ? 1 : 0) - hitK) * (1 - Math.exp(-6 * dt)); const free = (1 - hitK) * (1 - strain);
       idle.setEffectiveWeight(free * (1 - moveK)); run.setEffectiveWeight(free * moveK); tense.setEffectiveWeight(strain * (1 - hitK)); for (const h of hits) h.setEffectiveWeight(h === hit || (!hit && h.getEffectiveWeight() > 0.01) ? hitK : 0);
       idle.setEffectiveTimeScale(0.5); const D = run.getClip().duration, rate = Math.max(v / stride * D, 0.17 * turn), before = Math.floor(run.time / D * 2); run.setEffectiveTimeScale(Math.max(rate, 0.12) * (move < 0 ? -1 : 1)); tense.time = 1.95 + 0.16 * Math.sin((self.clock = (self.clock ?? 0) + dt) * 1.2);
-      mixer.update(dt); if (moveK > 0.35 && Math.floor(run.time / D * 2) !== before) self.stepped++;
-      bones.Spine2.quaternion.multiply(Q.setFromAxisAngle(X, -0.16 * raise)); bones.Neck.quaternion.multiply(Q.setFromAxisAngle(X, -0.62 * raise)); bones.Head.quaternion.multiply(Q.setFromAxisAngle(X, -0.42 * raise)); if (open > 0.01 || !hit) bones.Mouth.quaternion.setFromAxisAngle(X, 0.08 + 1.05 * open); group.updateMatrixWorld(true); pouring += ((pour?.k ?? 0) - pouring) * (1 - Math.exp(-3.2 * dt)); if (pour && pouring > 0.001 && group.visible) pourTails(pour, self.clock);
+      model.position.y = -0.18; mixer.update(dt); if (moveK > 0.35 && Math.floor(run.time / D * 2) !== before) self.stepped++;
+      bones.Spine2.quaternion.multiply(Q.setFromAxisAngle(X, -0.16 * raise)); bones.Neck.quaternion.multiply(Q.setFromAxisAngle(X, -0.62 * raise)); bones.Head.quaternion.multiply(Q.setFromAxisAngle(X, -0.42 * raise)); if (open > 0.01 || !hit) bones.Mouth.quaternion.setFromAxisAngle(X, 0.08 + 1.05 * open); group.updateMatrixWorld(true);
+      // telapak dan kaki terendah selalu tepat di tanah, apa pun klip dan jurusnya (strain, serangan, kepala terangkat); saat berlari dibiarkan memantul
+      { // nod badan dulu supaya tapak depan dan belakang setinggi, lalu turunkan sampai yang terendah menyentuh tanah
+        const fit = 1 - moveK, local = n => group.worldToLocal(bones[n].getWorldPosition(A)), low = (a, b, off) => { const p = local(a), q = local(b); return p.y < q.y ? [p.y - off, p.z] : [q.y - off, q.z]; };
+        model.rotation.x = 0; group.updateMatrixWorld(true);
+        for (let i = 0; i < 3 && fit > 0.01; i++) { const [fy, fz] = low('L_Hand', 'R_Hand', flat.hand), [by, bz] = low('L_Toe', 'R_Toe', flat.foot); model.rotation.x += THREE.MathUtils.clamp((fy - by) / Math.max(12, fz - bz), -0.35, 0.35) * fit; model.updateMatrixWorld(true); }
+        model.position.y -= Math.min(low('L_Hand', 'R_Hand', flat.hand)[0], low('L_Toe', 'R_Toe', flat.foot)[0]) * fit; group.updateMatrixWorld(true);
+      }
     },
     seat(out) { return out.copy(crown).applyMatrix4(bones.Head.matrixWorld); }, tail: (i, out) => { const [, b, c] = tails[i], l = b.getWorldPosition(A).distanceTo(c.getWorldPosition(out)); return out.addScaledVector(B.copy(c.position).normalize().transformDirection(c.matrixWorld), 0.9 * l); }, // ujungnya: seruas lagi dari tulang terakhir
     muzzle(at, dir) { A.copy(upper).applyMatrix4(bones.Head.matrixWorld); B.copy(lower).applyMatrix4(bones.Mouth.matrixWorld); at.addVectors(A, B).multiplyScalar(0.5); return dir.copy(at).sub(bones.Mouth.getWorldPosition(A)).normalize(); }

@@ -66,7 +66,7 @@ export function makeShuriken(scene, camera) {
       gl_FragColor = vec4(c, clamp(blade * .85 + edge * .6 + cloud * .55, 0., 1.) * k); }`;
   const make = order => put(scene, new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), shader(FLAT, DISC, { grow: { value: 1 } })), order), discs = [make(1), make(1), make(2)];
   const puff = put(scene, new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), shader(BALL, `uniform float time, k; varying vec3 o, n, v; ${NOISE}
-    void main(){ float f = clamp(abs(dot(normalize(n), normalize(v))), 0., 1.), a = atan(o.z, o.x); gl_FragColor = vec4(vec3(.8, .95, 1.1), pow(f, 2.2) * (.35 + .6 * fbm(vec2(a * 2. - time * 9., o.y * 4.))) * k); }`)), 1);
+    void main(){ float f = clamp(abs(dot(normalize(n), normalize(v))), 0., 1.), a = atan(o.z, o.x); gl_FragColor = vec4(vec3(.8, .95, 1.1), pow(f, 2.2) * (.35 + .6 * fbm(vec2(cos(a - time * 4.5) * 1.6 + o.y * 2., sin(a - time * 4.5) * 1.6 + o.y * 3.))) * k); }`)), 1);
   // saat diisi di telapak (video Kakuzu): belum ada bilah; bola biru kecil diselubungi kabut angin putih terang yang bergolak, berkas cahaya memancar keluar
   const mist = put(scene, new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader(FLAT, `uniform float time, k; varying vec2 p; ${NOISE}
     void main(){ float r = length(p), a = atan(p.y, p.x); if (r > 1.) discard; vec2 q = vec2(cos(a), sin(a));
@@ -119,8 +119,9 @@ export function makePuffs(scene, max, color, emissive = 0) {
 export function makeDome(scene, camera) {
   const dome = put(scene, new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), shader(BALL, `uniform float time, k; uniform vec3 gap; varying vec3 o, n, v; ${NOISE}
     void main(){ float f = clamp(abs(dot(normalize(n), normalize(v))), 0., 1.), a = atan(o.z, o.x) / 6.2831853;
-      vec2 q = vec2(a * 6. + o.y * 1.6 - time * 1.7, o.y * 7. + sin(a * 12.5664 + time) * .5); // pusaran: sapuan kuas mendatar yang memutar
-      float s = smoothstep(.36, .62, n2(q) * .65 + n2(q * vec2(2., 2.6) + 5.) * .35 + (1. - f) * .18);
+      float u = fract(a + o.y * .27 - time * .28); // putaran penuh = 1: derau diambil dua kali dan dibaurkan di sambungannya, jadi tidak ada garis tegak
+      vec2 q = vec2(u * 6., o.y * 7. + sin(a * 12.5664 + time) * .5), q2 = vec2(u * 12. + 5., q.y * 2.6 + 5.); // pusaran: sapuan kuas mendatar yang memutar
+      float s = smoothstep(.36, .62, mix(n2(q), n2(q - vec2(6., 0.)), u) * .65 + mix(n2(q2), n2(q2 - vec2(12., 0.)), u) * .35 + (1. - f) * .18);
       gl_FragColor = vec4(mix(gap, vec3(.98, 1.05, 1.12), s) + vec3(.15, .3, .5) * pow(1. - f, 3.), (.9 + .1 * s) * smoothstep(0., .16, f) * k); }`, { gap: { value: new THREE.Color() } })), 1);
   const glow = put(scene, new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader(FLAT, 'uniform float time, k; uniform vec3 tint; varying vec2 p; void main(){ float r = length(p); gl_FragColor = vec4(tint * (exp(-r * r * 4.5) - .011) * step(r, 1.) * k, 1.); }', { tint: { value: new THREE.Color(0.5, 0.85, 1.4) } }, true)));
   const shafts = put(scene, new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader(FLAT, `uniform float time, k; varying vec2 p; void main(){ float r = length(p), a = atan(p.y, p.x) + .25 * sin(time * .7), v = 0.;

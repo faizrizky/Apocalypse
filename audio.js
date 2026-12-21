@@ -2,9 +2,10 @@
 import { engineRpm, TOP } from './drive.js';
 
 const BASE_RPM = 1000;
+const LOUD_VOICE = 1.7; // teriakan jurus
 const MASTER = 1.5; // 3x lebih keras dari sebelumnya (0,5)
-const LAZY = ['segel', 'jutsu', 'asap', 'kuchiyose', 'jubah', 'langkah', 'mampat', 'gemuruh', 'bijuudama', 'rasenganKlasik', 'rasenganHantam', 'rasenganMinato', 'fuuton', 'kyuubi', 'rasengan', 'rasenshuriken', 'shurikenBlast', 'kagebunshin', 'oodama', 'odin', 'mjolnir', 'hum', 'allfather', 'peal', 'bigThunder', 'clap', 'theme', 'kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup']; // 5,8 MB: jangan dimuat di HP kalau Abhaya Mudra tidak dipakai
-const SAMPLES = { segel: 'naruto/segel.mp3', jutsu: 'naruto/jutsu-aktif.mp3', asap: 'naruto/asap.mp3', kuchiyose: 'naruto/kuchiyose.mp3', jubah: 'naruto/jubah-chakra.mp3', langkah: 'naruto/langkah.mp3', mampat: 'naruto/mampat.mp3', gemuruh: 'naruto/gemuruh.mp3', bijuudama: 'naruto/bijuudama.mp3', rasenganKlasik: 'rasengan/klasik.mp3', rasenganHantam: 'rasengan/shippuden-panjang.mp3', rasenganMinato: 'rasengan/minato.mp3', fuuton: 'rasengan/fuuton-rasenshuriken.mp3', kyuubi: 'rasengan/kyuubi-auman.mp3', rasengan: 'rasengan.mp3', rasenshuriken: 'rasenshuriken.mp3', shurikenBlast: 'rasenshuriken-blast.mp3', kagebunshin: 'kagebunshin.mp3', oodama: 'oodama-voice.mp3', mjolnir: 'mjolnir.mp3', hum: 'mjolnir-hum.flac', allfather: 'allfather-theme.mp3', odin: 'allfather-voice.mp3', peal: 'thunder-peal.mp3', bigThunder: 'thunder-big.mp3', clap: 'thunder-clap.mp3', rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3', rocket: 'rocket-launch.mp3', kameVoice: 'kame-voice.m4a', kamePower: 'kame-power.mp3', ultra: 'ultra-instinct.m4a', sunSong: 'sun-song.m4a', ssbVoice: 'ssb-voice.m4a', dbs: 'dbs-theme.m4a', powerup: 'powerup.flac' };
+const LAZY = ['puffKurama', 'tarengan', 'bijuuRasen', 'damaTembak', 'damaLedak', 'damaIsi', 'damaSinar', 'damaBumi', 'bijuBakar', 'bijuNyala', 'bijuJubah', 'kyuubiPendek', 'chouBijuu', 'bijuudamaTeriak', 'kuramaAuman', 'segel', 'jutsu', 'asap', 'kuchiyose', 'jubah', 'langkah', 'mampat', 'gemuruh', 'rasenganKlasik', 'rasenganHantam', 'rasenganMinato', 'fuuton', 'kyuubi', 'rasengan', 'rasenshuriken', 'shurikenBlast', 'kagebunshin', 'oodama', 'odin', 'mjolnir', 'hum', 'allfather', 'peal', 'bigThunder', 'clap', 'theme', 'kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup']; // 5,8 MB: jangan dimuat di HP kalau Abhaya Mudra tidak dipakai
+const SAMPLES = { puffKurama: 'naruto/puff-kurama.mp3', tarengan: 'naruto/rasen-tarengan.mp3', bijuuRasen: 'naruto/bijuu-rasenshuriken.mp3', damaTembak: 'naruto/bijuudama-tembak.mp3', damaLedak: 'naruto/bijuudama-ledak.mp3', damaIsi: 'naruto/dama-isi.mp3', damaSinar: 'naruto/dama-sinar.mp3', damaBumi: 'naruto/dama-bumi.mp3', bijuBakar: 'naruto/biju-terbakar.mp3', bijuNyala: 'naruto/biju-menyala.mp3', bijuJubah: 'naruto/biju-jubah.mp3', kyuubiPendek: 'naruto/kyuubi-pendek.mp3', chouBijuu: 'naruto/chou-bijuu.mp3', bijuudamaTeriak: 'naruto/bijuudama-teriak.mp3', kuramaAuman: 'naruto/kurama-auman.mp3', segel: 'naruto/segel.mp3', jutsu: 'naruto/jutsu-aktif.mp3', asap: 'naruto/asap.mp3', kuchiyose: 'naruto/kuchiyose.mp3', jubah: 'naruto/jubah-chakra.mp3', langkah: 'naruto/langkah.mp3', mampat: 'naruto/mampat.mp3', gemuruh: 'naruto/gemuruh.mp3', rasenganKlasik: 'rasengan/klasik.mp3', rasenganHantam: 'rasengan/shippuden-panjang.mp3', rasenganMinato: 'rasengan/minato.mp3', fuuton: 'naruto/fuuton-teriak.mp3', kyuubi: 'naruto/kyuubi-panjang.mp3', rasengan: 'rasengan.mp3', rasenshuriken: 'rasenshuriken.mp3', shurikenBlast: 'rasenshuriken-blast.mp3', kagebunshin: 'kagebunshin.mp3', oodama: 'oodama-voice.mp3', mjolnir: 'mjolnir.mp3', hum: 'mjolnir-hum.flac', allfather: 'allfather-theme.mp3', odin: 'allfather-voice.mp3', peal: 'thunder-peal.mp3', bigThunder: 'thunder-big.mp3', clap: 'thunder-clap.mp3', rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3', rocket: 'rocket-launch.mp3', kameVoice: 'kame-voice.m4a', kamePower: 'kame-power.mp3', ultra: 'ultra-instinct.m4a', sunSong: 'sun-song.m4a', ssbVoice: 'ssb-voice.m4a', dbs: 'dbs-theme.m4a', powerup: 'powerup.flac' };
 
 // V8 diesel: 8 ledakan per 2 putaran, tiap silinder sedikit beda supaya "bergelombang"
 export function engineSamples(rate) {
@@ -158,11 +159,13 @@ export function makeAudio(light = false) {
     odamaKurama: [['rasenganKlasik', 0.12, 2.36, 0.7, 0.78, 1.3], ['rasengan', 2.3, 4.62, 0.9, 0.6, 0.8], ['powerup', 2.6, 8.1, 1.4, 0.6, 0.35]],
     rasenshuriken: [['shurikenBlast', 1.05, 4.75, 1.2, 1, 1.9, true], ['rasenshuriken', 5.4, 9.3, 1.3, 1, 0.3]], // "nging" bilahnya: nada tetap 3,3 kHz (sama di rekaman ini dan di video Kakuzu), gemuruh angin hanya alas
     chou: [['shurikenBlast', 1.05, 4.75, 1.2, 1, 1.5, true], ['shurikenBlast', 1.05, 4.75, 1.2, 0.75, 0.7, true], ['rasengan', 2.3, 4.62, 0.9, 0.6, 0.5]],
-    dama: [['rasengan', 2.3, 4.62, 0.9, 0.42, 1.1], ['powerup', 2.6, 8.1, 1.4, 0.55, 0.5], ['rasenshuriken', 5.4, 9.3, 1.3, 0.5, 0.6]]
+    jubah: [['bijuJubah', 0.05, 1.6, 0.6, 1, 0.8], ['bijuJubah', 0.05, 1.6, 0.6, 0.77, 0.5]], // nyala jubah chakra selama Biju Mode
+    tarengan: [['rasenganKlasik', 0.12, 2.36, 0.7, 1, 1], ['rasengan', 2.3, 4.62, 0.9, 0.84, 0.8], ['rasengan', 2.3, 4.62, 0.9, 1.19, 0.5], ['powerup', 2.6, 8.1, 1.4, 0.7, 0.35]],
+    dama: [['damaLedak', 3.3, 7.3, 1.2, 1, 0.7], ['rasengan', 2.3, 4.62, 0.9, 0.42, 1.1], ['powerup', 2.6, 8.1, 1.4, 0.55, 0.5], ['rasenshuriken', 5.4, 9.3, 1.3, 0.5, 0.6]]
   };
   const hold = (kind, { volume = 1, fade = 0.8 } = {}) => {
     const out = ctx.createGain(), t = ctx.currentTime, layers = HOLDS[kind].filter(([n]) => buffers[n]).map(([n, a, b, x, rate, v, fixed]) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = seamless(n, a, b, x); s.loop = true; s.playbackRate.value = rate; g.gain.value = v; s.connect(g).connect(out); s.start(t, Math.random() * s.buffer.duration * 0.5); playing.add(s); return { s, rate, fixed }; });
-    out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(volume, t + fade); out.connect(master); let over = false;
+    out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(volume, t + fade); out.connect(front); let over = false;
     const handle = {
       level(k) { if (over) return; for (const { s, rate, fixed } of layers) if (!fixed) s.playbackRate.setTargetAtTime(rate * (1 + 0.16 * k), ctx.currentTime, 0.4); if (ctx.currentTime > t + fade) out.gain.setTargetAtTime(volume * (1 + 0.35 * k), ctx.currentTime, 0.3); }, // k 0..1: makin penuh makin tinggi dan keras
       stop(f = 0.4) { if (over) return; over = true; handles.delete(handle); const now = ctx.currentTime; out.gain.cancelScheduledValues(now); out.gain.setTargetAtTime(0, now, f / 3); for (const { s } of layers) { try { s.stop(now + f * 1.6); } catch { /* sudah berhenti */ } s.onended = () => { playing.delete(s); s.disconnect(); }; } setTimeout(() => out.disconnect(), f * 1600 + 300); }
@@ -171,7 +174,11 @@ export function makeAudio(light = false) {
   };
   const playing = new Set(), handles = new Set();
   // suara kamehameha 2,2x lebih keras, dan selama skill aktif suara lain (ledakan, dll.) diredam supaya kamehameha selalu paling dominan
-  const THUNDER = new Set(['segel', 'jutsu', 'asap', 'kuchiyose', 'jubah', 'langkah', 'mampat', 'gemuruh', 'bijuudama', 'rasenganKlasik', 'rasenganHantam', 'rasenganMinato', 'fuuton', 'kyuubi', 'peal', 'bigThunder', 'clap', 'mjolnir', 'hum', 'allfather', 'odin', 'rasengan', 'rasenshuriken', 'shurikenBlast', 'kagebunshin', 'oodama']); // guntur, palu, dan lagu Thor: ikut jalur depan, tanpa dikeraskan
+  const VOICE = new Set(['kagebunshin', 'oodama', 'fuuton', 'kuchiyose', 'chouBijuu', 'bijuuRasen', 'bijuudamaTeriak', 'tarengan', 'kuramaAuman', 'kyuubi', 'kyuubiPendek']), ROAR = new Set(['kuramaAuman', 'kyuubi', 'kyuubiPendek']); // teriakan Naruto dan auman Kurama: paling depan, efek lain mengecil selama ia berteriak
+  const front = gain(1); // jalur efek jurus; dikecilkan sesaat oleh teriakan
+  // teriakan punya jalur keluar sendiri dengan pembatas sendiri: kalau lewat master, ledakan yang riuh ikut menekannya
+  const speech = ctx.createGain(), guard = ctx.createDynamicsCompressor(); speech.gain.value = LOUD_VOICE; Object.entries({ threshold: -3, knee: 2, ratio: 14, attack: 0.002, release: 0.12 }).forEach(([k, v]) => { guard[k].value = v; }); speech.connect(guard).connect(ctx.destination);
+  const THUNDER = new Set(['puffKurama', 'tarengan', 'bijuuRasen', 'damaTembak', 'damaLedak', 'damaIsi', 'damaSinar', 'damaBumi', 'bijuBakar', 'bijuNyala', 'bijuJubah', 'kyuubiPendek', 'chouBijuu', 'bijuudamaTeriak', 'kuramaAuman', 'segel', 'jutsu', 'asap', 'kuchiyose', 'jubah', 'langkah', 'mampat', 'gemuruh', 'rasenganKlasik', 'rasenganHantam', 'rasenganMinato', 'fuuton', 'kyuubi', 'peal', 'bigThunder', 'clap', 'mjolnir', 'hum', 'allfather', 'odin', 'rasengan', 'rasenshuriken', 'shurikenBlast', 'kagebunshin', 'oodama']); // guntur, palu, dan lagu Thor: ikut jalur depan, tanpa dikeraskan
   const KAME = new Set(['kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup', ...THUNDER]);
   let booms = [], loud = []; const LOUD = 7; // jumlah volume yang masih berbunyi (disaring dari suara sunyi dan loop latar)
   const others = gain(1); // semua suara selain kamehameha/musik; dim() meredamnya, termasuk yang sedang berbunyi
@@ -179,7 +186,7 @@ export function makeAudio(light = false) {
   const play = (name, { volume = 1, rate = 1, delay = 0, wet = 0, length, loop = false, reverse = false, offset = 0, loopStart, loopEnd, until } = {}) => {
     if (!buffers[name]) return;
     const k = name === 'theme' ? 3.2 : name === 'kameVoice' ? 3.6 : name === 'kamePower' ? 1.2 : THUNDER.has(name) ? 1 : KAME.has(name) ? 2.4 : 1; // chant dan "HA" paling depan
-    volume *= k;
+    volume *= k * (VOICE.has(name) ? 1.5 : 1) * (ROAR.has(name) ? 1.9 : 1); if (VOICE.has(name)) { const t0 = ctx.currentTime + delay, end = t0 + (length ?? (buffers[name].duration - offset) / rate) - 0.15; for (const bus of [front, others]) { const was = bus === front ? 1 : 0.4; bus.gain.cancelScheduledValues(t0); bus.gain.setTargetAtTime(was * (ROAR.has(name) ? 0.5 : 0.2), t0, 0.04); bus.gain.setTargetAtTime(was, end, 0.18); } }
     if (!(KAME.has(name) || name === 'theme' || name === 'sunSong')) { // anggaran kekerasan: banyak dentuman serentak (tepukan Abhaya, runtuhan) membuat limiter menekan SEMUA suara sampai terdengar mati
       const t0 = ctx.currentTime + delay, dur = Math.min(length ?? (buffers[name].duration / Math.max(rate, 0.1)), 6);
       loud = loud.filter(l => l.end > ctx.currentTime); let load = 0; for (const l of loud) if (l.start <= t0 + 0.3) load += l.v;
@@ -187,7 +194,7 @@ export function makeAudio(light = false) {
       if (load + volume > LOUD) volume *= Math.max(0.12, LOUD / (load + volume));
       loud.push({ start: t0, end: t0 + dur, v: volume * (name === 'rumble' || name === 'shake' ? 0.5 : 1) });
     }
-    const source = ctx.createBufferSource(), g = gain(volume, KAME.has(name) || name === 'theme' || name === 'sunSong' ? master : others), start = ctx.currentTime + delay;
+    const source = ctx.createBufferSource(), g = gain(volume, VOICE.has(name) ? speech : KAME.has(name) || name === 'theme' || name === 'sunSong' ? front : others), start = ctx.currentTime + delay;
     source.buffer = reverse ? backwards(name) : buffers[name];
     source.playbackRate.value = rate;
     source.loop = loop;
@@ -383,7 +390,7 @@ export function makeAudio(light = false) {
     },
     toggle() {
       const muted = master.gain.value > 0;
-      master.gain.value = muted ? 0 : MASTER;
+      master.gain.value = muted ? 0 : MASTER; speech.gain.value = muted ? 0 : LOUD_VOICE;
       return muted;
     },
     resume: () => ctx.resume(),
