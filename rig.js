@@ -113,7 +113,7 @@ export function makeRig(model, names) {
 
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), v6 = new THREE.Vector3();
   const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), q4 = new THREE.Quaternion(), qS = new THREE.Quaternion();
-  const e = new THREE.Euler(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0);
+  const e = new THREE.Euler(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
   // putar tulang sebesar Q di sumbu model (relatif terhadap induknya yang sudah berputar)
   const turn = (bone, Q) => { const d = data.get(bone); bone.quaternion.copy(d.Pi).multiply(Q).multiply(d.P).multiply(d.q); };
   const basis = (out, dir, axis) => { v5.copy(axis).addScaledVector(dir, -axis.dot(dir)).normalize(); v6.crossVectors(dir, v5); return out.makeBasis(dir, v5, v6); };
@@ -125,7 +125,7 @@ export function makeRig(model, names) {
     q1.copy(qS).invert(); d1.copy(a).applyQuaternion(q1).normalize(); d2.copy(b).applyQuaternion(q1).normalize();
     const bend = axis.crossVectors(d1, d2).length();
     q2.setFromUnitVectors(A.uDir, d1);
-    if (bend > 0.04) { orient(q3, A.uDir, ELBOW, d1, axis.normalize()); q2.slerp(q3, smoothstep(bend, 0.04, 0.35) * 0.8); }
+    if (bend > 0.04) { orient(q3, A.uDir, A.elbow ?? ELBOW, d1, axis.normalize()); q2.slerp(q3, smoothstep(bend, 0.04, 0.35) * 0.8); }
     turn(A.up, q2);
     q3.setFromUnitVectors(A.fDir, d2.applyQuaternion(q2.invert()));
     turn(A.fore, q3);
@@ -142,15 +142,34 @@ export function makeRig(model, names) {
 
   // model yang pose bind-nya jongkok dan bungkuk (Naruto): pose dibuat untuk badan tegak, jadi pinggul dinaikkan setinggi kakinya, langkah dilebarkan sebanding, dan punggungnya ditegakkan
   const rig = { upright: { k: 1, fwd: 0, stoop: 0 }, chestBone: spine.at(-1), headBone: neck.at(-1), spine, neck, R, L, bones, data, hip: hipY, unit: u, profile: names.name, chest: new THREE.Quaternion(), leanQ: new THREE.Quaternion(), offset: new THREE.Quaternion() };
+  // body: putaran yang menghadapkan pinggul bind ke depan (+z). Naruto: pose bind kuda-kuda bertarung, pinggul dan bahu serong 37°; tanpa ini setiap pose prosedural
+  // dimainkan pada badan yang serong, sementara kaki dan lengan diarahkan lurus: paha dan lengan terpuntir. Identitas untuk model lain.
+  const body = new THREE.Quaternion(), bodyInv = new THREE.Quaternion(), bodyQ = new THREE.Quaternion(), conj = q => q.premultiply(bodyInv).multiply(body); // sumbu badan -> sumbu model bind
   // tangan model seperti itu sudah setengah mengepal: sumbu tekuk dan sisa tekukannya diukur dari ruas jarinya, supaya telapaknya bisa benar-benar terbuka
   rig.seal = 0; // 0..1 jari segel: telunjuk dan jari tengah lurus, sisanya mengepal
   rig.setUpright = u => {
-    rig.upright = u;
+    const at0 = b => data.get(b).at, hl = at0(L.thigh).clone().sub(at0(R.thigh));
+    body.setFromAxisAngle(Y, Math.atan2(hl.z, hl.x)); bodyInv.copy(body).invert();
+    const lean0 = at0(neck.at(-1)).clone().sub(at0(R.thigh).clone().add(at0(L.thigh)).multiplyScalar(0.5)).applyQuaternion(body); // bungkuk dan miring bawaan, diukur di kerangka badan
+    rig.upright = { ...u, stoop: Math.atan2(lean0.z, lean0.y), roll: Math.atan2(lean0.x, lean0.y) };
+    for (const A of [R, L]) { // sumbu engsel lutut dan siku sesungguhnya (pose bind menekuk), bukan sumbu x model
+      const kn = A.tDir.clone().cross(A.cDir), el = A.uDir.clone().cross(A.fDir);
+      A.knee = kn.length() > 0.2 ? kn.normalize() : KNEE.clone().applyQuaternion(bodyInv); A.elbow = el.length() > 0.2 ? el.normalize() : ELBOW.clone().applyQuaternion(bodyInv);
+    }
     for (const A of [R, L]) {
       const at = b => data.get(b).at, roots = A.fingers.filter(b => !A.fingers.some(p => p !== b && p.getObjectById(b.id))), wrist = at(A.wrist); if (!roots.length) continue;
       const hand = roots.reduce((v, b) => v.add(at(b)), new THREE.Vector3()).divideScalar(roots.length).sub(wrist).normalize(), curlAxis = new THREE.Vector3(); let rest = 0;
       for (const r of roots) { const chain = A.fingers.filter(b => r.getObjectById(b.id)), tip = at(chain.at(-1)).clone().sub(at(chain.at(-2))).normalize(); curlAxis.add(hand.clone().cross(tip)); rest += hand.angleTo(tip) / 3 / roots.length; }
-      A.curl = { axis: curlAxis.normalize(), rest };
+      curlAxis.normalize();
+      // tekukan bawaan tiap ruas sendiri-sendiri (pangkal jari hampir lurus, ruas tengah paling menekuk): dirata-rata, jari "lurus" malah bengkok 45° di tengah
+      const bend = new Map();
+      for (const r of roots) {
+        const chain = A.fingers.filter(b => r.getObjectById(b.id)); let ref = at(chain[0]).clone().sub(wrist).normalize();
+        chain.forEach((b, i) => { const next = chain[i + 1]; if (!next) { bend.set(b, bend.get(chain[i - 1]) ?? rest); return; } const seg = at(next).clone().sub(at(b)).normalize(); bend.set(b, Math.atan2(ref.clone().cross(seg).dot(curlAxis), ref.dot(seg))); ref = seg; });
+      }
+      A.curl = { axis: curlAxis, rest, bend };
+      // pose bind kuda-kuda bertarung: telapak kaki serong (Naruto: kanan 56°, kiri 30° ke kanan). Tanpa koreksi kakinya selalu menyamping
+      const toe = at(A.sole).clone().sub(at(A.ankle)); A.footYaw = -Math.atan2(toe.x, toe.z);
       if (A.palmN) { A.palmF = hand; A.palmN = hand.clone().cross(curlAxis).multiplyScalar(-1).normalize(); } // telapak = sisi tempat jari menekuk
     }
   };
@@ -163,27 +182,27 @@ export function makeRig(model, names) {
   // x = kanal pose · lean = grup di pinggul · drop(side, x, z) = tinggi tanah di bawah telapak (satuan model) · aim = { k, dir } bidikan dua tangan (kerangka root)
   // reach = { k, R, L, pole } : pergelangan kanan/kiri menuju titik di kerangka root (satuan model, kaki di y = 0, depan +z)
   rig.apply = (x, lean, { drop, aim, reach } = {}) => {
-    const g = k => x[C[k]], { k: LK, fwd, stoop } = rig.upright, lift = (LK - 1) * (HIP - ANKLE) * u, air = clamp(g('air'), 0, 1);
+    const g = k => x[C[k]], { k: LK, fwd, stoop, roll = 0 } = rig.upright, lift = (LK - 1) * (HIP - ANKLE) * u, air = clamp(g('air'), 0, 1);
     for (const b of bones) b.quaternion.copy(data.get(b).q);
     rig.leanQ.copy(rig.offset).multiply(q1.setFromEuler(e.set(g('bp'), g('by'), g('br'), 'ZXY')));
-    lean.quaternion.copy(rig.leanQ); // ZXY: miring berputar di sumbu terbang, juga saat badan sudah mendatar
+    bodyQ.copy(rig.leanQ).multiply(body); lean.quaternion.copy(bodyQ); // ZXY: miring berputar di sumbu terbang, juga saat badan sudah mendatar
     const low = drop ? Math.min(0, drop(R.sign, g('axR') * R.sign * u, g('azR') * u), drop(L.sign, g('axL') * u, g('azL') * u)) * (1 - air) : 0;
     lean.position.set(g('hx') * u, hipY + lift + g('hy') * u * LK + low, g('hz') * u + fwd * (1 - air));
 
     // punggung melengkung dibagi rata ke semua ruas tulang punggung, kepala dibagi ke ruas leher
-    q4.setFromEuler(e.set((g('sp') - stoop) / spine.length, g('sy') / spine.length, g('sr') / spine.length, 'YXZ'));
-    rig.chest.copy(rig.leanQ);
+    conj(q4.setFromEuler(e.set((g('sp') - stoop) / spine.length, g('sy') / spine.length, (g('sr') + roll) / spine.length, 'YXZ')));
+    rig.chest.copy(bodyQ);
     for (const b of spine) { turn(b, q4); rig.chest.multiply(q4); }
-    q4.setFromEuler(e.set((g('np') + stoop * 0.15) / neck.length, g('ny') / neck.length, 0, 'YXZ'));
+    conj(q4.setFromEuler(e.set((g('np') + stoop * 0.15) / neck.length, g('ny') / neck.length, 0, 'YXZ')));
     for (const b of neck) turn(b, q4);
 
     const aimK = aim?.k ?? 0;
     for (const [A, s] of [[R, 'R'], [L, 'L']]) {
-      qS.setFromEuler(e.set(0, -A.sign * g('cf' + s), A.sign * g('cu' + s), 'YXZ'));
+      conj(qS.setFromEuler(e.set(0, -A.sign * g('cf' + s), A.sign * g('cu' + s), 'YXZ')));
       turn(A.clav, qS);
       ua.set(g('ux' + s) * A.sign, g('uy' + s), g('uz' + s)).normalize();
       fa.set(g('fx' + s) * A.sign, g('fy' + s), g('fz' + s)).normalize();
-      if (stoop) { ua.applyAxisAngle(KNEE, stoop); fa.applyAxisAngle(KNEE, stoop); } // arah lengan tetap terhadap badan, bukan terhadap punggung yang ditegakkan
+      if (stoop || roll) for (const w of [ua, fa]) w.applyAxisAngle(KNEE, stoop).applyAxisAngle(FWD, -roll).applyQuaternion(bodyInv); // arah lengan tetap terhadap badan, bukan terhadap punggung yang ditegakkan
       if (aimK > 0.001) {
         q4.copy(rig.chest).invert();
         if (s === 'R') { // lengan kanan lurus ke sasaran, siku sedikit menekuk
@@ -215,16 +234,23 @@ export function makeRig(model, names) {
       for (const b of A.palms) turn(b, q4);
       // reach.palm[s] = { f, n }: arah jari dan arah hadap telapak (kerangka root). Hanya karakter yang punya tulang ibu jari.
       const want = reach?.k > 0.001 && reach.palm?.[s];
-      if (want && A.palmF) {
+      if ((want || A.curl) && A.palmF) {
         A.up.updateMatrixWorld(true);
         const Wc = A.wrist.getWorldQuaternion(q1), d = q2.copy(Wc).multiply(q3.copy(data.get(A.wrist).w).invert()), rootQ = lean.parent.getWorldQuaternion(qS);
         v1.copy(A.palmF).applyQuaternion(d); v2.copy(A.palmN).applyQuaternion(d);
-        v3.copy(want.f).applyQuaternion(rootQ).normalize(); v4.copy(want.n).applyQuaternion(rootQ).normalize();
+        let k = reach?.k ?? 0;
+        if (A.curl) { // model berpose bind jongkok (Naruto): puntiran pergelangan bawaannya asimetris (telapak kiri menghadap ke belakang). Sikap netral:
+          // jari melanjutkan lengan bawah, telapak menghadap garis tengah badan; sikap dari skill dibaurkan di atasnya
+          A.fore.getWorldPosition(v5); A.wrist.getWorldPosition(v3); v3.sub(v5).normalize();
+          v4.set(-A.sign, 0, 0).applyQuaternion(bodyInv).applyQuaternion(rig.chest).applyQuaternion(rootQ); if (Math.abs(v4.dot(v3)) > 0.9) v4.set(0, -1, 0).applyQuaternion(rootQ); // lengan terentang ke samping: telapak ke bawah
+          if (want) { v5.copy(want.f).applyQuaternion(rootQ).normalize(); v3.lerp(v5, k).normalize(); v6.copy(want.n).applyQuaternion(rootQ).normalize(); v4.lerp(v6, k); }
+          k = 1;
+        } else { v3.copy(want.f).applyQuaternion(rootQ).normalize(); v4.copy(want.n).applyQuaternion(rootQ).normalize(); }
         orient(q4, v1, v2, v3, v4);
-        q4.multiply(Wc); q3.copy(Wc).slerp(q4, reach.k);
+        q4.multiply(Wc); q3.copy(Wc).slerp(q4, k);
         A.wrist.quaternion.copy(A.fore.getWorldQuaternion(q4).invert().multiply(q3));
       }
-      if (A.curl) for (const b of A.fingers) { const c = g('curl' + s) + ((/Index|Middle/.test(b.name) ? 0 : 1.4) - g('curl' + s)) * rig.seal; turn(b, q4.setFromAxisAngle(A.curl.axis, c - A.curl.rest)); }
+      if (A.curl) for (const b of A.fingers) { const c = g('curl' + s) + ((/Index|Middle/.test(b.name) ? 0 : 1.4) - g('curl' + s)) * rig.seal; turn(b, q4.setFromAxisAngle(A.curl.axis, c - A.curl.bend.get(b))); }
       else { q4.setFromEuler(e.set(0, 0, -A.sign * g('curl' + s))); for (const b of A.fingers) turn(b, q4); }
 
       // kaki: sasaran pergelangan di kerangka tanah, di udara ikut kerangka badan
@@ -232,21 +258,21 @@ export function makeRig(model, names) {
       local.copy(foot); local.y = (local.y - hipY) * LK; local.applyQuaternion(rig.leanQ).add(lean.position);
       if (drop && air < 1) foot.y += drop(A.sign, foot.x, foot.z);
       foot.lerp(local, air);
-      hip.copy(A.hip).applyQuaternion(rig.leanQ).add(lean.position);
+      hip.copy(A.hip).applyQuaternion(bodyQ).add(lean.position);
       const kn = g('kn' + s), ty = g('ty' + s);
       pole.set(A.sign * kn, 0.05, 1).applyQuaternion(q1.setFromEuler(e.set(0, g('by'), 0)));
       pole.lerp(v3.set(A.sign * kn, 0, 1).applyQuaternion(rig.leanQ), Math.max(air, 0.35)).normalize();
       twoBone(hip, foot, A.tLen, A.cLen, pole, ik1, ik2);
       const hinge = axis.crossVectors(ik1, ik2); // lutut menekuk ke belakang: sumbu +x
       if (hinge.length() < 0.02) hinge.crossVectors(Y, pole); else hinge.normalize();
-      q1.copy(rig.leanQ).invert();
+      q1.copy(bodyQ).invert();
       ik1.applyQuaternion(q1); ik2.applyQuaternion(q1); hinge.applyQuaternion(q1).normalize();
-      orient(q2, A.tDir, KNEE, ik1, hinge); turn(A.thigh, q2);
-      orient(q3, A.cDir, KNEE, ik2, hinge); q4.copy(q2).invert().multiply(q3); turn(A.calf, q4);
+      orient(q2, A.tDir, A.knee ?? KNEE, ik1, hinge); turn(A.thigh, q2);
+      orient(q3, A.cDir, A.knee ?? KNEE, ik2, hinge); q4.copy(q2).invert().multiply(q3); turn(A.calf, q4);
       // telapak: rata dengan tanah (atau ikut badan di udara)
-      q1.setFromEuler(e.set(g('tp' + s), A.sign * ty, 0, 'YXZ'));
+      q1.setFromEuler(e.set(g('tp' + s), A.sign * ty + (A.footYaw ?? 0), 0, 'YXZ'));
       q2.copy(rig.leanQ).multiply(q1); q1.slerp(q2, air);
-      q2.copy(rig.leanQ).multiply(q3).multiply(data.get(A.ankle).P).invert();
+      q2.copy(bodyQ).multiply(q3).multiply(data.get(A.ankle).P).invert();
       A.ankle.quaternion.copy(q2).multiply(q1).multiply(data.get(A.ankle).w);
     }
   };

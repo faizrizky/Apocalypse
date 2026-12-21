@@ -23,40 +23,60 @@ export function makeBall(scene, camera) {
       float f = clamp(abs(dot(normalize(n), normalize(v))), 0., 1.), rim = 1. - f; vec3 q = normalize(o);
       float s = strands(spin(q, time * 7., 2), 3., .0) + strands(spin(spin(q, 1.2, 0), -time * 9., 2), 4., .7) * .8 + strands(spin(spin(q, 1.9, 1), time * 11., 2), 3., 1.6) * .7;
       float core = pow(f, 9.) * .55 + pow(f, 40.) * 1.1;
-      vec3 c = mix(vec3(.015, .13, .5), vec3(.06, .36, .85), f) + vec3(.2, .5, .75) * s * (.5 + .35 * rim) + vec3(.7, .95, 1.1) * core + vec3(.25, .6, 1.) * pow(rim, 3.) * .8;
+      vec3 c = mix(vec3(.03, .2, .62), vec3(.12, .48, .95), f) + vec3(.3, .62, .9) * s * (.55 + .4 * rim) + vec3(.7, .95, 1.1) * core + vec3(.25, .6, 1.) * pow(rim, 3.) * .8;
       c = mix(c, mix(vec3(.02, .16, .75), vec3(.15, .6, 1.), pow(f, 2.)) + vec3(.7, .9, 1.) * pow(f, 24.), deep); // inti Rasenshuriken: biru pekat supaya terbaca di tengah kabut putih
       gl_FragColor = vec4(c, clamp(.5 + .3 * f + s * .18 + core + deep, 0., .97) * (1. - smoothstep(.93, 1., rim)) * k); }`, { deep: { value: 0 } })), 3);
   const halo = put(scene, new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader(FLAT, `uniform float time, k; varying vec2 p; ${NOISE}
     void main(){ float r = length(p), a = atan(p.y, p.x); if (r > 1.) discard;
       float w = exp(-pow((r - .62 - .03 * sin(a * 3. + time * 5.)) * 16., 2.)) * (.35 + .65 * n2(vec2(a * 1.6 + time * 4., 3.))) + exp(-pow((r - .78) * 22., 2.)) * .5 * n2(vec2(a * 2.2 - time * 5., 9.));
-      gl_FragColor = vec4((vec3(.35, .7, 1.1) * w * .3 + vec3(.05, .3, .9) * exp(-r * r * 5.) * .35) * (1. - smoothstep(.8, 1., r)) * k, 1.); }`, {}, true)), 2);
+      gl_FragColor = vec4((vec3(.35, .7, 1.1) * w * .3 + vec3(.08, .38, .95) * exp(-r * r * 4.) * .55) * (1. - smoothstep(.8, 1., r)) * k, 1.); }`, {}, true)), 2);
+  // pita angin (video Oodama: garis tipis putih kekuningan melingkar cepat mengitari bola): cincin tipis, hanya sepotong busurnya menyala, ekornya memudar
+  const ARC = `uniform float time, k, seed; varying vec2 u; void main(){ float a = fract(u.x - time * (1.1 + seed * .8) + seed * 7.), tail = pow(a, 5.) * smoothstep(1., .96, a);
+    gl_FragColor = vec4(mix(vec3(.5, .85, 1.), vec3(1.1, 1.05, .7), a) * tail * 1.7 * k, 1.); }`;
+  const arcs = Array.from({ length: 6 }, (_, i) => put(scene, new THREE.Mesh(new THREE.TorusGeometry(1, 0.0045, 4, 160), shader('varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', ARC, { seed: { value: i / 6 } }, true)), 4));
+  const E = new THREE.Euler();
   return {
     set(at, r, time, k = 1, deep = 0) {
       skin.material.uniforms.deep.value = deep;
-      skin.visible = halo.visible = r > 0.002; if (!skin.visible) return;
+      skin.visible = halo.visible = r > 0.002; for (const m of arcs) m.visible = skin.visible; if (!skin.visible) return;
+      arcs.forEach((m, i) => { m.position.copy(at); m.rotation.copy(E.set(i * 1.3 + time * (0.7 + i * 0.13), i * 2.1 + time * 0.9 * (i % 2 ? 1 : -1), i * 0.7)); m.scale.set(r * (1.12 + 0.07 * i), r * (1.05 + 0.05 * i), r); m.material.uniforms.time.value = time; m.material.uniforms.k.value = k * (0.55 + 0.45 * Math.sin(time * 3 + i * 2) ** 2); });
       skin.position.copy(at); skin.scale.setScalar(r * (1 + 0.025 * Math.sin(time * 47))); halo.position.copy(at); halo.quaternion.copy(camera.quaternion); halo.scale.setScalar(r * 1.9);
       for (const m of [skin, halo]) { m.material.uniforms.time.value = time; m.material.uniforms.k.value = k; }
     },
-    hide() { skin.visible = halo.visible = false; }
+    hide() { skin.visible = halo.visible = false; for (const m of arcs) m.visible = false; }
   };
 }
 
 // Rasenshuriken: bilah angin putih melengkung berputar mendatar, cincin cahaya tipis miring (gambar referensi 2), kabut putih tebal (gambar referensi 1)
-export function makeShuriken(scene) {
+export function makeShuriken(scene, camera) {
+  // bilah sabit (gambar referensi 3, video Kakuzu): tebal di dekat inti, melengkung, meruncing tajam di ujung; tepi depan tegas dan terang, tepi belakang berserat
+  // seperti angin; biru di dalam, memutih ke luar. Tanpa cincin (membuatnya tampak seperti galaksi)
   const DISC = `uniform float time, k, grow; varying vec2 p; ${NOISE}
     void main(){ float r = length(p), a = atan(p.y, p.x); if (r > 1.) discard;
-      float swirl = a + r * 2.4 - time * 15., wisp = fbm(vec2(swirl * 1.3, r * 5. - time * 3.));
-      float u = abs(fract(swirl / 6.2831853 * 4.) - .5) * 2.; // 4 bilah: 1 = tengah bilah
-      float edge = mix(.15, 1.05, pow(r / max(grow, .01), 1.4)), blade = smoothstep(edge, edge + .2, u + (wisp - .5) * .35) * smoothstep(1., .9, r);
-      float cloud = exp(-pow(r / (.5 * grow + .02), 2.) * 1.6) * (.75 + .5 * wisp);
-      float rings = 0.; for (int i = 0; i < 4; i++) { float fi = float(i), an = time * (3. + fi) + fi * 1.7; vec2 q = p - .07 * vec2(cos(an), sin(an)); float rr = length(q), ring = .55 + .12 * fi; rings += (1. - smoothstep(.0, .012, abs(rr - ring * grow))) * smoothstep(.15, .9, n2(vec2(atan(q.y, q.x) * .8 + an * 2., fi))); }
-      float v = clamp(max(blade, cloud), 0., 1.);
-      gl_FragColor = vec4(mix(vec3(.12, .5, .95), vec3(1.02, 1.1, 1.15), v * v) + vec3(.15, .65, 1.1) * rings, clamp(v * .95 + rings * .9, 0., 1.) * k); }`;
+      float rr = r / max(grow, .01), sw = a + 2.4 * pow(r, .75) - time * 14., sec = sw / 6.2831853 * 4., u = fract(sec), id = mod(floor(sec), 4.);
+      float width = .62 * pow(1. - smoothstep(.12, 1., rr), .7) + .015; // lebar bilah (bagian sektor), habis di ujung
+      float grain = n2(vec2(u * 9. + id * 13., r * 22. - time * 9.)), wisp = fbm(vec2(u * 3. + id * 7., r * 6. - time * 4.));
+      float lead = 1. - smoothstep(width - .03, width + .01, u), trail = smoothstep(0., .4 * width + .02, u + (wisp - .5) * .18);
+      float blade = lead * trail * smoothstep(1., .9, rr) * smoothstep(.05, .16, r) * (.55 + .55 * wisp);
+      float edge = lead * smoothstep(width - .12, width - .01, u) * smoothstep(1., .85, rr) * smoothstep(.05, .2, r); // tepi depan menyala
+      float streak = smoothstep(.55, .85, grain) * blade;
+      float cloud = exp(-pow(r / (.26 * grow + .02), 2.) * 2.) * (.55 + .45 * fbm(vec2(a * 2. - time * 9., r * 6.)));
+      float white = smoothstep(.4, 1., rr) * .55 + streak * .4; // biru di badan bilah (gambar 3), memutih di ujung seperti angin (video)
+      vec3 c = mix(vec3(.1, .45, 1.05), vec3(.95, 1.02, 1.1), clamp(white, 0., 1.)) + vec3(.55, .85, 1.2) * edge * .9 + vec3(.5, .8, 1.1) * cloud * .5;
+      gl_FragColor = vec4(c, clamp(blade * .85 + edge * .6 + cloud * .55, 0., 1.) * k); }`;
   const make = order => put(scene, new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), shader(FLAT, DISC, { grow: { value: 1 } })), order), discs = [make(1), make(1), make(2)];
   const puff = put(scene, new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), shader(BALL, `uniform float time, k; varying vec3 o, n, v; ${NOISE}
     void main(){ float f = clamp(abs(dot(normalize(n), normalize(v))), 0., 1.), a = atan(o.z, o.x); gl_FragColor = vec4(vec3(.8, .95, 1.1), pow(f, 2.2) * (.35 + .6 * fbm(vec2(a * 2. - time * 9., o.y * 4.))) * k); }`)), 1);
+  // saat diisi di telapak (video Kakuzu): belum ada bilah; bola biru kecil diselubungi kabut angin putih terang yang bergolak, berkas cahaya memancar keluar
+  const mist = put(scene, new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader(FLAT, `uniform float time, k; varying vec2 p; ${NOISE}
+    void main(){ float r = length(p), a = atan(p.y, p.x); if (r > 1.) discard; vec2 q = vec2(cos(a), sin(a));
+      float churn = fbm(q * 2.2 + vec2(time * 1.7, -time * 1.3) + r * 3.) * .7 + fbm(q * 5. - vec2(time * 3., r * 6. - time * 4.)) * .45;
+      float cloud = smoothstep(.62 + .25 * churn, .08, r) * (.55 + .6 * churn);
+      float rays = pow(max(0., sin(a * 5. + 1.3 * sin(time * .6)) * .5 + .5), 26.) * smoothstep(1., .2, r) * .9 + pow(max(0., sin(a * 3. - time * .25 + 2.) * .5 + .5), 40.) * smoothstep(1., .1, r) * .8;
+      gl_FragColor = vec4(mix(vec3(.72, .9, 1.08), vec3(1.06), clamp(cloud * 1.4, 0., 1.)), clamp(cloud + rays * .7, 0., 1.) * k); }`)), 2);
   const Q = new THREE.Quaternion(), T = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
   return {
+    mist(at, r, time, k) { mist.visible = k > 0.01 && r > 0.001; if (!mist.visible) return; mist.position.copy(at); mist.quaternion.copy(camera.quaternion); mist.scale.setScalar(r); mist.material.uniforms.time.value = time; mist.material.uniforms.k.value = k; },
     set(at, r, time, { k = 1, grow = 1, tilt = 0, dir = null, face = 0, camera = null } = {}) { // face 1 = menghadap kamera (bilah baru tersembur dari bola)
        // dir: arah terbang, piringannya sedikit menukik ke sana
       const on = r > 0.01; for (const m of [...discs, puff]) m.visible = on; if (!on) return;
@@ -65,7 +85,7 @@ export function makeShuriken(scene) {
       discs.forEach((m, i) => { m.position.copy(at); m.quaternion.copy(Q).multiply(T.setFromAxisAngle(X, [0, 0.14, -0.12][i] * Math.cos(time * 3 + i))); m.scale.setScalar(r * [1, 0.86, 0.93][i]); m.material.uniforms.time.value = time + i * 0.11; m.material.uniforms.k.value = k * [0.95, 0.6, 0.6][i]; m.material.uniforms.grow.value = grow; });
       puff.position.copy(at); puff.quaternion.copy(Q); puff.scale.set(r * 0.7 * grow, r * 0.24, r * 0.7 * grow); puff.material.uniforms.time.value = time; puff.material.uniforms.k.value = k;
     },
-    hide() { for (const m of [...discs, puff]) m.visible = false; }
+    hide() { for (const m of [...discs, puff, mist]) m.visible = false; }
   };
 }
 
