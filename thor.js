@@ -152,7 +152,7 @@ const AIR_LEGS = pose({ air: 1, R: { a: [5.5, 7, 0], tp: 0.8, kn: 0.15 }, L: { a
 // bagian yang sama untuk kedua skill: masuk-keluar pose, arah badan, suara, layar, kilatan listrik
 export function base(host, world, key, done) {
   const { scene, camera } = world, hammer = host.hammer;
-  const self = { key, busy: false, reach: null, phase: 'idle', rise: 0, stiff: 1, t: 0, enter: 0 };
+  const self = { key, busy: false, reach: null, phase: 'idle', rise: 0, stiff: 1, t: 0, enter: 0, done };
   const start = pose(), tmp = pose();
   self.F = new THREE.Vector3(); self.L = new THREE.Vector3(); self.palm = new THREE.Vector3(); self.feet = new THREE.Vector3();
   self.h = host.hip * host.scale * 1.65; // tinggi badan (m)
@@ -187,7 +187,7 @@ export function base(host, world, key, done) {
     self.enter = approach(self.enter, on ? 1 : 0, on ? 14 : 5, dt);
     self.busy = on || self.enter > 0.08;
     if (self.enter < 0.001) return null;
-    clip([[0, start], ...keys], on ? self.t : done, tmp);
+    clip([[0, start], ...keys], on ? self.t : self.done, tmp);
     if (air) { for (const i of LEGS) tmp[i] = AIR_LEGS[i]; tmp[C.air] = 1; tmp[C.hy] *= 0.2; }
     return tmp;
   };

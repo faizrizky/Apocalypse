@@ -38,4 +38,4 @@ def convert(name):
     (ASSETS / 'mobile' / f'{name}.glb').write_bytes(glb)
     print(f'{name}: {len(raw) / 1e6:.1f} -> {len(glb) / 1e6:.1f} MB, tekstur {pixels * 4 * 4 / 3 / 1e6:.0f} MB di GPU')
 
-for name in ['ural', 'drone', 'zeus', 'gipsy', 'goku', 'thor', 'ironman', 'buddha']: convert(name)
+for name in ['ural', 'drone', 'zeus', 'gipsy', 'goku', 'thor', 'ironman', 'buddha', 'biju', 'kurama-biju']: convert(name)

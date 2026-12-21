@@ -147,10 +147,24 @@ export function makeRig(model, names) {
   const body = new THREE.Quaternion(), bodyInv = new THREE.Quaternion(), bodyQ = new THREE.Quaternion(), conj = q => q.premultiply(bodyInv).multiply(body); // sumbu badan -> sumbu model bind
   // tangan model seperti itu sudah setengah mengepal: sumbu tekuk dan sisa tekukannya diukur dari ruas jarinya, supaya telapaknya bisa benar-benar terbuka
   rig.seal = 0; // 0..1 jari segel: telunjuk dan jari tengah lurus, sisanya mengepal
+  const face = new THREE.Quaternion(); // koreksi serong kepala pose bind (Naruto: kepala tertinggal 37° saat badannya diluruskan)
+  // miring dan serong kepala dibuang, tunduk dan dongaknya tetap: apa pun yang dilakukan badan (memutar untuk melempar, condong), wajah menghadap ke arah jurusnya
+  let gaze = null; const hF = new THREE.Vector3(), hL = new THREE.Vector3(), hU = new THREE.Vector3(), hQ = new THREE.Quaternion(), hR = new THREE.Quaternion(), hW = new THREE.Quaternion(), hP = new THREE.Quaternion(), hM = new THREE.Matrix4(), hN = new THREE.Matrix4();
+  rig.level = (root, k = 1) => {
+    if (!gaze || k < 0.001) return; root.getWorldQuaternion(hR);
+    neck.forEach((b, i) => { // leher ikut setengahnya, kepala menuntaskan
+      const head = neck.at(-1); head.getWorldQuaternion(hW); hF.copy(gaze.fwd).applyQuaternion(hW).normalize(); hL.copy(gaze.left).applyQuaternion(hW).normalize(); hM.makeBasis(hL, hU.crossVectors(hF, hL), hF);
+      const p = Math.asin(clamp(hF.applyQuaternion(hQ.copy(hR).invert()).y, -0.8, 0.8)); hF.set(0, Math.sin(p), Math.cos(p)); hL.set(1, 0, 0); hN.makeBasis(hL, hU.crossVectors(hF, hL), hF);
+      hQ.setFromRotationMatrix(hN).premultiply(hR).multiply(hP.setFromRotationMatrix(hM).invert()); hP.identity().slerp(hQ, k * (i === neck.length - 1 ? 1 : 0.5));
+      b.getWorldQuaternion(hW).premultiply(hP); b.quaternion.copy(b.parent.getWorldQuaternion(hQ).invert().multiply(hW)); b.updateMatrixWorld(true);
+    });
+  };
   rig.setUpright = u => {
     const at0 = b => data.get(b).at, hl = at0(L.thigh).clone().sub(at0(R.thigh));
     body.setFromAxisAngle(Y, Math.atan2(hl.z, hl.x)); bodyInv.copy(body).invert();
     const lean0 = at0(neck.at(-1)).clone().sub(at0(R.thigh).clone().add(at0(L.thigh)).multiplyScalar(0.5)).applyQuaternion(body); // bungkuk dan miring bawaan, diukur di kerangka badan
+    const eyes = ['eyeup_L', 'eyeup_R'].map(n => bones.find(b => b.name.startsWith(n))); rig.faceYaw = 0;
+    if (eyes[0] && eyes[1]) { const e = at0(eyes[0]).clone().sub(at0(eyes[1])).applyQuaternion(body); rig.faceYaw = Math.atan2(-e.z, e.x); face.setFromAxisAngle(Y, -rig.faceYaw / neck.length); const inv = data.get(neck.at(-1)).w.clone().invert(); const l = at0(eyes[0]).clone().sub(at0(eyes[1])).normalize(); gaze = { left: l.clone().applyQuaternion(inv), fwd: l.clone().setY(0).normalize().cross(Y).normalize().applyQuaternion(inv) }; }
     rig.upright = { ...u, stoop: Math.atan2(lean0.z, lean0.y), roll: Math.atan2(lean0.x, lean0.y) };
     for (const A of [R, L]) { // sumbu engsel lutut dan siku sesungguhnya (pose bind menekuk), bukan sumbu x model
       const kn = A.tDir.clone().cross(A.cDir), el = A.uDir.clone().cross(A.fDir);
@@ -193,9 +207,10 @@ export function makeRig(model, names) {
     conj(q4.setFromEuler(e.set((g('sp') - stoop) / spine.length, g('sy') / spine.length, (g('sr') + roll) / spine.length, 'YXZ')));
     rig.chest.copy(bodyQ);
     for (const b of spine) { turn(b, q4); rig.chest.multiply(q4); }
-    conj(q4.setFromEuler(e.set((g('np') + stoop * 0.15) / neck.length, g('ny') / neck.length, 0, 'YXZ')));
+    conj(q4.setFromEuler(e.set((g('np') + stoop * 0.15) / neck.length, g('ny') / neck.length, 0, 'YXZ'))).multiply(face);
     for (const b of neck) turn(b, q4);
 
+    if (gaze) { lean.parent.updateMatrixWorld(true); rig.level(lean.parent, 1 - air); }
     const aimK = aim?.k ?? 0;
     for (const [A, s] of [[R, 'R'], [L, 'L']]) {
       conj(qS.setFromEuler(e.set(0, -A.sign * g('cf' + s), A.sign * g('cu' + s), 'YXZ')));

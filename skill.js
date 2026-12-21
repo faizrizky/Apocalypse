@@ -42,8 +42,9 @@ export function bindSkills(target, getSkills) {
     }
   }, true);
   target.addEventListener('keyup', e => {
+    const up = held.delete(e.code); // satu tombol bisa dipakai beberapa skill (jurus biasa dan versi Biju): semuanya diberi tahu
     for (const skill of getSkills()) {
-      if (e.code === skill.key.code && held.has(e.code)) { held.delete(e.code); skill.release(); }
+      if (up && e.code === skill.key.code) skill.release();
       else if (e.code === 'Space') skill.space(false);
     }
   }, true);

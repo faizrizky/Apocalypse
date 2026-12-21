@@ -26,6 +26,13 @@ export const PROFILES = {
     thigh: side('RightUpLeg_', 'LeftUpLeg_'), calf: side('RightLeg_', 'LeftLeg_'), ankle: side('RightFoot_', 'LeftFoot_'), sole: side('RightToeBase_', 'LeftToeBase_'),
     finger: /Hand(Index|Middle|Ring|Pinky)\d_\d+$/, thumb: /HandThumb1_\d+$/
   },
+  storm: { // Naruto Bijuu Mode (biju.glb): WAIST/CLANK/F_FORE...
+    match: /WAIST.*CLANK_R/,
+    spine: ['SPINE1', 'SPINE2', 'SPINE3'], neck: ['NECK', 'HEAD'],
+    clavicle: s => 'CLAVICLE_' + s, upperArm: s => 'SHOULDER_' + s, forearm: s => 'ELBOW_' + s, hand: s => 'WRIST_' + s,
+    thigh: s => 'THIGH_' + s, calf: s => 'CLANK_' + s, ankle: s => 'TOE1_' + s, sole: s => 'TOE2_' + s,
+    finger: /^F_(FORE|MIDDLE|MEDICINAL|LITTLE)\d/, thumb: /^F_THUMB1/
+  },
   unreal: { // rangka gaya Unreal (Thor, Marvel Rivals); nama berakhiran _<nomor>
     match: /pelvis_\d+.*spine_01_/,
     spine: ['spine_02_', 'spine_03_', 'spine_04_', 'spine_05_'], neck: ['neck_01_', 'head_'],
