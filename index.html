@@ -530,19 +530,19 @@ const makeFighter = (id, onBytes) => { const before = sceneLights(); return load
     shock = Math.max(shock, calm ? 0.2 : 9);
     for (const b of weapons.barrels) if (!b.dead && !b.fuse && Math.hypot(b.x - at.x, b.z - at.z) < 120) b.fuse = rnd(0.05, 0.5);
   }
-  else if (cue === 'swing') { audio?.play('shake', { volume: 0.7, rate: 1.7 }); shock = Math.max(shock, calm ? 0.02 : 0.25); } // pukulan combo
+  else if (cue === 'swing') shock = Math.max(shock, calm ? 0.02 : 0.25); // pukulan combo: tanpa suara, hanya getar kecil
   else if (cue === 'step') { audio?.play('shake', { volume: 0.5 + 1.3 * at_, rate: 0.7 - 0.2 * at_ }); shock = Math.max(shock, calm ? 0.02 : 0.1 + 0.9 * at_); }
   else if (cue === 'land') { audio?.play('blast', { rate: 0.5, volume: 1.4, wet: 0.8 }); shock = Math.max(shock, calm ? 0.2 : 3); }
 } }).then(async j => { const [biju, kurama] = id === 'naruto' ? await Promise.all([loadBiju(onBytes), loadKurama(onBytes)]).catch(e => { console.warn('wujud Biju dan Kurama tidak dimuat:', e); return []; }) : []; return (fighters[id] = Object.assign(j.equip(skillSet(j.hammer ? [makeHammerThrow(j, skillWorld), makeThunder(j, skillWorld), makeAllFather(j, skillWorld), makeMjolnir(j, skillWorld), makeStormcall(j, skillWorld)] : id === 'naruto' ? makeNarutoSkills(j, skillWorld, biju, kurama) : [makeKamehameha(j, skillWorld), makeSuperSaiyanBlue(j, skillWorld)])), { id, name: HUMANOIDS[id].name, lights: [...sceneLights()].filter(l => !before.has(l)).map(l => { l.userData.home = l.parent; return l; }) })); }).catch(e => { console.warn(HUMANOIDS[id].name, 'tidak dimuat:', e); return null; }); }; // skill dipasang di sini: plug n play
-loading('Memuat Gipsy Danger…', 0.7);
-let jaeger = coarse ? null : await makeFighter('jaeger');
+let jaeger = null; // tidak ada karakter yang dimuat sebelum dipilih di menu (Gipsy juga)
 loading('Hampir siap…', 0.9);
 bindSkills(window, () => jaeger?.active && jaeger.skill ? jaeger.skill.list : []); // Ctrl+1 tahan/lepas, Spasi memperbesar
 const jaegerButton = document.getElementById('jaeger');
 // pemanasan di latar belakang: unduh patung, unggah tekstur satu per frame, kompilasi shader tanpa menahan frame
 // (tanpa ini menekan 6 atau ganti Gipsy pertama kali terasa lag)
-setTimeout(async () => { try { await jaeger?.warm(renderer, scene, camera); if (jaeger) jaeger.warmed = true; if (!coarse) await abhaya.warm(renderer, scene, camera); } // di HP tidak mengunduh patung dan musik (17 MB) sebelum dipakai
-   catch (e) { console.warn('pemanasan gagal:', e); } }, 1200);
+let warmedUp = false; // dipanaskan hanya setelah karakter pertama dipilih, bukan saat menu
+const warmUp = () => { if (warmedUp) return; warmedUp = true; setTimeout(async () => { try { await jaeger?.warm(renderer, scene, camera); if (jaeger) jaeger.warmed = true; if (!coarse) await abhaya.warm(renderer, scene, camera); } // di HP tidak mengunduh patung dan musik (17 MB) sebelum dipakai
+   catch (e) { console.warn('pemanasan gagal:', e); } }, 1200); };
 if (!jaeger && !coarse) jaegerButton.hidden = true;
 let theme = null;
 const disasters = { tornado, quake, planet, storm, abhaya };
@@ -640,7 +640,7 @@ addEventListener('mouseup', e => {
 
 // browser baru mengizinkan suara setelah ada tombol atau klik
 let audio;
-const wake = () => { if (!audio) { audio = makeAudio(coarse); if (!coarse) setTimeout(() => audio.preload('theme'), 1500); } audio.resume(); }; // musik Abhaya dimuat diam-diam supaya tombol 6 tidak lag
+const wake = () => { if (!audio) { audio = makeAudio(coarse); audio.duck(true); /* mesin truk diam di menu */ if (!coarse) setTimeout(() => audio.preload('theme'), 1500); } audio.resume(); }; // musik Abhaya dimuat diam-diam supaya tombol 6 tidak lag
 addEventListener('keydown', wake);
 addEventListener('pointerdown', wake);
 addEventListener('pointerup', wake); // iOS baru membuka suara saat jari diangkat
@@ -819,7 +819,8 @@ const pick = id => { chosen = id; for (const b of cardsEl.children) b.setAttribu
 const current = () => jaeger?.active ? jaeger.id : piloting ? 'drone' : 'truck';
 // kembali ke menu: dunia dipulihkan dan karakter dimatikan, supaya karakter apa pun bisa langsung dipilih (tidak tertahan karena sedang terbang/terpental)
 const resetGame = () => {
-  if (jaeger?.active) { jaeger.kill(); view.yaw = -0.32; follow = car.heading; first = true; jaegerButton.setAttribute('aria-pressed', false); document.body.classList.remove('jag'); audio?.duck(piloting); }
+  if (jaeger?.active) { jaeger.kill(); view.yaw = -0.32; follow = car.heading; first = true; jaegerButton.setAttribute('aria-pressed', false); document.body.classList.remove('jag'); }
+  audio?.duck(true); // di menu mesin truk diam; dinyalakan lagi hanya kalau truk yang dipilih
   weapons.clear();
   restoreWorld();
   audio?.stopAll(); audio?.dim(1); // ekor suara karakter dan bencana tidak ikut ke menu
@@ -863,12 +864,14 @@ const deployNow = async () => {
     if ((id === 'drone') !== piloting) swap();
   }
   selectEl.hidden = true; backButton.hidden = false; backButton.dataset.ready = '1';
+  audio?.duck(current() !== 'truck');
+  warmUp();
 };
 const menuKey = e => {
   const i = CHARS.findIndex(c => c.id === chosen);
   if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); deploy(); }
   else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') pick(CHARS[(i + (e.code === 'ArrowRight' ? 1 : CHARS.length - 1)) % CHARS.length].id);
-  else if (e.code === 'Escape' && backButton.dataset.ready) { selectEl.hidden = true; backButton.hidden = false; } // kembali ke game tanpa ganti karakter
+  else if (e.code === 'Escape' && backButton.dataset.ready) { selectEl.hidden = true; backButton.hidden = false; audio?.duck(current() !== 'truck'); } // kembali ke game tanpa ganti karakter
 };
 cardsEl.addEventListener('click', e => { const c = e.target.closest('.card'); if (c) pick(c.dataset.id); });
 cardsEl.addEventListener('dblclick', e => { if (e.target.closest('.card')) deploy(); });

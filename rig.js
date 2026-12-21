@@ -120,12 +120,18 @@ export function makeRig(model, names) {
   // rotasi yang membawa (arah istirahat, engsel istirahat) ke (arah, engsel): sendi menekuk di bidang yang benar, tidak terpuntir
   const orient = (out, from, fromAxis, to, toAxis) => out.setFromRotationMatrix(basis(m2, to, toAxis).multiply(basis(m1, from, fromAxis).transpose()));
   const ELBOW = new THREE.Vector3(-1, 0, 0), KNEE = new THREE.Vector3(1, 0, 0);
-  const d1 = new THREE.Vector3(), d2 = new THREE.Vector3(), axis = new THREE.Vector3();
+  const d1 = new THREE.Vector3(), d2 = new THREE.Vector3(), axis = new THREE.Vector3(), hinge = new THREE.Vector3();
   const armDirs = (A, a, b) => { // a, b: arah lengan atas/bawah di kerangka dada; qS = putaran bahu
     q1.copy(qS).invert(); d1.copy(a).applyQuaternion(q1).normalize(); d2.copy(b).applyQuaternion(q1).normalize();
     const bend = axis.crossVectors(d1, d2).length();
     q2.setFromUnitVectors(A.uDir, d1);
-    if (bend > 0.04) { orient(q3, A.uDir, A.elbow ?? ELBOW, d1, axis.normalize()); q2.slerp(q3, smoothstep(bend, 0.04, 0.35) * 0.8); }
+    if (bend > 0.04) {
+      // sumbu tekuk boleh searah atau berlawanan dengan engsel siku: ambil yang searah (puntiran paling kecil) dan redam puntirannya saat hampir tegak lurus,
+      // kalau tidak lengan terpuntir balik 180° dalam satu frame ketika arah tekuk melewati titik itu
+      axis.normalize(); const c = axis.dot(hinge.copy(A.elbow ?? ELBOW).applyQuaternion(q2));
+      if (c < 0) axis.negate();
+      orient(q3, A.uDir, A.elbow ?? ELBOW, d1, axis); q2.slerp(q3, smoothstep(bend, 0.04, 0.35) * 0.8 * Math.abs(c));
+    }
     turn(A.up, q2);
     q3.setFromUnitVectors(A.fDir, d2.applyQuaternion(q2.invert()));
     turn(A.fore, q3);
@@ -150,13 +156,15 @@ export function makeRig(model, names) {
   const face = new THREE.Quaternion(); // koreksi serong kepala pose bind (Naruto: kepala tertinggal 37° saat badannya diluruskan)
   // miring dan serong kepala dibuang, tunduk dan dongaknya tetap: apa pun yang dilakukan badan (memutar untuk melempar, condong), wajah menghadap ke arah jurusnya
   let gaze = null; const hF = new THREE.Vector3(), hL = new THREE.Vector3(), hU = new THREE.Vector3(), hQ = new THREE.Quaternion(), hR = new THREE.Quaternion(), hW = new THREE.Quaternion(), hP = new THREE.Quaternion(), hM = new THREE.Matrix4(), hN = new THREE.Matrix4();
+  const leveled = new Map(); // koreksi terakhir per pemanggil (root) dan ruas leher: diikuti bertahap, tidak melompat saat sasarannya melompat (ganti klip/jurus)
   rig.level = (root, k = 1) => {
     if (!gaze || k < 0.001) return; root.getWorldQuaternion(hR);
+    const last = leveled.get(root) ?? leveled.set(root, neck.map(() => new THREE.Quaternion())).get(root);
     neck.forEach((b, i) => { // leher ikut setengahnya, kepala menuntaskan
       const head = neck.at(-1); head.getWorldQuaternion(hW); hF.copy(gaze.fwd).applyQuaternion(hW).normalize(); hL.copy(gaze.left).applyQuaternion(hW).normalize(); hM.makeBasis(hL, hU.crossVectors(hF, hL), hF);
       const p = Math.asin(clamp(hF.applyQuaternion(hQ.copy(hR).invert()).y, -0.8, 0.8)); hF.set(0, Math.sin(p), Math.cos(p)); hL.set(1, 0, 0); hN.makeBasis(hL, hU.crossVectors(hF, hL), hF);
-      hQ.setFromRotationMatrix(hN).premultiply(hR).multiply(hP.setFromRotationMatrix(hM).invert()); hP.identity().slerp(hQ, k * (i === neck.length - 1 ? 1 : 0.5));
-      b.getWorldQuaternion(hW).premultiply(hP); b.quaternion.copy(b.parent.getWorldQuaternion(hQ).invert().multiply(hW)); b.updateMatrixWorld(true);
+      hQ.setFromRotationMatrix(hN).premultiply(hR).multiply(hP.setFromRotationMatrix(hM).invert()); hP.identity().slerp(hQ, k * (i === neck.length - 1 ? 1 : 0.5) * (1 - smoothstep(2 * Math.acos(Math.min(1, Math.abs(hQ.w))), 2, 3))); // koreksi mendekati 180°: arah putaran terpendek berbalik tiba-tiba, jadi diredam sampai nol
+      last[i].slerp(hP, 0.35); b.getWorldQuaternion(hW).premultiply(last[i]); b.quaternion.copy(b.parent.getWorldQuaternion(hQ).invert().multiply(hW)); b.updateMatrixWorld(true);
     });
   };
   rig.setUpright = u => {
