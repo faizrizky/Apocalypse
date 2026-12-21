@@ -1,5 +1,5 @@
 // Fisika arcade tanpa library, dipisah supaya bisa dites di Node.
-export let LIMIT = 280; // setengah lebar area main; peta lain (kota) memakai batas sendiri lewat setLimit (impor ES adalah ikatan hidup, jadi semua modul ikut berubah)
+export const DESERT_LIMIT = 1400; export let LIMIT = DESERT_LIMIT; // setengah lebar area main; peta lain (kota) memakai batas sendiri lewat setLimit (impor ES adalah ikatan hidup, jadi semua modul ikut berubah)
 export const setLimit = v => { LIMIT = v; };
 
 export const TOP = 23, BOOST_TOP = 45, CEILING = 40; // m/s, m/s, m

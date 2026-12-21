@@ -137,7 +137,7 @@ function makeJutsu(host, world, stage, BASE) {
   // ---- sasaran dan lemparan ----
   const takeAim = () => {
     target.copy(host.target).sub(host.focus); if (target.lengthSq() < 1) target.copy(self.F).multiplyScalar(60);
-    sunward = towardSun(world, target); farAim(target, host, big ? T.blast * 1.7 * h : 30, 190 * world.reach());
+    sunward = towardSun(world, target); farAim(target, host, big ? T.blast * 1.7 * h : 30, world.range());
     target.y = Math.max(target.y, heightAt(target.x, target.z) + h * 0.3);
   };
   const launch = () => {
@@ -152,19 +152,19 @@ function makeJutsu(host, world, stage, BASE) {
   // ---- ledakan (berjalan sendiri sampai selesai, walau Naruto sudah bebas bergerak) ----
   const detonate = () => {
     ball.hide(); disc?.hide(); if (sunward) world.sun.hit();
-    const ground = world.solid(target.x, target.z), low = target.y - ground < 3 * h, R = Math.min(T.blast * h * Math.sqrt(world.reach()) * power(), Math.max(T.blast * h, Math.hypot(target.x - host.x, target.z - host.z) / 1.1));
+    const ground = world.solid(target.x, target.z), low = target.y - ground < 3 * h, R = Math.min(T.blast * h * Math.sqrt(world.reach()) * power() * clamp(Math.hypot(target.x - host.x, target.z - host.z) / 150, 1, 4), Math.max(T.blast * h, Math.hypot(target.x - host.x, target.z - host.z) / 1.1));
     boom = { age: 0, at: new THREE.Vector3(target.x, low ? ground + 0.1 * R : target.y, target.z), ground, low, R }; blastDue = puffDue = 0;
-    world.shake(wind ? 8 : 6); world.flash(wind ? 0.3 : 0.2); world.blast?.(target.x, target.z, R * 1.3, 1.2); world.beam?.(from.x, from.z, target.x, target.z, 5, 0.5);
+    world.shake(wind ? 8 : 6); world.flash(wind ? 0.3 : 0.2); world.blast?.(target.x, target.z, R * (wind ? 2 : 1.8), 1.2); world.beam?.(from.x, from.z, target.x, target.z, 5, 0.5);
     if (wind) world.audio()?.play('shurikenBlast', { volume: 2, offset: 4.9 }); else { world.audio()?.play('rasengan', { volume: 1.8, offset: 0.55, rate: 0.72 }); world.audio()?.play('rasenganHantam', { volume: 1.3, offset: 4.3, rate: big ? 0.8 : 1, wet: 0.3 }); }
     world.audio()?.play('gemuruh', { volume: big ? 1.1 : 0.7, wet: 0.4, rate: big ? 0.8 : 1 }); world.audio()?.play('massive', { volume: wind ? 1.5 : 1.3, rate: wind ? 0.6 : 0.75, wet: 0.5 }); world.audio()?.play('bassDrop', { volume: 1.6, wet: 0.3 });
-    if (low && Math.abs(ground - heightAt(target.x, target.z)) < 1) { scar = SCARS.find(s => s.depth === 0) ?? SCARS.reduce((a, b) => a.heat < b.heat ? a : b); Object.assign(scar, { ax: target.x, az: target.z, bx: target.x, bz: target.z + 0.01, width: R * 0.9, depth: 0, heat: 0.05 }); }
-    for (const b of weapons.barrels ?? []) if (!b.dead && !b.fuse && Math.hypot(b.x - target.x, b.z - target.z) < R * 1.4) b.fuse = rnd(0.02, 0.5);
+    if (low && Math.abs(ground - heightAt(target.x, target.z)) < 1) { scar = SCARS.find(s => s.depth === 0) ?? SCARS.reduce((a, b) => a.heat < b.heat ? a : b); Object.assign(scar, { ax: target.x, az: target.z, bx: target.x, bz: target.z + 0.01, width: R * (wind ? 1.35 : 1.1), depth: 0, heat: 0.05 }); }
+    for (const b of weapons.barrels ?? []) if (!b.dead && !b.fuse && Math.hypot(b.x - target.x, b.z - target.z) < R * (wind ? 2.2 : 1.9)) b.fuse = rnd(0.02, 0.5);
   };
   const endBlast = () => { if (!boom) return; boom = null; scar = null; dome.hide(); };
   const puffRing = (r, n, speed, size, life) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, x = boom.at.x + Math.cos(a) * r, z = boom.at.z + Math.sin(a) * r; const y = world.solid(x, z); stage.dust.emit(P.set(x, y + size * rnd(0, 0.6), z), V.set(Math.cos(a) * speed, rnd(0.2, 0.5) * speed, Math.sin(a) * speed), life * rnd(0.7, 1.2), size * rnd(0.35, 1.1)); dust.emit(P, V.multiplyScalar(1.3), life, size * rnd(0.8, 1.6), 0.35, y); } };
   const updateBlast = (dt, time) => {
     if (!boom) return; const b = boom, before = b.age, t = b.age += dt, R = b.R, passed = x => before < x && t >= x;
-    if (scar) { scar.depth = Math.min(R * 0.16, scar.depth + dt * R * 0.22); scar.heat = Math.max(0, scar.heat - dt * 0.02); syncScars(); }
+    if (scar) { scar.depth = Math.min(R * 0.2, scar.depth + dt * R * 0.26); scar.heat = Math.max(0, scar.heat - dt * 0.02); syncScars(); }
     if (wind) {
       // kubah putih mengembang, bertahan berpusar, lalu runtuh; inti biru di dalam piringan menyala sesaat sebelum semuanya putih
       const grow = 1 - Math.exp(-t * 5.5), fall = smoothstep(t, 3.1, 3.6), r = R * grow * (1 + 0.05 * t) * (1 - fall);
@@ -174,7 +174,7 @@ function makeJutsu(host, world, stage, BASE) {
       dome.needles(dt, b.at, R * lerp(1.15, 0.8, fall) * Math.max(0.4, grow), 0.85 * smoothstep(t, 0.5, 1) * (1 - smoothstep(t, 4.6, 5.4)));
       dome.shafts(b.at, R * 2.6, time, 0.9 * smoothstep(t, 1.9, 2.3) * (1 - smoothstep(t, 3.3, 3.7)));
       dome.rings(b.at, R * 2, t, 1.5);
-      if (t < 3) { world.shake(2.6 - 0.5 * t); if ((blastDue -= dt) <= 0) { blastDue = 0.35; world.blast?.(b.at.x, b.at.z, R * (1.2 + 0.25 * t), 1); } }
+      if (t < 3) { world.shake(2.6 - 0.5 * t); if ((blastDue -= dt) <= 0) { blastDue = 0.35; world.blast?.(b.at.x, b.at.z, R * (1.4 + 0.2 * t), 1); } }
       if (b.low && t < 2.6 && (puffDue -= dt) <= 0) { puffDue = 0.07; puffRing(R * (0.98 + 0.12 * t), 15, h * rnd(1.5, 5), R * 0.1, 2); }
       if (passed(3.35)) { // pusatnya pecah: bintang jarum dan asap menjalar keluar seperti sulur
         world.flash(0.25); world.shake(5); if (b.low) puffRing(R * 0.5, 60, h * 11, R * 0.13, 2.6);
@@ -188,7 +188,7 @@ function makeJutsu(host, world, stage, BASE) {
       dome.glow(b.at, R * 2.3, (0.35 * Math.exp(-t * 1.5) + 0.16) * (1 - smoothstep(t, 2, 2.5)) + (t > 2.2 ? Math.exp(-(t - 2.2) * 5) : 0));
       dome.needles(dt, b.at, R * (0.5 + 0.8 * grow), 0.5 * (1 - smoothstep(t, 1.2, 2)) + (t > 2.2 ? 0.8 * Math.exp(-(t - 2.2) * 3) : 0)); dome.shafts(b.at, R, time, 0);
       dome.rings(b.at, R * 1.8, t - 1.7, 1.7);
-      if (t < 1.9) { world.shake(3); if ((blastDue -= dt) <= 0) { blastDue = 0.35; world.blast?.(b.at.x, b.at.z, R * 1.3, 1); } }
+      if (t < 1.9) { world.shake(3); if ((blastDue -= dt) <= 0) { blastDue = 0.35; world.blast?.(b.at.x, b.at.z, R * 1.8, 1); } }
       if (b.low && t < 1.7 && (puffDue -= dt) <= 0) { puffDue = 0.06; puffRing(R * 1.02, 14, h * rnd(3, 8), R * 0.11, 1.6); }
       if (passed(2.25)) { world.flash(0.22); world.shake(5); if (b.low) puffRing(R * 0.4, 110, h * 13, R * 0.12, 1.9); world.audio()?.play('blast', { volume: 0.9, rate: 0.6, wet: 0.5 }); }
       if (t > 4.4) endBlast();
@@ -234,8 +234,8 @@ function makeJutsu(host, world, stage, BASE) {
     if (passed(hitAt)) detonate();
     if (t < hitAt) {
       ball.set(at, radius, time, 1, blade * 0.9); disc?.set(at, t < T.go ? discR : h * (1 + (swell() - 1) * (big ? 1 : 0.7)) * lerp(T.disc, T.speed, smoothstep(t, T.go, T.go + 0.4)), time, { grow: lerp(0.7, 1, raised), dir: t > T.go ? dir : P.copy(camera.position).sub(at).setY(0).normalize(), tilt: t > T.go ? 0.12 : 0.4, face: 0, camera });
-      if (wind) { const fill = t < T.go ? smoothstep(t, T.form + 0.2, T.full) * (1 - smoothstep(t, T.lift, T.up)) : 0, more = smoothstep(charge, 0, 5); disc.mist(at, Math.max(radius, 0.02 * h) * (3.2 + 4.5 * more) * (1 + 0.05 * Math.sin(time * 17)), time, fill * (0.85 + 0.15 * more)); } // kabut angin putih di telapak, membesar selama ditahan
-      const force = Math.max(grown * (0.35 + 0.4 * smoothstep(charge, 0, 4)), raised);
+      if (wind) { const fill = t < T.go ? smoothstep(t, T.form + 0.2, T.full) * (1 - smoothstep(t, T.lift, T.up)) : 0, more = fillOf(charge); disc.mist(at, Math.max(radius, 0.02 * h) * (3.2 + 4.5 * more) * (1 + 0.05 * Math.sin(time * 17)), time, fill * (0.85 + 0.15 * more)); } // kabut angin putih di telapak, membesar selama ditahan
+      const force = Math.max(grown * (0.35 + 0.4 * fillOf(charge)), raised);
       host.flare.k = 5 * h * force * rnd(0.85, 1); host.flare.at.copy(at); world.shake(0.35 * force * (wind ? 1.4 : 1));
       if (t > T.form && t < T.go && !self.air && !big) for (let i = Math.floor(dt * (30 + 170 * force) + Math.random()); i > 0; i--) { // angin memutar pasir di sekeliling kaki
         const a = Math.random() * 6.28, d = h * rnd(0.7, 2.6); N.set(feet.x + Math.cos(a) * d, 0, feet.z + Math.sin(a) * d); N.y = heightAt(N.x, N.z) + 0.15;

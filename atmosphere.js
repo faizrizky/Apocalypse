@@ -3,6 +3,11 @@
 import * as THREE from 'three';
 
 export const SUN_DIR = new THREE.Vector3(0.45, 0.2, 0.87).normalize();
+// lintasan matahari dan bulan: terbit di arah awal matahari, naik melengkung (miring ke samping), terbenam di seberangnya, lalu di bawah tanah selama malam
+// theta 0 = di cakrawala saat terbit, PI/2 = tengah hari, PI = terbenam. Vektor yang dipakai shader diubah di tempat, jadi semua uniform ikut.
+const RISE = new THREE.Vector3(0.45, 0, 0.87).normalize(), ARC = new THREE.Vector3(0.87, 0, -0.45).multiplyScalar(0.5).add(new THREE.Vector3(0, 0.866, 0));
+export const SKY_START = Math.asin(0.2 / 0.866); // matahari pagi seperti dulu
+export const skyArc = (theta, out) => out.copy(RISE).multiplyScalar(Math.cos(theta)).addScaledVector(ARC, Math.sin(theta)).normalize();
 
 // uniform bersama: diubah di satu tempat, dipakai langit, partikel, dan awan
 export const SKY = { sunDir: { value: SUN_DIR }, day: { value: 1 }, sunSize: { value: 1 }, ring: { value: 0 }, ember: { value: 0 }, doom: { value: 0 }, time: { value: 0 }, storm: { value: 0 }, bolt: { value: 0 }, heaven: { value: 0 }, morning: { value: 0 } };

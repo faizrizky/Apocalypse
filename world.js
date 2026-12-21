@@ -243,14 +243,14 @@ export const groundShader = shader => {
 };
 
 export function makeGround() {
-  const CHUNKS = 8, SIZE = 600 / CHUNKS, SEG = 64;
+  const CHUNKS = 8, SIZE = 600 / CHUNKS, SEG = 64; // gurun: 3000 x 3000 m (batas main: DESERT_LIMIT di drive.js)
   const dry = new THREE.Color(0xd98d4e), pale = new THREE.Color(0xf0b473), wet = new THREE.Color(0x5a3b24), c = new THREE.Color();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, normalMap: rippleMap(70), normalScale: new THREE.Vector2(0.45, 0.45) });
   mat.onBeforeCompile = groundShader;
   const group = new THREE.Group(), n = new THREE.Vector3();
-  // dipecah jadi petak supaya yang di luar layar tidak ikut digambar
-  for (let cx = 0; cx < CHUNKS; cx++) for (let cz = 0; cz < CHUNKS; cz++) {
-    const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2).translate((cx + 0.5) * SIZE - 300, 0, (cz + 0.5) * SIZE - 300);
+  // dipecah jadi petak supaya yang di luar layar tidak ikut digambar; tengah (600 m) rapat, sampai 3000 m ke luar petaknya lebih besar dan kasar
+  const tile = (x0, z0, size, seg) => {
+    const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).translate(x0 + size / 2, 0, z0 + size / 2);
     const pos = geo.attributes.position, uv = geo.attributes.uv, nor = geo.attributes.normal, colors = [];
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i), y = heightAt(x, z);
@@ -267,7 +267,9 @@ export function makeGround() {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     group.add(mesh);
-  }
+  };
+  for (let cx = 0; cx < CHUNKS; cx++) for (let cz = 0; cz < CHUNKS; cz++) tile(cx * SIZE - 300, cz * SIZE - 300, SIZE, SEG);
+  for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) if (i < -1 || i > 0 || j < -1 || j > 0) tile(i * 300, j * 300, 300, 48);
   return group;
 }
 
@@ -404,11 +406,11 @@ export function makeRocks() {
     p.setXYZ(i, v.x, v.y * 0.65, v.z);
   }
   geo.computeVertexNormals();
-  const rocks = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0x8a4f36, roughness: 0.95, flatShading: true }), 350);
+  const rocks = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0x8a4f36, roughness: 0.95, flatShading: true }), 1400);
   const m = new THREE.Object3D();
-  for (let i = 0; i < 350; i++) {
-    let x, z;
-    do { x = rand(-260, 260); z = rand(-260, 260); } while (Math.hypot(x, z) < 12 || Math.hypot(x - OASIS.x, z - OASIS.z) < 20);
+  for (let i = 0; i < 1400; i++) {
+    let x, z; const span = i < 350 ? 260 : 1450; // 350 batu di sekitar awal, sisanya menyebar ke seluruh gurun
+    do { x = rand(-span, span); z = rand(-span, span); } while (Math.hypot(x, z) < 12 || Math.hypot(x - OASIS.x, z - OASIS.z) < 20);
     m.position.set(x, heightAt(x, z), z);
     m.rotation.set(rand(0, 0.4), rand(0, 6.3), rand(0, 0.4));
     m.scale.setScalar(Math.random() ** 3 * 2.2 + 0.25);

@@ -5,11 +5,13 @@ import { noise3D } from './noise3d.js';
 import { SUN_DIR, SKY } from './atmosphere.js';
 import { sunPhase, SUN_BURST } from './drive.js';
 
-export function makeSun({ scene, onBurst, onRebuild }) {
-  const right = new THREE.Vector3(0, 1, 0).cross(SUN_DIR).normalize(), up = SUN_DIR.clone().cross(right);
+// dir/moon: bulan memakai ledakan yang sama di arahnya sendiri, tanpa menyentuh langit siang
+export const MOON_DIR = new THREE.Vector3(-0.55, 0.38, -0.75).normalize();
+export function makeSun({ scene, onBurst, onRebuild, dir = SUN_DIR, moon = false }) {
+  const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), up = dir.clone().cross(right);
   const uniforms = {
-    noise: { value: noise3D }, sunDir: { value: SUN_DIR }, right: { value: right }, up: { value: up },
-    time: { value: 0 }, since: { value: -SUN_BURST }, size: { value: 1 }, charge: { value: 0 }, gather: { value: 0 }, hole: { value: 0 }
+    noise: { value: noise3D }, sunDir: { value: dir }, right: { value: right }, up: { value: up },
+    time: { value: 0 }, since: { value: -SUN_BURST }, size: { value: 1 }, charge: { value: 0 }, gather: { value: 0 }, hole: { value: 0 }, cool: { value: moon ? 1 : 0 }
   };
 
   // lukisan langit: kubah mengikuti kamera, tertutup bukit lewat depth test
@@ -20,7 +22,7 @@ export function makeSun({ scene, onBurst, onRebuild }) {
     fragmentShader: `
       precision highp sampler3D;
       uniform sampler3D noise; uniform vec3 sunDir, right, up;
-      uniform float time, since, size, charge, gather, hole;
+      uniform float time, since, size, charge, gather, hole, cool;
       varying vec3 d;
       float n(vec3 p){ return texture(noise, p).g; }
       float w(vec3 p){ return texture(noise, p).r; }
@@ -94,6 +96,9 @@ export function makeSun({ scene, onBurst, onRebuild }) {
         }
         // setelah puncak ledakan cahayanya surut supaya malamnya benar-benar gelap, lalu terang lagi saat bangkit
         col *= mix(1., .28, smoothstep(2., 6., since) * (1. - smoothstep(0., .5, gather)));
+        if (cool > 0.) { // bulan: cahaya pucat keperakan, tanpa sisa merah api; saat menyatu kembali makin putih seperti bulan
+          float l = dot(col, vec3(.3, .5, .2)); col = mix(col, l * vec3(.82, .9, 1.15), cool * mix(.8, 1., gather)); cover *= 1. - .7 * gather * cool;
+        }
         gl_FragColor = vec4(col, clamp(cover, 0., 1.));
       }`
   }));
@@ -107,8 +112,8 @@ export function makeSun({ scene, onBurst, onRebuild }) {
   const COUNT = 260, shards = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ fog: false }), COUNT);
   const pieces = Array.from({ length: COUNT }, (_, i) => {
     const side = new THREE.Vector3().randomDirection();
-    shards.setColorAt(i, new THREE.Color(1, 0.3 + Math.random() * 0.4, 0.08).multiplyScalar(3 + Math.random() * 6));
-    return { dir: side.addScaledVector(SUN_DIR, -0.55).normalize(), speed: 25 + Math.random() * 130, size: 0.5 + Math.random() ** 4 * 9, spin: Math.random() * 8 - 4 };
+    shards.setColorAt(i, (moon ? new THREE.Color(0.75, 0.8, 0.9).multiplyScalar(0.6 + Math.random() * 0.8) : new THREE.Color(1, 0.3 + Math.random() * 0.4, 0.08)).multiplyScalar(3 + Math.random() * 6)); // bulan: batu pucat, bukan bara
+    return { dir: side.addScaledVector(dir, -0.55).normalize(), speed: 25 + Math.random() * 130, size: 0.5 + Math.random() ** 4 * 9, spin: Math.random() * 8 - 4 };
   });
   shards.frustumCulled = false;
   shards.visible = false;
@@ -117,17 +122,19 @@ export function makeSun({ scene, onBurst, onRebuild }) {
   const dummy = new THREE.Object3D(), centre = new THREE.Vector3();
 
   const sun = { age: null, flare: 0, flash: 0 }; // age null = matahari utuh
-  sun.hit = () => { if (sun.age === null) sun.age = 0; };
+  sun.hit = () => { if (sun.age === null) { right.set(0, 1, 0).cross(dir).normalize(); up.copy(dir).cross(right); sun.age = 0; } }; // bidang ledakan dihitung dari posisinya saat itu (langit berhenti selama meledak)
   sun.update = (dt, time, camera) => {
     if (sun.age === null) return;
     const before = sunPhase(sun.age);
     const p = sunPhase(sun.age += dt);
     if (p.burst && !before.burst) onBurst();
     if (p.rebuilding && !before.rebuilding) onRebuild();
-    SKY.day.value = p.day;
-    SKY.sunSize.value = p.done ? 1 : p.burst && p.gather > 0.85 ? p.size : 0; // selama hancur, matahari digambar di sini
-    SKY.ring.value = 0;
-    SKY.ember.value = p.ember;
+    if (!moon) {
+      SKY.day.value = p.day;
+      SKY.sunSize.value = p.done ? 1 : p.burst && p.gather > 0.85 ? p.size : 0; // selama hancur, matahari digambar di sini
+      SKY.ring.value = 0;
+      SKY.ember.value = p.ember;
+    }
     Object.assign(sun, { flare: p.flare, charge: p.charge });
     sun.flash = p.done ? 0 : p.flare;
     uniforms.time.value = time;
@@ -142,7 +149,7 @@ export function makeSun({ scene, onBurst, onRebuild }) {
     const t = sun.age - SUN_BURST;
     shards.visible = t > 0 && !p.done;
     if (shards.visible) {
-      centre.copy(camera.position).addScaledVector(SUN_DIR, 420);
+      centre.copy(camera.position).addScaledVector(dir, 420);
       const travel = (1 - Math.exp(-t / 5)) * 5 * (1 - p.gather);
       pieces.forEach((c, i) => {
         dummy.position.copy(centre).addScaledVector(c.dir, c.speed * travel);
@@ -153,7 +160,26 @@ export function makeSun({ scene, onBurst, onRebuild }) {
       });
       shards.instanceMatrix.needsUpdate = true;
     }
-    if (p.done) { sun.age = null; sun.flare = sun.charge = 0; SKY.sunSize.value = 1; }
+    if (p.done) { sun.age = null; sun.flare = sun.charge = 0; if (!moon) SKY.sunSize.value = 1; }
   };
   return sun;
+}
+
+// cakram bulan di langit malam (kubah mengikuti kamera); hilang selama bulan meledak
+export function makeMoon(scene) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false, uniforms: { k: { value: 0 } },
+    vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float k; varying vec2 p;
+      float h(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5); }
+      float n(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
+      void main(){ float r = length(p) * 1.5; float disc = smoothstep(1., .97, r), halo = exp(-max(r - 1., 0.) * 5.) * .35;
+        float maria = smoothstep(.45, .65, n(p * 3.2 + 4.) * .6 + n(p * 7.) * .4);
+        vec3 c = mix(vec3(.95, .96, 1.), vec3(.6, .65, .75), maria * .7) * (.9 + .2 * n(p * 18.));
+        gl_FragColor = vec4(c * disc + vec3(.55, .65, .9) * halo * (1. - disc), max(disc, halo)) * k; }`
+  }));
+  m.scale.setScalar(30); m.renderOrder = -1; m.frustumCulled = false; m.visible = false; m.layers.set(1);
+  scene.add(m);
+  m.update = (camera, k) => { m.visible = k > 0.01; if (!m.visible) return; m.position.copy(camera.position).addScaledVector(MOON_DIR, 450); m.quaternion.copy(camera.quaternion); m.material.uniforms.k.value = k; };
+  return m;
 }

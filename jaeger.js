@@ -493,7 +493,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   // terpental: dipanggil saat gelombang ledakan sampai. power 0..1
   self.hurl = (ox, oz, power) => {
     if (self.mode === 'hidden') return;
-    if (self.ride) { self.jolt(); return; } // di atas kepala Kurama: terlindung
+    if (self.ride) { if (power < 0.3) { self.jolt(); return; } self.ride.quit(); onCue('unsummon', power); } // tunggangan (Kurama) ikut kena: dihantam keras, Kurama lenyap jadi asap dan penunggangnya terlempar dari kepalanya
     const dx = self.x - ox, dz = self.z - oz, r = Math.hypot(dx, dz) || 1, nx = dx / r, nz = dz / r;
     if (self.mode !== 'rag') {
       root.updateMatrixWorld(true);

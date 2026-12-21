@@ -11,7 +11,7 @@ assert(run({ up: true }, 2).z > 10, 'gas = maju');
 assert(run({ down: true }, 2).z < 0, 'rem/mundur = mundur');
 assert.equal(run({ left: true }, 2).heading, 0, 'diam tidak bisa belok');
 assert(run({ up: true, left: true }, 1).heading > 0, 'belok kiri');
-assert(run({ up: true }, 60).z === LIMIT, 'mentok di batas area');
+assert(run({ up: true }, 200).z === LIMIT, 'mentok di batas area');
 assert(run({ up: true }, 5).speed <= 23, 'kecepatan maksimum');
 assert(nextRatio(20, 1.5, 1.5) < 1.5 && nextRatio(20, 0.75, 1.5) === 0.75, 'fps rendah = resolusi turun, ada batas bawah');
 assert(nextRatio(60, 1.45, 1.5) === 1.5 && nextRatio(50, 1, 1.5) === 1, 'longgar = naik sampai batas');

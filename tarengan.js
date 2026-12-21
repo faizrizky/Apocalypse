@@ -71,7 +71,8 @@ export function makeTarengan(host, world, stage) {
     const t = self.t; if (self.phase !== 'on' || t < 0.08) return; const w = stage.wide();
     if (t < T.leap + 0.15) self.shotFront(2.4, 0.3, 0.8, 0.8, 48, 'raise');
     else if (t < T.form + 0.9) { const k = smoothstep(t, T.leap, T.form + 0.9); self.shotFront(lerp(3, 9, k) * w, lerp(0.35, 0.1, k), lerp(0.3, -1, k), lerp(1, 2.5, k), 58, 'sky'); }
-    else if (t < T.go - 0.03) { const k = smoothstep(t, T.form + 0.9, T.full - 0.3), u = fillOf(self.charge); self.shotFront(lerp(9, 21, k) * w * (1 + 0.5 * u), lerp(0.1, 0, k), lerp(-1, -2.5, k), lerp(2.5, 5, k) * (1 + 0.4 * u), 60, 'sky'); } // tetap dari depan selama mengisi: gerombolannya ada di belakang Naruto
+    else if (t < T.full + 0.12) return; // mengisi dan membidik: kamera permainan di belakang Naruto, sampai tombol dilepas
+    else if (t < T.go - 0.03) { const u = fillOf(self.charge); self.shotFront(21 * w * (1 + 0.5 * u), 0, -2.5, 5 * (1 + 0.4 * u), 60, 'sky'); } // baru sesudah dilepas: dari depan, gerombolannya ada di belakang Naruto
     else if (t < last + 0.7) { const u = fillOf(self.charge); self.shotAt(self.feet, (17 + 9 * u) * w, 2.8, 6 + 4 * u, 1, 66, 'rain', 13); } // dari belakang atas: bola-bola menghujani sasaran
   };
   return self;

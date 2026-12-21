@@ -220,7 +220,7 @@ export function makeDirector(host, world) {
     frame(dt) { // setelah kamera permainan dan kamera skill dipasang
       if (id === null) look.copy(camera.getWorldDirection(V)).multiplyScalar(camera.position.distanceTo(host.focus)).add(camera.position);
       if (id !== was) {
-        length = was === null ? 0.8 : id === null ? 1 : /back$/.test(id) ? 1.1 : 0.4; age = 0; was = id;
+        length = /!$/.test(id ?? '') || /!$/.test(was ?? '') ? 1e-3 : was === null ? 0.8 : id === null ? 1 : /back$/.test(id) ? 1.1 : 0.4; age = 0; was = id; // id berakhiran ! = potong langsung (gambar jauh dari badan: tanpa ayunan memutar)
         polar(last, off).sub(polar(camera.position, V)); off.x = Math.atan2(Math.sin(off.x), Math.cos(off.x)); offLook.copy(lastLook).sub(look); offFov = id === null ? 0 : fov - camera.fov; // kembali ke permainan: fov-nya sudah mengejar sendiri
       } else age += dt;
       if (age < length) {
@@ -363,7 +363,7 @@ export function makeEyes(host, scene) {
 }
 
 // bidikan (arah dari badan) tepat ke matahari yang masih utuh
-export const towardSun = (world, dir) => world.sun.ready() && dir.dot(world.sun.dir) > 0.998 * dir.length();
+export const towardSun = (world, dir) => world.sun.ready() && dir.dot(world.sun.dir) > 0.997 * dir.length(); // matahari di siang hari, bulan di malam hari (index.html, skyBody)
 
 export function makeHammerThrow(host, world) {
   const { camera, heightAt, weapons } = world, hammer = host.hammer;

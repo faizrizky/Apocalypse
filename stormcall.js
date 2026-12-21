@@ -7,7 +7,7 @@ import { pose, blend, C, ANKLE } from './rig.js';
 import { makeParticles } from './fx.js';
 import { jagged, ribbon, makeBoltMesh } from './lightning.js';
 import { SCARS, syncScars } from './world.js';
-import { base, crackle, WINDUP, RELEASE, GRIP } from './thor.js';
+import { base, crackle, towardSun, WINDUP, RELEASE, GRIP } from './thor.js';
 import { AURA_VERT, AURA_FRAG } from './ssb.js';
 import { makeGroundAura, limbsOf, wrap } from './aura.js';
 
@@ -69,6 +69,7 @@ export function makeStormcall(host, world) {
   const inside = (out, r) => { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r; out.set(spot.x + Math.cos(a) * d, 0, spot.z + Math.sin(a) * d); out.y = world.solid(out.x, out.z); return out; };
 
   const discharge = () => {
+    if (towardSun(world, N.copy(host.target).sub(host.focus))) world.sun.hit(); // dibidikkan ke matahari/bulan: petirnya ikut menghantamnya
     const k = power, G = far(); fired = true; spent = 0; length = (0.8 + 1.5 * k) * (1 + 0.5 * G);
     hammer.sfx.hit('smash', 0.8); hammer.sfx.hit('strike', 0.7); self.boom(0.6 + 0.3 * k); self.clap(0.4 + 0.3 * k); self.whoosh(1.2); buzz?.level(2.4);
     host.kick({ hz: 34, sp: 3.5 }); world.flash(0.14 + 0.2 * k); world.shake(3 + 6 * k + 4 * G);

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { makeParticles } from './fx.js';
 import { stepShot } from './drive.js';
+import { SCARS, syncScars } from './world.js';
 
 const rnd = THREE.MathUtils.randFloat;
 
@@ -79,9 +80,17 @@ export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun, l
       }
       pos.needsUpdate = true;
       mark.userData.age = 0; mark.visible = true;
+      crater(at.x, at.z, 3.2 * power, 0.5 * power);
     }
     for (const b of barrels) if (!b.dead && !b.fuse && Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) < 7 * power) b.fuse = rnd(0.08, 0.25);
     onExplode(at, power);
+  }
+
+  // kawah sebesar ledakannya (semua karakter memakai explode). Slot parit terbatas (8): yang diganti slot kosong atau kawah terkecil, jadi kawah jurus besar tidak terhapus oleh ledakan kecil
+  function crater(x, z, width, depth) {
+    const free = SCARS.find(s => s.depth <= 0), small = free ?? SCARS.reduce((a, b) => a.width * a.depth < b.width * b.depth ? a : b);
+    if (!free && small.width * small.depth >= width * depth) return;
+    Object.assign(small, { ax: x, az: z, bx: x, bz: z + 0.01, width, depth, heat: 0.4 }); syncScars();
   }
 
   const cooldown = { rocket: 0, nuke: 0 };

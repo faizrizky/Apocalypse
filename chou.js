@@ -152,8 +152,12 @@ export function makeChou(host, world, stage) {
   self.frame = () => { // potongan gambar mengikuti video
     const t = self.t; if (self.phase !== 'on' || t < 0.08 || t > merge + 1.9) return; const wide = stage.wide(), at = host.ride ? seatAt : self.feet;
     if (t < T.rise + 0.02) self.shotFront(2.6, 0.3, 0.9, 0.75, 50, 'naruto');
-    else if (t < 1.5) { const k = smoothstep(t, T.rise, 1.5); self.shotAt(at, lerp(14, 54, k) * wide, lerp(0.5, 0.15, k), lerp(-2, -8, k), lerp(1, -8, k), 62, 'ring'); } // Kurama muncul, kamera mundur dari Naruto
-    else if (t < T.wind) self.shotAt(at, 54 * wide, 0, -10, -6, 64, 'ring'); // simetris dari depan: busur sembilan bola mengelilingi Kurama (6,5)
+    else if (t < T.wind) { const y = Math.atan2(target.x - host.x, target.z - host.z); self.F.set(Math.sin(y), 0, Math.cos(y)); self.L.set(self.F.z, 0, -self.F.x); } // sumbu bidikan, bukan badan yang masih memutar: kamera tidak ikut berputar
+    if (t < T.rise + 0.02) return;
+    if (t < 1.5) { const k = smoothstep(t, T.rise, 1.5); self.shotAt(at, lerp(14, 54, k) * wide, lerp(0.5, 0.15, k), lerp(-2, -8, k), lerp(1, -8, k), 62, 'ring'); } // Kurama muncul, kamera mundur dari Naruto
+    else if (t < T.full - 0.2) self.shotAt(at, 54 * wide, 0, -10, -6, 64, 'ring'); // simetris dari depan: busur sembilan bola mengelilingi Kurama (6,5)
+    else if (t < T.full + 0.12) return; // mengisi dan membidik: kamera permainan di belakang, tidak berputar
+    else if (t < T.wind) self.shotAt(at, 54 * wide, 0, -10, -6, 64, 'ring2'); // dilepas: baru kembali menampilkan Kurama dan Naruto yang bersiap melempar
     else if (t < T.go + 0.04) self.shotAt(at, 2.5, 0.05, 0.9, 0.85, 52, 'swing'); // wajah Naruto saat mengayun (7–7,6)
     else if (t < T.go + 0.7) self.shotAt(at, 7 * wide, 2.75, 3, 1.5, 72, 'throw', 14); // dari belakang bahunya: bola melesat ke depan (8,6)
     else if (t < load + 0.35) { P.copy(mid).addScaledVector(way, -16 * h).addScaledVector(self.L, 6 * h).addScaledVector(UP, 5 * h); self.shot(P, V.copy(mid).addScaledVector(way, 8 * h), 66, 'chase'); } // mengejar bola (9–11,3)
