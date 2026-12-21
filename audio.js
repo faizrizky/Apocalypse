@@ -4,8 +4,8 @@ import { engineRpm, TOP } from './drive.js';
 const BASE_RPM = 1000;
 const LOUD_VOICE = 1.7; // teriakan jurus
 const MASTER = 1.5; // 3x lebih keras dari sebelumnya (0,5)
-const LAZY = ['puffKurama', 'tarengan', 'bijuuRasen', 'damaTembak', 'damaLedak', 'damaIsi', 'damaSinar', 'damaBumi', 'bijuBakar', 'bijuNyala', 'bijuJubah', 'kyuubiPendek', 'chouBijuu', 'bijuudamaTeriak', 'kuramaAuman', 'segel', 'jutsu', 'asap', 'kuchiyose', 'jubah', 'langkah', 'mampat', 'gemuruh', 'rasenganKlasik', 'rasenganHantam', 'rasenganMinato', 'fuuton', 'kyuubi', 'rasengan', 'rasenshuriken', 'shurikenBlast', 'kagebunshin', 'oodama', 'odin', 'mjolnir', 'hum', 'allfather', 'peal', 'bigThunder', 'clap', 'theme', 'kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup']; // 5,8 MB: jangan dimuat di HP kalau Abhaya Mudra tidak dipakai
-const SAMPLES = { puffKurama: 'naruto/puff-kurama.mp3', tarengan: 'naruto/rasen-tarengan.mp3', bijuuRasen: 'naruto/bijuu-rasenshuriken.mp3', damaTembak: 'naruto/bijuudama-tembak.mp3', damaLedak: 'naruto/bijuudama-ledak.mp3', damaIsi: 'naruto/dama-isi.mp3', damaSinar: 'naruto/dama-sinar.mp3', damaBumi: 'naruto/dama-bumi.mp3', bijuBakar: 'naruto/biju-terbakar.mp3', bijuNyala: 'naruto/biju-menyala.mp3', bijuJubah: 'naruto/biju-jubah.mp3', kyuubiPendek: 'naruto/kyuubi-pendek.mp3', chouBijuu: 'naruto/chou-bijuu.mp3', bijuudamaTeriak: 'naruto/bijuudama-teriak.mp3', kuramaAuman: 'naruto/kurama-auman.mp3', segel: 'naruto/segel.mp3', jutsu: 'naruto/jutsu-aktif.mp3', asap: 'naruto/asap.mp3', kuchiyose: 'naruto/kuchiyose.mp3', jubah: 'naruto/jubah-chakra.mp3', langkah: 'naruto/langkah.mp3', mampat: 'naruto/mampat.mp3', gemuruh: 'naruto/gemuruh.mp3', rasenganKlasik: 'rasengan/klasik.mp3', rasenganHantam: 'rasengan/shippuden-panjang.mp3', rasenganMinato: 'rasengan/minato.mp3', fuuton: 'naruto/fuuton-teriak.mp3', kyuubi: 'naruto/kyuubi-panjang.mp3', rasengan: 'rasengan.mp3', rasenshuriken: 'rasenshuriken.mp3', shurikenBlast: 'rasenshuriken-blast.mp3', kagebunshin: 'kagebunshin.mp3', oodama: 'oodama-voice.mp3', mjolnir: 'mjolnir.mp3', hum: 'mjolnir-hum.flac', allfather: 'allfather-theme.mp3', odin: 'allfather-voice.mp3', peal: 'thunder-peal.mp3', bigThunder: 'thunder-big.mp3', clap: 'thunder-clap.mp3', rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3', rocket: 'rocket-launch.mp3', kameVoice: 'kame-voice.m4a', kamePower: 'kame-power.mp3', ultra: 'ultra-instinct.m4a', sunSong: 'sun-song.m4a', ssbVoice: 'ssb-voice.m4a', dbs: 'dbs-theme.m4a', powerup: 'powerup.flac' };
+const LAZY = ['puffKurama', 'tarengan', 'bijuuRasen', 'damaTembak', 'damaLedak', 'damaIsi', 'damaSinar', 'damaBumi', 'bijuBakar', 'bijuNyala', 'bijuJubah', 'kyuubiPendek', 'chouBijuu', 'bijuudamaTeriak', 'kuramaAuman', 'segel', 'jutsu', 'asap', 'kuchiyose', 'jubah', 'langkah', 'mampat', 'gemuruh', 'rasenganKlasik', 'rasenganHantam', 'rasenganMinato', 'fuuton', 'kyuubi', 'rasengan', 'rasenshuriken', 'shurikenBlast', 'kagebunshin', 'oodama', 'odin', 'mjolnir', 'hum', 'allfather', 'peal', 'bigThunder', 'clap', 'theme', 'tenseNuke', 'tenseTornado', 'tenseQuake', 'tensePlanet', 'tenseStorm', 'kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup']; // 5,8 MB: jangan dimuat di HP kalau Abhaya Mudra tidak dipakai
+const SAMPLES = { tenseNuke: 'tense-nuke.m4a', tenseTornado: 'tense-tornado.m4a', tenseQuake: 'tense-quake.m4a', tensePlanet: 'tense-planet.m4a', tenseStorm: 'tense-storm.m4a', puffKurama: 'naruto/puff-kurama.mp3', tarengan: 'naruto/rasen-tarengan.mp3', bijuuRasen: 'naruto/bijuu-rasenshuriken.mp3', damaTembak: 'naruto/bijuudama-tembak.mp3', damaLedak: 'naruto/bijuudama-ledak.mp3', damaIsi: 'naruto/dama-isi.mp3', damaSinar: 'naruto/dama-sinar.mp3', damaBumi: 'naruto/dama-bumi.mp3', bijuBakar: 'naruto/biju-terbakar.mp3', bijuNyala: 'naruto/biju-menyala.mp3', bijuJubah: 'naruto/biju-jubah.mp3', kyuubiPendek: 'naruto/kyuubi-pendek.mp3', chouBijuu: 'naruto/chou-bijuu.mp3', bijuudamaTeriak: 'naruto/bijuudama-teriak.mp3', kuramaAuman: 'naruto/kurama-auman.mp3', segel: 'naruto/segel.mp3', jutsu: 'naruto/jutsu-aktif.mp3', asap: 'naruto/asap.mp3', kuchiyose: 'naruto/kuchiyose.mp3', jubah: 'naruto/jubah-chakra.mp3', langkah: 'naruto/langkah.mp3', mampat: 'naruto/mampat.mp3', gemuruh: 'naruto/gemuruh.mp3', rasenganKlasik: 'rasengan/klasik.mp3', rasenganHantam: 'rasengan/shippuden-panjang.mp3', rasenganMinato: 'rasengan/minato.mp3', fuuton: 'naruto/fuuton-teriak.mp3', kyuubi: 'naruto/kyuubi-panjang.mp3', rasengan: 'rasengan.mp3', rasenshuriken: 'rasenshuriken.mp3', shurikenBlast: 'rasenshuriken-blast.mp3', kagebunshin: 'kagebunshin.mp3', oodama: 'oodama-voice.mp3', mjolnir: 'mjolnir.mp3', hum: 'mjolnir-hum.flac', allfather: 'allfather-theme.mp3', odin: 'allfather-voice.mp3', peal: 'thunder-peal.mp3', bigThunder: 'thunder-big.mp3', clap: 'thunder-clap.mp3', rain: 'rain-thunder.ogg', shake: 'shake.flac', rumble: 'rumble.wav', blast: 'explosion.wav', roar: 'roar.wav', laugh: 'laugh.ogg', charge: 'charge.wav', crackle: 'crackle.wav', bassDrop: 'bass-drop.mp3', nuclear: 'nuclear-explosion.mp3', massive: 'massive-explosion.mp3', missile: 'missile-launch.mp3', theme: 'abhaya-theme.mp3', rocket: 'rocket-launch.mp3', kameVoice: 'kame-voice.m4a', kamePower: 'kame-power.mp3', ultra: 'ultra-instinct.m4a', sunSong: 'sun-song.m4a', ssbVoice: 'ssb-voice.m4a', dbs: 'dbs-theme.m4a', powerup: 'powerup.flac' };
 
 // V8 diesel: 8 ledakan per 2 putaran, tiap silinder sedikit beda supaya "bergelombang"
 export function engineSamples(rate) {
@@ -179,7 +179,7 @@ export function makeAudio(light = false) {
   // teriakan punya jalur keluar sendiri dengan pembatas sendiri: kalau lewat master, ledakan yang riuh ikut menekannya
   const speech = ctx.createGain(), guard = ctx.createDynamicsCompressor(); speech.gain.value = LOUD_VOICE; Object.entries({ threshold: -3, knee: 2, ratio: 14, attack: 0.002, release: 0.12 }).forEach(([k, v]) => { guard[k].value = v; }); speech.connect(guard).connect(ctx.destination);
   const THUNDER = new Set(['puffKurama', 'tarengan', 'bijuuRasen', 'damaTembak', 'damaLedak', 'damaIsi', 'damaSinar', 'damaBumi', 'bijuBakar', 'bijuNyala', 'bijuJubah', 'kyuubiPendek', 'chouBijuu', 'bijuudamaTeriak', 'kuramaAuman', 'segel', 'jutsu', 'asap', 'kuchiyose', 'jubah', 'langkah', 'mampat', 'gemuruh', 'rasenganKlasik', 'rasenganHantam', 'rasenganMinato', 'fuuton', 'kyuubi', 'peal', 'bigThunder', 'clap', 'mjolnir', 'hum', 'allfather', 'odin', 'rasengan', 'rasenshuriken', 'shurikenBlast', 'kagebunshin', 'oodama']); // guntur, palu, dan lagu Thor: ikut jalur depan, tanpa dikeraskan
-  const KAME = new Set(['kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup', ...THUNDER]);
+  const KAME = new Set(['tenseNuke', 'tenseTornado', 'tenseQuake', 'tensePlanet', 'tenseStorm', 'kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup', ...THUNDER]);
   let booms = [], loud = []; const LOUD = 7; // jumlah volume yang masih berbunyi (disaring dari suara sunyi dan loop latar)
   const others = gain(1); // semua suara selain kamehameha/musik; dim() meredamnya, termasuk yang sedang berbunyi
   // putar rekaman; rate < 1 = lebih berat dan lambat, wet = porsi gema
@@ -225,6 +225,7 @@ export function makeAudio(light = false) {
     dim: v => { others.gain.setTargetAtTime(v, ctx.currentTime, 0.1); },
     preload: name => buffers[name] ? Promise.resolve() : (loading[name] ??= load(name)), // satu unduhan saja walau dipanggil berulang
     stopAll() { for (const source of playing) source.stop(); },
+    forget: name => { delete buffers[name]; delete loading[name]; }, // lagu panjang yang sudah selesai: hasil dekodenya (±60 MB) dilepas
     update(speed, gas, boost, airborne, inWater) {
       const rpm = engineRpm(speed) + (boost ? 600 : 0), v = Math.abs(speed), load = gas || boost;
       set(engine.playbackRate, rpm / BASE_RPM);
@@ -292,6 +293,36 @@ export function makeAudio(light = false) {
       band.frequency.exponentialRampToValueAtTime(950, now + 0.1); band.frequency.exponentialRampToValueAtTime(220, now + 0.3);
       source.buffer = noise; source.connect(band); source.start(now, Math.random()); source.stop(now + 0.3);
       source.onended = () => g.disconnect();
+    },
+    // repulsor Iron Man, disintesis: 'charge' = dengung naik melengking, 'fire' = sentakan energi, 'beam' = dengung sinar yang terus menyala (mengembalikan { stop })
+    repulsor(kind = 'fire', length = 1.2, volume = 1) {
+      const now = ctx.currentTime;
+      const tone = (type, from, to, dur, peak, start = 0, to_ = null) => {
+        const o = ctx.createOscillator(), g = gain(0, others), low = filter('lowpass', 7000, 0.8, g);
+        o.type = type; o.frequency.setValueAtTime(from, now + start); o.frequency.exponentialRampToValueAtTime(Math.max(1, to), now + start + dur);
+        g.gain.setValueAtTime(0.001, now + start); g.gain.exponentialRampToValueAtTime(peak * volume, now + start + Math.min(0.06, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+        o.connect(low); o.start(now + start); o.stop(now + start + dur + 0.05); o.onended = () => g.disconnect(); return o;
+      };
+      const hiss = (freq, q, dur, peak, start = 0) => {
+        const g = gain(0, others), band = filter('bandpass', freq, q, g), src = ctx.createBufferSource();
+        g.gain.setValueAtTime(0.001, now + start); g.gain.exponentialRampToValueAtTime(peak * volume, now + start + 0.02); g.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+        src.buffer = noise; src.connect(band); src.start(now + start, Math.random()); src.stop(now + start + dur + 0.05); src.onended = () => g.disconnect();
+      };
+      if (kind === 'charge') { tone('sawtooth', 260, 2600, length, 0.22); tone('sine', 520, 5200, length, 0.28); tone('triangle', 130, 1300, length, 0.3); hiss(5000, 2, length, 0.25); }
+      else if (kind === 'fire') { tone('sawtooth', 1800, 140, 0.5, 0.5); tone('sine', 3200, 220, 0.35, 0.4); tone('sine', 90, 35, 0.8, 1.4); hiss(1800, 0.7, 0.35, 1.4); hiss(300, 0.8, 0.7, 1.2, 0.03); }
+      else if (kind === 'beam') {
+        const g = gain(0, others), low = filter('lowpass', 2600, 1.2, g), voices = [[70, 'sawtooth'], [140.6, 'sawtooth'], [2100, 'sine'], [4200.8, 'triangle']].map(([hz, type]) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = hz; o.connect(low); o.start(now); return o; });
+        const src = ctx.createBufferSource(), band = filter('bandpass', 1400, 0.6, g); src.buffer = noise; src.loop = true; src.connect(band); src.start(now);
+        g.gain.setValueAtTime(0.001, now); g.gain.exponentialRampToValueAtTime(0.55 * volume, now + 0.25);
+        return { stop(fade = 0.4) { const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(0.001, g.gain.value), t); g.gain.exponentialRampToValueAtTime(0.001, t + fade); voices.forEach(o => o.stop(t + fade + 0.05)); src.stop(t + fade + 0.05); setTimeout(() => g.disconnect(), (fade + 0.2) * 1000); } };
+      }
+    },
+    // suara asisten (JARVIS): ucapan sintesis bawaan browser, pria Inggris, rendah dan tenang; senyap saat suara dimatikan
+    jarvis(text) {
+      if (master.gain.value === 0 || typeof speechSynthesis === 'undefined') return;
+      const u = new SpeechSynthesisUtterance(text), voices = speechSynthesis.getVoices(); u.lang = 'en-GB'; u.rate = 0.95; u.pitch = 0.8; u.volume = 0.9;
+      u.voice = voices.find(v => /en-GB/i.test(v.lang) && /daniel|male|arthur|oliver/i.test(v.name)) ?? voices.find(v => /en-GB/i.test(v.lang)) ?? null;
+      speechSynthesis.speak(u);
     },
     // gemuruh panjang: dentum sangat rendah, noise bergulung, lalu gema susulan
     nuke() {

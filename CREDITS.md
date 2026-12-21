@@ -20,6 +20,14 @@ Game ini memakai model dan suara dari pihak lain. Semuanya dipakai sesuai lisens
 ## Musik
 
 - **Apocalypse** oleh Grand_Project — [pixabay.com](https://pixabay.com/music/build-up-scenes-apocalypse-128378/) — Pixabay Content License (bebas dipakai, tanpa kewajiban kredit). Musik latar Abhaya Mudra.
+- **Backsound bencana** oleh Kevin MacLeod ([incompetech.com](https://incompetech.com)), lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (wajib kredit). Dikecilkan jadi m4a (`assets/sfx/tense-*.m4a`):
+  - "Impending Boom" — bencana 1 Nuklir
+  - "Volatile Reaction" — bencana 2 Tornado
+  - "Oppressive Gloom" — bencana 3 Gempa
+  - "Ossuary 6 - Air" — bencana 4 Planet hancur
+  - "Disquiet" — bencana 5 Hujan petir
+  
+  Kredit: musik oleh Kevin MacLeod (incompetech.com), Creative Commons: By Attribution 4.0 — http://creativecommons.org/licenses/by/4.0/
 - **Gipsy Danger/Pacific Rim** oleh Elite Big Speakerman — [sketchfab.com](https://sketchfab.com/3d-models/gipsy-dangerpacific-rim-efcc74441fe148ac9f2c5e56b2ed7455) — lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Tekstur dikecilkan (WebP 1024 px), dipose lewat kode untuk mode terbang.
 - **jci21-rocket-launch-sfx** — efek suara roket meluncur, dipakai saat Gipsy Danger terbang (diberikan pemilik game; sumber dan lisensi aslinya belum dipastikan, periksa sebelum dibagikan).
 
