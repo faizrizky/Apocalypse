@@ -18,11 +18,14 @@
       repeating-linear-gradient(115deg, transparent 0 46px, #0000000a 46px 47px), linear-gradient(160deg, #f4f4f6, #dcdce0); overflow: hidden; }
   .screen::before { content: ''; position: absolute; inset: 0; background: conic-gradient(from 200deg at 70% 40%, transparent 0 20deg, #ffffff99 20deg 24deg, transparent 24deg 70deg, #ffffff77 70deg 72deg, transparent 72deg); pointer-events: none; }
   #load { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
-  #load img { width: min(560px, 80vw); }
-  #load .bar { width: min(420px, 70vw); height: 4px; background: var(--line); position: relative; }
+  #load { color: #e8eaed; background: #07090c url(./assets/ui/load.webp) center / cover; } #load::before { display: none; }
+  #load img { width: min(640px, 86vw); }
+  #load .bar { width: min(420px, 70vw); height: 4px; background: #ffffff2e; position: relative; }
   #load .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--red); transition: width .4s; }
-  #load p { margin: 0; font: 600 12px system-ui, sans-serif; letter-spacing: .25em; text-transform: uppercase; color: #6b6b72; }
+  #load p { margin: 0; font: 600 12px system-ui, sans-serif; letter-spacing: .25em; text-transform: uppercase; color: #c3c8ce; }
   #load .tag, #select .tag { position: absolute; font: 600 10px ui-monospace, monospace; letter-spacing: .3em; color: #9a9aa2; }
+  #load .tag { color: #8b929a; }
+  #select { background: linear-gradient(160deg, #f4f4f6ea, #dcdce0ea), url(./assets/ui/key.webp) center / cover; }
   #load .tag.a { left: 24px; top: 20px; } #load .tag.b { right: 24px; bottom: 20px; }
   /* ---- memuat karakter: menu menggelap, potret kartu dan bilah merah ---- */
   #enter { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; align-content: center; gap: 18px; padding: 24px; color: #f2f2f4; background: #101013d9; backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); opacity: 0; transition: opacity .22s; }
@@ -49,7 +52,7 @@
   #select .right button { height: 34px; padding: 0 22px; border: 0; background: #2b2b2e; color: #fff; font: 600 14px system-ui, sans-serif; letter-spacing: .1em; cursor: pointer; }
   #select .right button.red { background: var(--red); }
   #select .right button:hover, #select .ico:hover { filter: brightness(1.25); }
-  #select .logo { position: absolute; left: 50%; top: 10px; width: 240px; transform: translateX(-50%); pointer-events: none; }
+  #select .logo { position: absolute; left: 50%; top: 6px; width: 46px; transform: translateX(-50%); pointer-events: none; }
   #select .sub { position: relative; display: flex; align-items: flex-end; margin: 4px 7vw 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
   #select .sub span { font: 13px system-ui, sans-serif; } #select .sub b { font-size: 26px; margin: 0 4px 0 6px; } #select .sub small { color: #888; }
   #select nav { margin-left: auto; display: flex; gap: 28px; }
@@ -176,13 +179,13 @@
 <body>
 <div id="load" class="screen" role="status">
 <span class="tag a">APOCALYPSE // SYSTEM BOOT</span><span class="tag b">SURVIVE THE END</span>
-<img src="./assets/ui/logo.png" alt="Apocalypse">
+<img src="./assets/ui/logo.webp" alt="Apocalypse">
 <div class="bar"><i></i></div>
 <p>Memuat truk…</p>
 </div>
 <div id="select" class="screen" hidden role="dialog" aria-label="Pilih karakter">
 <header><h1><b>‹</b>Karakter</h1><button type="button" class="ico" aria-label="Beranda">⌂</button><button type="button" class="ico" aria-label="Info">i</button>
-<img class="logo" src="./assets/ui/logo.png" alt="">
+<img class="logo" src="./assets/ui/favicon.png" alt="">
 <div class="maps" role="group" aria-label="Pilih peta"><span class="lbl">PETA</span><button type="button" data-map="desert" aria-pressed="true">Gurun</button><button type="button" data-map="city" aria-pressed="false">Jakarta</button></div>
 <div class="right"><button type="button" class="red" id="resetWorld">✦ Pulihkan</button><button type="button" id="deploy">◈ Mulai</button></div></header>
 <div class="sub"><span>Dimiliki<b>5</b><small>/5</small></span><nav aria-label="Filter karakter">
