@@ -135,10 +135,36 @@ import { packKeys, openKeys, readState, readRoom } from './netstate.js';
   assert(!readRoom({ ...room, code: '<b>' }, ['desert']) && !readRoom({ ...room, map: 'x' }, ['desert']) && readRoom({ ...room, players: 1e9 }, ['desert']).players === 99, 'room palsu dibuang');
 }
 {
-  const ids = ['goku'], maps = ['desert'], good = { id: 'goku', map: 'desert', host: true, x: 1, y: 2, z: 3, heading: 0.5, energy: 700, keys: packKeys({ up: true, brake: true }), mode: 'fly' }, s = readState(good, ids, maps);
+  const ids = ['goku'], maps = ['desert'], good = { id: 'goku', map: 'desert', host: true, x: 1, y: 2, z: 3, heading: 0.5, energy: 700, tx: 1, ty: 2, tz: 3, hp: 400, downs: 2, keys: packKeys({ up: true, brake: true }), mode: 'fly' }, s = readState(good, ids, maps);
+  assert(s.clash === null && readState({ ...good, clash: 'kame' }, ids, maps).clash === 'kame' && readState({ ...good, clash: 'toString' }, ids, maps).clash === null, 'jurus yang bisa beradu terbaca');
+  assert(s.hp === 400 && s.downs === 2 && readState({ ...good, hp: 1e9 }, ids, maps).hp === 1000, 'darah lawan terbaca dan dibatasi');
   assert(s.x === 1 && s.mode === 'fly' && openKeys(s.keys).up && openKeys(s.keys).brake && !openKeys(s.keys).down, 'kiriman pemain lain terbaca utuh');
   assert(readState({ ...good, x: NaN }, ids, maps) === null && readState({ ...good, map: '../x' }, ids, maps) === null && readState(null, ids, maps) === null, 'kiriman rusak dibuang');
   assert(readState({ ...good, id: 'x); evil' }, ids, maps).id === null && readState({ ...good, mode: 'hidden' }, ids, maps).mode === 'stand', 'karakter dan gerakan asing tidak dipakai');
+}
+import { cast, deal, fall, lineGap, makeVital, readHit, LIFE, REST, GUARD, POINTS, edge, starsOf, makeClash, readClash, flip } from './pvp.js';
+import { readAct } from './netstate.js';
+{
+  assert(fall(0, 10) === 1 && fall(-3, 10) === 1 && fall(10, 10) === 0 && fall(5, 10) < 1, 'ledakan: penuh di pusat, habis di tepi');
+  assert(lineGap({ x: 5, y: 3, z: 0 }, 0, 0, 0, 10, 0, 0) === 3 && lineGap({ x: 14, y: 0, z: 3 }, 0, 0, 0, 10, 0, 0) === 5, 'jarak ke sinar, termasuk melewati ujungnya');
+  const c = cast(200); assert(deal(c, 'a', 0.5) === 100 && deal(c, 'a', 0.4) === 0 && deal(c, 'a', 1) === 100 && deal(c, 'a', 1) === 0 && deal(c, 'b', 1) === 200, 'ledakan beruntun tidak melebihi kena terbaik, per lawan');
+  assert(readHit({ cast: 1, dmg: 1e9, x: 0, z: 0 }).dmg === 700 && !readHit({ cast: 1, dmg: -5, x: 0, z: 0 }) && !readHit({ cast: 1, dmg: NaN, x: 0, z: 0 }) && !readHit(null), 'pukulan palsu dibatasi atau dibuang');
+  assert(readAct([0, 'press', 'Space']) && !readAct([0, 'kill']) && !readAct([0, 'constructor']) && !readAct([99, 'press']) && readAct([-1, 'melee']), 'hanya kejadian jurus yang dikenal');
+  const v = makeVital(), hit = (n, dmg) => ({ cast: n, dmg, x: 0, z: 0 });
+  assert(v.take(hit(1, 30), 'a') === 'light' && v.hp === LIFE - 30, 'pukulan ringan memotong darah');
+  assert(v.take(hit(2, 200), 'a') === 'heavy' && v.take(hit(3, 200), 'a') === null && v.take(hit(2, 50), 'a') === 'light' && v.hp === LIFE - 280, 'terpental: serangan lain tidak masuk, sisa jurus yang sama masuk');
+  v.update(1, true); v.update(GUARD + 0.01, false); assert(v.take(hit(4, 700), 'a') === 'heavy', 'kebal habis sesudah bangkit'); v.update(1, true); v.update(GUARD + 0.01, false);
+  assert(v.take(hit(5, 700), 'a') === 'ko' && v.hp === 0 && v.downs === 1 && v.take(hit(6, 50), 'a') === null, 'darah habis: K.O.');
+  assert(!v.update(REST - 0.1, true) && v.update(0.2, true) && v.hp === LIFE && v.phase === 'play', 'ronde baru: darah penuh');
+  const c1 = makeVital(); assert(c1.take(hit(1, 30), 'a', true) === 'heavy' && c1.take(hit(2, 30), 'a', true) === null, 'kena saat mengisi atau mengeluarkan jurus: terpental, lalu kebal');
+  assert(starsOf(POINTS.goku) === 5 && Object.values(POINTS).every(p => starsOf(p) >= 1 && starsOf(p) <= 7), 'bintang dari poin');
+  assert(edge('jaeger', 'thor', 'special') === edge('goku', 'thor', 'special') && edge('x', 'goku', 'strike') === 1, 'badan besar tidak memukul lebih keras');
+  const push = (mine, foe, a, b) => { const c = makeClash(mine, foe); let r = null, n = 0; while (!r && n++ < 700) { if (a && n % a === 0) c.press(); if (b && n % b === 0) c.hear(Math.floor(n / b)); r = c.update(1 / 60); } return [r, c.t]; };
+  assert(push('kame', 'repulsor', 6, 12)[0] === 'win' && push('kame', 'repulsor', 12, 6)[0] === 'lose', 'yang menekan lebih cepat menang adu jurus');
+  assert(push('kame', 'repulsor', 0, 0)[0] === 'draw' && push('clean', 'kame', 0, 0)[0] === 'win', 'tanpa tekanan: seri, atau jurus yang lebih mahal menang');
+  { const c = makeClash('kame', 'kame'); for (let i = 0; i < 500; i++) c.press(); c.hear(1e9); assert(c.mine <= 4 && c.theirs <= 8 && !c.update(0.1), 'tekanan curang dibatasi'); }
+  assert(flip('win') === 'lose' && flip('draw') === 'draw' && readClash({ what: 'start', me: 'kame', you: 'dama' }) && !readClash({ what: 'start', me: 'constructor', you: 'kame' }) && !readClash({ what: 'end', result: 'x' }) && !readClash(null), 'kabar adu jurus diperiksa');
+  v.won(); assert(v.take(hit(7, 50), 'a') === null && v.update(REST + 0.1, false), 'pemenang ikut ronde baru');
 }
 import { detectProfile } from './bones.js';
 assert.equal(detectProfile(['ValveBiped.Bip01_Pelvis', 'R_UpperArm_12']).name, 'valve', 'rangka Gipsy dikenali');

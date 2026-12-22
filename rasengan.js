@@ -3,6 +3,7 @@
 //   -> bola diangkat di atas kepala -> dilempar ke bidikan -> ledakan
 //   Ctrl+1 Odama Rasengan: bola biru raksasa; di sasaran menjadi kubah berpusar, lalu mengempis ke satu titik dan meninggalkan cincin-cincin tipis
 //   Ctrl+2 Odama Rasenshuriken: bola diberi bilah angin jadi piringan; kilat putih berinti biru, kubah putih dikelilingi gulungan debu, ribuan jarum angin, sinar silang, asap menjalar keluar
+import { SOON } from './pvp.js';
 import * as THREE from 'three';
 import { pose, blend, C, ANKLE } from './rig.js';
 import { base, makeDirector, towardSun } from './thor.js';
@@ -79,6 +80,7 @@ function makeJutsu(host, world, stage, BASE) {
     hitAt = 1e9; radius = 0; shown = false; centre.set(0, 0, 0); charge = 0;
     if (solo) { if (big) host.ride.hover = 2.2 * h; self.whoosh(1.4); self.sound('jutsu', { volume: 1.6 }); } else { self.sound('segel', { volume: 2.2, offset: 0.38 }); self.sound('kagebunshin', { volume: 1.1, delay: 0.12 }); }
   };
+  self.clash = () => self.phase === 'on' && self.t > T.go - SOON && self.t < hitAt ? wind ? 'shuriken' : 'rasengan' : null;
   const vanish = () => { if (!shown) return; shown = false; world.audio()?.play('asap', { volume: 0.9, rate: 1.1 }); for (const d of doubles) if (d.root.visible) { burstPoof(d.root.position.x, d.root.position.y, d.root.position.z, 26, 0.8); d.hide(); } };
   self.stopped = () => { vanish(); ball.hide(); disc?.hide(); feed.hide(); hum(null); if (big && host.ride) { host.ride.calm(); host.ride.hover = 0; } big = solo = false; };
   const kill = self.kill; self.kill = () => { kill(); self.stopped(); endBlast(); poof.kill(); stage.dust.kill(); };
@@ -153,7 +155,7 @@ function makeJutsu(host, world, stage, BASE) {
     ball.hide(); disc?.hide(); if (sunward) world.sun.hit();
     const ground = world.solid(target.x, target.z), low = target.y - ground < 3 * h, R = Math.min(T.blast * h * Math.sqrt(world.reach()) * power() * clamp(Math.hypot(target.x - host.x, target.z - host.z) / 150, 1, 4), Math.max(T.blast * h, Math.hypot(target.x - host.x, target.z - host.z) / 1.1));
     boom = { age: 0, at: new THREE.Vector3(target.x, low ? ground + 0.1 * R : target.y, target.z), ground, low, R }; blastDue = puffDue = 0;
-    world.shake(wind ? 8 : 6); world.flash(wind ? 0.3 : 0.2); world.blast?.(target.x, target.z, R * (wind ? 2 : 1.8), 1.2); world.beam?.(from.x, from.z, target.x, target.z, 5, 0.5);
+    world.shake(wind ? 8 : 6); world.flash(wind ? 0.3 : 0.2); world.blast?.(target.x, target.z, R * (wind ? 2 : 1.8), 1.2, target.y); world.beam?.(from.x, from.z, target.x, target.z, 5, 0.5, from.y, target.y);
     if (wind) world.audio()?.play('shurikenBlast', { volume: 2, offset: 4.9 }); else { world.audio()?.play('rasengan', { volume: 1.8, offset: 0.55, rate: 0.72 }); world.audio()?.play('rasenganHantam', { volume: 1.3, offset: 4.3, rate: big ? 0.8 : 1, wet: 0.3 }); }
     world.audio()?.play('gemuruh', { volume: big ? 1.1 : 0.7, wet: 0.4, rate: big ? 0.8 : 1 }); world.audio()?.play('massive', { volume: wind ? 1.5 : 1.3, rate: wind ? 0.6 : 0.75, wet: 0.5 }); world.audio()?.play('bassDrop', { volume: 1.6, wet: 0.3 });
     if (low && Math.abs(ground - heightAt(target.x, target.z)) < 1) { scar = SCARS.find(s => s.depth === 0) ?? SCARS.reduce((a, b) => a.heat < b.heat ? a : b); Object.assign(scar, { ax: target.x, az: target.z, bx: target.x, bz: target.z + 0.01, width: R * (wind ? 1.35 : 1.1), depth: 0, heat: 0.05 }); }
@@ -173,7 +175,7 @@ function makeJutsu(host, world, stage, BASE) {
       dome.needles(dt, b.at, R * lerp(1.15, 0.8, fall) * Math.max(0.4, grow), 0.85 * smoothstep(t, 0.5, 1) * (1 - smoothstep(t, 4.6, 5.4)));
       dome.shafts(b.at, R * 2.6, time, 0.9 * smoothstep(t, 1.9, 2.3) * (1 - smoothstep(t, 3.3, 3.7)));
       dome.rings(b.at, R * 2, t, 1.5);
-      if (t < 3) { world.shake(2.6 - 0.5 * t); if ((blastDue -= dt) <= 0) { blastDue = 0.35; world.blast?.(b.at.x, b.at.z, R * (1.4 + 0.2 * t), 1); } }
+      if (t < 3) { world.shake(2.6 - 0.5 * t); if ((blastDue -= dt) <= 0) { blastDue = 0.35; world.blast?.(b.at.x, b.at.z, R * (1.4 + 0.2 * t), 1, b.at.y); } }
       if (b.low && t < 2.6 && (puffDue -= dt) <= 0) { puffDue = 0.07; puffRing(R * (0.98 + 0.12 * t), 15, h * rnd(1.5, 5), R * 0.1, 2); }
       if (passed(3.35)) { // pusatnya pecah: bintang jarum dan asap menjalar keluar seperti sulur
         world.flash(0.25); world.shake(5); if (b.low) puffRing(R * 0.5, 60, h * 11, R * 0.13, 2.6);
@@ -187,7 +189,7 @@ function makeJutsu(host, world, stage, BASE) {
       dome.glow(b.at, R * 2.3, (0.35 * Math.exp(-t * 1.5) + 0.16) * (1 - smoothstep(t, 2, 2.5)) + (t > 2.2 ? Math.exp(-(t - 2.2) * 5) : 0));
       dome.needles(dt, b.at, R * (0.5 + 0.8 * grow), 0.5 * (1 - smoothstep(t, 1.2, 2)) + (t > 2.2 ? 0.8 * Math.exp(-(t - 2.2) * 3) : 0)); dome.shafts(b.at, R, time, 0);
       dome.rings(b.at, R * 1.8, t - 1.7, 1.7);
-      if (t < 1.9) { world.shake(3); if ((blastDue -= dt) <= 0) { blastDue = 0.35; world.blast?.(b.at.x, b.at.z, R * 1.8, 1); } }
+      if (t < 1.9) { world.shake(3); if ((blastDue -= dt) <= 0) { blastDue = 0.35; world.blast?.(b.at.x, b.at.z, R * 1.8, 1, b.at.y); } }
       if (b.low && t < 1.7 && (puffDue -= dt) <= 0) { puffDue = 0.06; puffRing(R * 1.02, 14, h * rnd(3, 8), R * 0.11, 1.6); }
       if (passed(2.25)) { world.flash(0.22); world.shake(5); if (b.low) puffRing(R * 0.4, 110, h * 13, R * 0.12, 1.9); world.audio()?.play('blast', { volume: 0.9, rate: 0.6, wet: 0.5 }); }
       if (t > 4.4) endBlast();

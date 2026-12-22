@@ -161,6 +161,7 @@ export function makeAudio(light = false) {
     chou: [['shurikenBlast', 1.05, 4.75, 1.2, 1, 1.5, true], ['shurikenBlast', 1.05, 4.75, 1.2, 0.75, 0.7, true], ['rasengan', 2.3, 4.62, 0.9, 0.6, 0.5]],
     jubah: [['bijuJubah', 0.05, 1.6, 0.6, 1, 0.8], ['bijuJubah', 0.05, 1.6, 0.6, 0.77, 0.5]], // nyala jubah chakra selama Biju Mode
     tarengan: [['rasenganKlasik', 0.12, 2.36, 0.7, 1, 1], ['rasengan', 2.3, 4.62, 0.9, 0.84, 0.8], ['rasengan', 2.3, 4.62, 0.9, 1.19, 0.5], ['powerup', 2.6, 8.1, 1.4, 0.7, 0.35]],
+    clash: [['kiLoop', 0.6, 14.2, 2.5, 1, 1.5], ['kiLoop', 3, 12.5, 2, 0.72, 1.1], ['powerup', 2.6, 8.1, 1.4, 0.7, 0.6], ['rumble', 1, 18, 3, 0.7, 0.9]], // adu jurus
     dama: [['damaLedak', 3.3, 7.3, 1.2, 1, 0.7], ['rasengan', 2.3, 4.62, 0.9, 0.42, 1.1], ['powerup', 2.6, 8.1, 1.4, 0.55, 0.5], ['rasenshuriken', 5.4, 9.3, 1.3, 0.5, 0.6]]
   };
   const hold = (kind, { volume = 1, fade = 0.8 } = {}) => {
@@ -187,12 +188,12 @@ export function makeAudio(light = false) {
     if (!buffers[name]) return;
     const k = name === 'theme' ? 3.2 : name === 'kameVoice' ? 3.6 : name === 'kamePower' ? 1.2 : THUNDER.has(name) ? 1 : KAME.has(name) ? 2.4 : 1; // chant dan "HA" paling depan
     volume *= k * (VOICE.has(name) ? 1.5 : 1) * (ROAR.has(name) ? 1.9 : 1); if (VOICE.has(name)) { const t0 = ctx.currentTime + delay, end = t0 + (length ?? (buffers[name].duration - offset) / rate) - 0.15; for (const bus of [front, others]) { const was = bus === front ? 1 : 0.4; bus.gain.cancelScheduledValues(t0); bus.gain.setTargetAtTime(was * (ROAR.has(name) ? 0.5 : 0.2), t0, 0.04); bus.gain.setTargetAtTime(was, end, 0.18); } }
-    if (!(KAME.has(name) || name === 'theme' || name === 'sunSong')) { // anggaran kekerasan: banyak dentuman serentak (tepukan Abhaya, runtuhan) membuat limiter menekan SEMUA suara sampai terdengar mati
+    let share = null; if (!(KAME.has(name) || name === 'theme' || name === 'sunSong')) { // anggaran kekerasan: banyak dentuman serentak (tepukan Abhaya, runtuhan) membuat limiter menekan SEMUA suara sampai terdengar mati
       const t0 = ctx.currentTime + delay, dur = Math.min(length ?? (buffers[name].duration / Math.max(rate, 0.1)), 6);
       loud = loud.filter(l => l.end > ctx.currentTime); let load = 0; for (const l of loud) if (l.start <= t0 + 0.3) load += l.v;
       if (load > LOUD * 2.5 && !loop) return; // sudah terlalu riuh: dentuman tambahan tidak terdengar dan hanya memberati limiter (ratusan gedung runtuh sekaligus)
       if (load + volume > LOUD) volume *= Math.max(0.12, LOUD / (load + volume));
-      loud.push({ start: t0, end: t0 + dur, v: volume * (name === 'rumble' || name === 'shake' ? 0.5 : 1) });
+      loud.push(share = { start: t0, end: t0 + dur, v: volume * (name === 'rumble' || name === 'shake' ? 0.5 : 1) });
     }
     const source = ctx.createBufferSource(), g = gain(volume, VOICE.has(name) ? speech : KAME.has(name) || name === 'theme' || name === 'sunSong' ? front : others), start = ctx.currentTime + delay;
     source.buffer = reverse ? backwards(name) : buffers[name];
@@ -212,7 +213,7 @@ export function makeAudio(light = false) {
       const t = ctx.currentTime;
       g.gain.cancelScheduledValues(t);
       g.gain.setValueAtTime(g.gain.value, t);
-      g.gain.linearRampToValueAtTime(0, t + fade);
+      g.gain.linearRampToValueAtTime(0, t + fade); if (share) share.end = Math.min(share.end, t + fade); // jatah kerasnya dikembalikan
       try { source.stop(t + fade + 0.02); } catch { /* sudah selesai */ }
     }, level(v) { g.gain.setTargetAtTime(v * k, ctx.currentTime, 0.12); } };
     handles.add(handle);

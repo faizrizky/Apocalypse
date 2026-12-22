@@ -93,6 +93,7 @@ export const SWING = pose({ hy: -10, hz: 5, bp: 0.36, by: 0.3, sp: 0.24, sy: 0.4
 
 // arah bidikan (relatif ke titik fokus) jadi titik sasaran. Bidikan ke tanah: jarak mendatarnya yang dijaga, kalau tidak bidikan curam mendarat di kaki sendiri
 export const farAim = (target, host, near, far) => {
+  if (host.prey) near = 0; // lawan terkunci (multiplayer): meledak tepat di badannya, sedekat apa pun
   if (target.y >= 0) { target.setLength(clamp(target.length(), near, far)).add(host.focus); return; }
   const flat = Math.hypot(target.x, target.z), k = clamp(flat, near, far) / Math.max(flat, 0.01);
   if (flat > near * 0.2) { target.x *= k; target.z *= k; } else target.set(Math.sin(host.heading), 0, Math.cos(host.heading)).multiplyScalar(near);
@@ -101,7 +102,7 @@ export const farAim = (target, host, near, far) => {
 // tahan tombol: 100% saat bola penuh, naik rata sampai 1000% dalam FILL detik (3 detik); tidak ditahan: tetap 100%
 export const FILL = 3, fillOf = charge => Math.min(1, charge / FILL);
 // sasaran yang terlalu dekat untuk ledakan sebesar R digeser menjauh searah bidikan: Naruto tidak berdiri di dalamnya
-export const standOff = (target, host, R, world) => { const x = target.x - host.x, z = target.z - host.z, d = Math.hypot(x, z); if (d < R && d > 0.01) { const low = target.y - world.heightAt(target.x, target.z) < 6; target.x = host.x + x / d * R; target.z = host.z + z / d * R; if (low) target.y = world.heightAt(target.x, target.z) + 0.6; } };
+export const standOff = (target, host, R, world) => { const x = target.x - host.x, z = target.z - host.z, d = Math.hypot(x, z); if (!host.prey && d < R && d > 0.01) { const low = target.y - world.heightAt(target.x, target.z) < 6; target.x = host.x + x / d * R; target.z = host.z + z / d * R; if (low) target.y = world.heightAt(target.x, target.z) + 0.6; } };
 // bagian yang sama untuk semua jurus sekelas Bijuudama: tahan untuk mengisi, bidikan, ledakan
 export function common(host, world, stage, code, T, { hue = GOLD, ready = () => host.gold && !host.ride } = {}) {
   const { scene, camera, heightAt, dust, weapons } = world, self = base(host, world, { code, ctrl: true }, T.go + T.done), v = () => new THREE.Vector3();
@@ -123,7 +124,7 @@ export function common(host, world, stage, code, T, { hue = GOLD, ready = () => 
     if (self.sunward) world.sun.hit();
     const ground = world.solid(target.x, target.z), low = target.y - ground < 5 * h, away = Math.hypot(target.x - host.x, target.z - host.z), R = Math.min(size * clamp(away / 120, 1, 4), Math.max(5 * h, away / 1.2)); // sasaran jauh: ledakannya dibesarkan supaya tetap menjulang
     boom = { age: 0, at: target.clone().setY(low ? ground + 0.28 * R : target.y), ground, low, R, due: 0, puff: 0 }; const a = world.audio(); a?.play('damaBumi', { volume: 1.7, wet: 0.3 }); if (hue !== TARE) a?.play('damaLedak', { volume: 1.8 }); a?.play('gemuruh', { volume: 1.2, rate: 0.75, wet: 0.5 });
-    world.shake(16); world.flash(0.35); world.blast?.(target.x, target.z, R * 2, 1.6);
+    world.shake(16); world.flash(0.35); world.blast?.(target.x, target.z, R * 2, 1.6, target.y);
     a?.play('nuclear', { volume: 2.2, rate: 0.85, wet: 0.5 }); a?.play('massive', { volume: 2, rate: 0.5, wet: 0.6 }); a?.play('bassDrop', { volume: 3, rate: 0.8, wet: 0.4 }); a?.play('massive', { volume: 1.6, rate: 0.8, delay: 0.55, wet: 0.6 });
     if (low && Math.abs(ground - heightAt(target.x, target.z)) < 1) { scar = SCARS.find(s => s.depth === 0) ?? SCARS.reduce((p, q) => p.heat < q.heat ? p : q); Object.assign(scar, { ax: target.x, az: target.z, bx: target.x, bz: target.z + 0.01, width: R * 1.3, depth: 0, heat: 0.7 }); }
     for (const b of weapons.barrels ?? []) if (!b.dead && !b.fuse && Math.hypot(b.x - target.x, b.z - target.z) < R * 2.2) b.fuse = rnd(0.05, 0.8);
@@ -133,7 +134,7 @@ export function common(host, world, stage, code, T, { hue = GOLD, ready = () => 
   self.updateBlast = (dt, time) => {
     if (!boom) return; const b = boom, t = b.age += dt, R = b.R; nova.update(b.at, R, t, time);
     if (scar) { scar.depth = Math.min(R * 0.2, scar.depth + dt * R * 0.16); scar.heat = Math.max(0, scar.heat - dt * 0.05); syncScars(); }
-    if (t > 0.2 && t < 3) { world.shake(6.5 - 1.6 * t); if ((b.due -= dt) <= 0) { b.due = 0.4; world.blast?.(b.at.x, b.at.z, R * (1.3 + 0.6 * t), 1.4); } }
+    if (t > 0.2 && t < 3) { world.shake(6.5 - 1.6 * t); if ((b.due -= dt) <= 0) { b.due = 0.4; world.blast?.(b.at.x, b.at.z, R * (1.3 + 0.6 * t), 1.4, b.at.y); } }
     if (b.low && t > 0.25 && t < 3 && (b.puff -= dt) <= 0) { b.puff = 0.09; wall(R * (0.8 + 0.3 * t), 20, R * rnd(0.12, 0.3), R * 0.085, 2.1); } // dinding debu bergulung keluar
     const s = world.screen, k = 1 - smoothstep(t, 2.2, 4.5); s.dim = Math.max(self.busy ? s.dim ?? 0 : 0, 0.6 * smoothstep(t, 0.05, 0.4) * k); s.chroma = 1.6 * Math.exp(-t * 1.6); s.vignette = 0.35 * k; // langit menggelap, siluet di depan cahaya
     if (t > 5.4) self.endBlast();

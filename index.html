@@ -5,59 +5,62 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Apocalypse</title>
 <link rel="icon" type="image/png" href="./assets/ui/favicon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700;1,900&display=swap">
 <link rel="apple-touch-icon" href="./assets/ui/favicon.png">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; }
-  body { background: #24164a; font: 14px system-ui, sans-serif; color: #fff; }
+  body { background: #24164a; font: 14px var(--font); color: #fff; }
   canvas { display: block; }
   body::after { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(transparent 55%, #1a062899); }
   /* ---- tema UI (referensi: menu karakter game gacha): abu-abu terang, garis tipis, aksen merah, panel bersudut ---- */
   [hidden] { display: none !important; }
-  :root { --ink: #232326; --paper: #ececee; --line: #c9c9ce; --red: #c8322a; }
+  /* huruf ramping tebal miring ala HUD Jump Force */
+  :root { --font: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; --ink: #232326; --paper: #ececee; --line: #c9c9ce; --red: #c8322a; }
   .screen { position: fixed; inset: 0; z-index: 10; color: var(--ink); background:
       repeating-linear-gradient(115deg, transparent 0 46px, #0000000a 46px 47px), linear-gradient(160deg, #f4f4f6, #dcdce0); overflow: hidden; }
   .screen::before { content: ''; position: absolute; inset: 0; background: conic-gradient(from 200deg at 70% 40%, transparent 0 20deg, #ffffff99 20deg 24deg, transparent 24deg 70deg, #ffffff77 70deg 72deg, transparent 72deg); pointer-events: none; }
   #load { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
   #load { color: #e8eaed; background: #07090c url(./assets/ui/load.webp) center / cover; } #load::before { display: none; }
-  #load img { width: min(640px, 86vw); }
+  #load img { max-width: min(640px, 86vw); max-height: 52vh; }
   #load .bar { width: min(420px, 70vw); height: 4px; background: #ffffff2e; position: relative; }
   #load .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--red); transition: width .4s; }
-  #load p { margin: 0; font: 600 12px system-ui, sans-serif; letter-spacing: .25em; text-transform: uppercase; color: #c3c8ce; }
+  #load p { margin: 0; font: 600 12px var(--font); letter-spacing: .25em; text-transform: uppercase; color: #c3c8ce; }
   #load .tag, #select .tag { position: absolute; font: 600 10px ui-monospace, monospace; letter-spacing: .3em; color: #9a9aa2; }
   #load .tag { color: #8b929a; }
-  #select { background: linear-gradient(160deg, #f4f4f6ea, #dcdce0ea), url(./assets/ui/key.webp) center / cover; }
+  #select { overflow-y: auto; background: linear-gradient(160deg, #f4f4f6ea, #dcdce0ea), url(./assets/ui/key.webp) center / cover; }
   #load .tag.a { left: 24px; top: 20px; } #load .tag.b { right: 24px; bottom: 20px; }
   /* ---- memuat karakter: menu menggelap, potret kartu dan bilah merah ---- */
-  #enter { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; align-content: center; gap: 18px; padding: 24px; color: #f2f2f4; background: #101013d9; backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); opacity: 0; transition: opacity .22s; }
+  #enter { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; align-content: safe center; gap: clamp(8px, 2.6vh, 18px); overflow-y: auto; text-align: center; padding: max(14px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); color: #f2f2f4; background: #101013d9; backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); opacity: 0; transition: opacity .22s; }
   #enter.on { opacity: 1; }
   #enter::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, transparent 0 46px, #ffffff08 46px 47px); pointer-events: none; }
-  #enter .art { position: relative; width: min(210px, 46vw); aspect-ratio: 7 / 10; overflow: hidden; background: #1a1512 url(./assets/ui/card-bg.webp) center / cover; outline: 3px solid var(--red); outline-offset: 3px; }
+  #enter .art { position: relative; flex: none; height: min(300px, 42vh, 64vw); aspect-ratio: 7 / 10; overflow: hidden; background: #1a1512 url(./assets/ui/card-bg.webp) center / cover; outline: 3px solid var(--red); outline-offset: 3px; }
   #enter .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; transform: var(--fit, none); transform-origin: var(--fo, 50% 100%); }
-  #enter h2 { margin: 6px 0 0; font: 700 22px system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
-  #enter .row { display: flex; justify-content: space-between; width: min(420px, 78vw); font: 600 12px system-ui, sans-serif; letter-spacing: .14em; color: #b9b9c2; } #enter .row b { color: #fff; font-variant-numeric: tabular-nums; }
-  #enter .bar { position: relative; width: min(420px, 78vw); height: 6px; margin-top: -8px; background: #ffffff24; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% 50%, calc(100% - 6px) 100%, 0 100%); }
+  #enter h2 { margin: 6px 0 0; font: 700 22px var(--font); letter-spacing: .12em; text-transform: uppercase; }
+  #enter .row { display: flex; justify-content: space-between; gap: 14px; text-align: left; width: min(420px, 78vw); font: 600 12px var(--font); letter-spacing: .14em; color: #b9b9c2; } #enter .row b { color: #fff; font-variant-numeric: tabular-nums; }
+  #enter .bar { position: relative; width: min(420px, 78vw); height: 6px; background: #ffffff24; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% 50%, calc(100% - 6px) 100%, 0 100%); }
   #enter .bar i { position: absolute; inset: 0; background: var(--red); transform: scaleX(0); transform-origin: 0 50%; transition: transform .45s cubic-bezier(.3, .7, .3, 1); }
   #enter .bar i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #ffffff70, transparent); animation: sheen 1.2s linear infinite; }
   @keyframes sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
   @media (prefers-reduced-motion: reduce) { #enter .bar i::after { animation: none; opacity: 0; } }
   #select header { position: relative; display: flex; align-items: center; gap: 10px; padding: 14px 18px; }
-  #toMode { margin: 0 -4px 0 -10px; padding: 0 10px; height: 34px; border: 0; background: none; color: inherit; font: 400 22px system-ui, sans-serif; cursor: pointer; }
-  #select header h1, #back { display: flex; align-items: center; gap: 10px; margin: 0; height: 34px; padding: 0 18px 0 10px; background: #2b2b2e; color: #fff; font: 700 15px system-ui, sans-serif; letter-spacing: .1em; clip-path: polygon(0 0, 100% 0, 100% 70%, calc(100% - 10px) 100%, 0 100%); }
+  #toMode { margin: 0 -4px 0 -10px; padding: 0 10px; height: 34px; border: 0; background: none; color: inherit; font: 400 22px var(--font); cursor: pointer; }
+  #select header h1, #back { display: flex; align-items: center; gap: 10px; margin: 0; height: 34px; padding: 0 18px 0 10px; background: #2b2b2e; color: #fff; font: 700 15px var(--font); letter-spacing: .1em; clip-path: polygon(0 0, 100% 0, 100% 70%, calc(100% - 10px) 100%, 0 100%); }
   #select header h1 b, #back b { font-size: 22px; font-weight: 400; }
   #select .ico { width: 34px; height: 34px; border: 0; background: #2b2b2e; color: #fff; font-size: 16px; }
   #select .right { margin-left: auto; display: flex; gap: 12px; }
   #select .maps { display: flex; gap: 2px; margin-left: 10px; padding: 3px; background: #0001; border-radius: 999px; }
-  #select .maps .lbl { align-self: center; padding: 0 8px 0 10px; font: 700 10px system-ui, sans-serif; letter-spacing: .18em; color: #8a8a92; }
-  #select .maps button { height: 28px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: #55555c; font: 600 12px system-ui, sans-serif; letter-spacing: .06em; cursor: pointer; transition: background .15s, color .15s; }
+  #select .maps .lbl { align-self: center; padding: 0 8px 0 10px; font: 700 10px var(--font); letter-spacing: .18em; color: #8a8a92; }
+  #select .maps button { height: 28px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: #55555c; font: 600 12px var(--font); letter-spacing: .06em; cursor: pointer; transition: background .15s, color .15s; }
   #select .maps button[aria-pressed=true] { background: #2b2b2e; color: #fff; }
-  #select .right button { height: 34px; padding: 0 22px; border: 0; background: #2b2b2e; color: #fff; font: 600 14px system-ui, sans-serif; letter-spacing: .1em; cursor: pointer; }
+  #select .right button { height: 34px; padding: 0 22px; border: 0; background: #2b2b2e; color: #fff; font: 600 14px var(--font); letter-spacing: .1em; cursor: pointer; }
   #select .right button.red { background: var(--red); }
   #select .right button:hover, #select .ico:hover { filter: brightness(1.25); }
   #select .logo { position: absolute; left: 50%; top: 6px; width: 46px; transform: translateX(-50%); pointer-events: none; }
   #select .sub { position: relative; display: flex; align-items: flex-end; margin: 4px 7vw 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-  #select .sub span { font: 13px system-ui, sans-serif; } #select .sub b { font-size: 26px; margin: 0 4px 0 6px; } #select .sub small { color: #888; }
+  #select .sub span { font: 13px var(--font); } #select .sub b { font-size: 26px; margin: 0 4px 0 6px; } #select .sub small { color: #888; }
   #select nav { margin-left: auto; display: flex; gap: 28px; }
-  #select nav button { border: 0; background: none; padding: 4px 2px 8px; font: 600 15px system-ui, sans-serif; color: #9b9ba2; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -7px; }
+  #select nav button { border: 0; background: none; padding: 4px 2px 8px; font: 600 15px var(--font); color: #9b9ba2; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -7px; }
   #select nav button[aria-pressed=true] { color: var(--ink); border-color: var(--red); }
   #select .cards { position: relative; display: grid; grid-template-columns: repeat(auto-fit, 210px); gap: 30px 28px; justify-content: center; padding: 6vh 5vw; }
   .card { position: relative; width: 210px; height: 300px; padding: 0; border: 1px solid #d6d6da; background: #fff; box-shadow: 0 4px 10px #0002; cursor: pointer; overflow: hidden; text-align: left; transition: transform .15s, box-shadow .15s; }
@@ -65,46 +68,47 @@
   .card[aria-pressed=true] { outline: 3px solid var(--red); outline-offset: 2px; }
   .card { background: #1a1512 url(./assets/ui/card-bg.webp) center / cover; } /* sela di atas gambar yang digeser turun menyatu dengan pita atas gambar */
   .card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; transform: var(--fit, none); transform-origin: var(--fo, 50% 100%); }
-  .card .band { position: absolute; left: 0; right: 0; top: 35%; height: 22px; display: none; align-items: center; justify-content: center; background: #2b2b2ecc; color: #fff; font: 600 12px system-ui, sans-serif; letter-spacing: .2em; }
+  .card .band { position: absolute; left: 0; right: 0; top: 35%; height: 22px; display: none; align-items: center; justify-content: center; background: #2b2b2ecc; color: #fff; font: 600 12px var(--font); letter-spacing: .2em; }
   .card[aria-pressed=true] .band { display: flex; }
   .card .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; padding: 6px 8px; background: linear-gradient(transparent, #fffffff2 35%); }
-  .card .name { position: absolute; left: 8px; right: 8px; bottom: 22px; font: 700 14px system-ui, sans-serif; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* tidak menabrak tulisan LEVEL */
-  .card .plus { position: absolute; left: 8px; bottom: 40px; padding: 0 4px; background: #2b2b2e; color: #fff; font: 600 10px system-ui, sans-serif; }
-  .card .lv { position: absolute; right: 8px; bottom: 8px; font: 300 34px/1 system-ui, sans-serif; color: var(--ink); }
-  .card .lv::before { content: 'LEVEL'; position: absolute; right: 100%; top: 2px; margin-right: 4px; font: 700 8px system-ui, sans-serif; }
+  .card .name { position: absolute; left: 8px; right: 8px; bottom: 22px; font: 700 14px var(--font); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* tidak menabrak tulisan LEVEL */
+  .card .plus { position: absolute; left: 8px; bottom: 40px; padding: 0 4px; background: #2b2b2e; color: #fff; font: 600 10px var(--font); }
+  .card .lv { position: absolute; right: 8px; bottom: 8px; font: 300 34px/1 var(--font); color: var(--ink); }
+  .card .lv::before { content: 'LEVEL'; position: absolute; right: 100%; top: 2px; margin-right: 4px; font: 700 8px var(--font); }
   .card .stars { position: absolute; left: 8px; bottom: 9px; font-size: 8px; letter-spacing: 1px; color: var(--ink); }
   .card .meter { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
-  #select .hint { position: relative; padding: 0 5vw 20px; text-align: center; font: 600 11px system-ui, sans-serif; letter-spacing: .2em; color: #8a8a92; }
+  #select .points { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; min-height: 18px; padding: 12px 5vw 0; font: 13px var(--font); color: #55555c; } #select .points b { color: var(--ink); }
+  #select .hint { position: relative; padding: 0 5vw 20px; text-align: center; font: 600 11px var(--font); letter-spacing: .2em; color: #8a8a92; }
   /* ---- pilih mode: dua panel besar, lalu formulir ruangan ---- */
   #mode { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: clamp(12px, 3vh, 30px); padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); color: #f2f2f4; background: linear-gradient(#0b0d11cc, #0b0d11f2), url(./assets/ui/load.webp) center / cover; overflow-y: auto; }
   #mode::before { display: none; }
   #mode > * { flex: none; position: relative; }
   #mode img.logo { width: min(420px, 62vw, 80vh); }
-  #mode h2 { margin: 0; font: 700 13px system-ui, sans-serif; letter-spacing: .28em; text-transform: uppercase; color: #c3c8ce; text-align: center; }
+  #mode h2 { margin: 0; font: 700 13px var(--font); letter-spacing: .28em; text-transform: uppercase; color: #c3c8ce; text-align: center; }
   #mode .pick { display: grid; grid-template-columns: repeat(2, minmax(0, 340px)); gap: clamp(12px, 2.4vw, 28px); width: 100%; justify-content: center; }
   #mode .pick[hidden], #mode .rooms[hidden] { display: none !important; }
   #mode .pick button { position: relative; height: clamp(150px, 40vh, 340px); padding: 0; border: 1px solid #ffffff38; background: #15171c center / cover; color: #fff; text-align: left; cursor: pointer; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%); transition: transform .15s, border-color .15s; }
   #mode .pick button::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 20%, #0b0d11f0 82%); }
   #mode .pick button > i { position: absolute; inset: 0; background: center 30% / cover; } #mode .pick button > i + i { left: 50%; clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%); }
   #mode .pick .duo > i:first-child { right: 44%; }
-  #mode .pick span { position: absolute; z-index: 1; left: 18px; right: 18px; bottom: 16px; font: 13px/1.45 system-ui, sans-serif; color: #d5d8dd; } #mode .pick b { display: block; font: 800 clamp(17px, 2.6vw, 26px)/1.2 system-ui, sans-serif; letter-spacing: .06em; color: #fff; }
+  #mode .pick span { position: absolute; z-index: 1; left: 18px; right: 18px; bottom: 16px; font: 13px/1.45 var(--font); color: #d5d8dd; } #mode .pick b { display: block; font: 800 clamp(17px, 2.6vw, 26px)/1.2 var(--font); letter-spacing: .06em; color: #fff; }
   #mode .pick button:hover { transform: translateY(-3px); } #mode button:focus-visible, #mode input:focus-visible, #select button:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
   #mode .pick button:hover, #mode .pick button:focus-visible { border-color: var(--red); }
   #mode .rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 320px)); gap: 14px; justify-content: center; width: 100%; }
-  #mode .rooms form { display: flex; flex-direction: column; gap: 12px; padding: 20px; background: #15171ce6; border: 1px solid #ffffff2e; } #mode .rooms p { margin: 0; font: 13px/1.5 system-ui, sans-serif; color: #c3c8ce; } #mode .rooms b { font: 700 17px system-ui, sans-serif; color: #fff; }
+  #mode .rooms form { display: flex; flex-direction: column; gap: 12px; padding: 20px; background: #15171ce6; border: 1px solid #ffffff2e; } #mode .rooms p { margin: 0; font: 13px/1.5 var(--font); color: #c3c8ce; } #mode .rooms b { font: 700 17px var(--font); color: #fff; }
   #mode .rooms form > button { margin-top: auto; } #mode .rooms [hidden] { display: none; }
-  #mode .check { display: flex; align-items: center; gap: 10px; min-height: 32px; font: 600 14px system-ui, sans-serif; color: #fff; cursor: pointer; } #mode .rooms .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--red); }
+  #mode .check { display: flex; align-items: center; gap: 10px; min-height: 32px; font: 600 14px var(--font); color: #fff; cursor: pointer; } #mode .rooms .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--red); }
   #roomList { display: flex; flex-direction: column; gap: 6px; max-height: 176px; margin: 0; padding: 0; overflow-y: auto; list-style: none; } #roomList:empty { display: none; }
   #mode #roomList button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0 12px; background: #2b2b2e; font-weight: 500; letter-spacing: 0; text-align: left; } #mode #roomList b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 700 15px ui-monospace, monospace; letter-spacing: .12em; } #roomList span { margin-left: auto; white-space: nowrap; font-size: 12px; color: #c3c8ce; }
   #mode #roomList button[aria-pressed=true] { background: var(--red); } #roomList button[aria-pressed=true] span { color: #fff; }
   #mode .rooms input:not([type=checkbox]) { width: 100%; box-sizing: border-box; height: 46px; border: 1px solid #ffffff50; background: #0b0d11; color: #fff; font: 700 20px ui-monospace, monospace; letter-spacing: .3em; text-align: center; text-transform: uppercase; } #mode .rooms input::placeholder { color: #8b929a; letter-spacing: .1em; font-size: 14px; text-transform: none; }
-  #mode .rooms input.pass { font: 600 16px system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+  #mode .rooms input.pass { font: 600 16px var(--font); letter-spacing: 0; text-transform: none; }
   @media (max-width: 560px) { #mode .rooms { grid-template-columns: minmax(0, 360px); } }
-  #mode .rooms button, #mode .back { height: 46px; border: 0; background: var(--red); color: #fff; font: 700 14px system-ui, sans-serif; letter-spacing: .08em; cursor: pointer; } #mode .rooms button:hover { filter: brightness(1.15); }
-  #mode .rooms .back { grid-column: 1 / -1; background: none; border: 1px solid #ffffff40; } #mode .err { grid-column: 1 / -1; margin: 0; min-height: 18px; text-align: center; font: 600 13px system-ui, sans-serif; color: #ff9a8a; }
+  #mode .rooms button, #mode .back { height: 46px; border: 0; background: var(--red); color: #fff; font: 700 14px var(--font); letter-spacing: .08em; cursor: pointer; } #mode .rooms button:hover { filter: brightness(1.15); }
+  #mode .rooms .back { grid-column: 1 / -1; background: none; border: 1px solid #ffffff40; } #mode .err { grid-column: 1 / -1; margin: 0; min-height: 18px; text-align: center; font: 600 13px var(--font); color: #ff9a8a; }
   /* ruangan multiplayer di menu karakter */
-  #room { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 7vw 8px; padding: 8px 14px; background: #2b2b2e; color: #fff; font: 13px system-ui, sans-serif; border-left: 4px solid var(--red); } #room b { font: 700 18px ui-monospace, monospace; letter-spacing: .2em; } #room span { flex: 1 1 160px; color: #d5d8dd; } #room.on span { color: #8ff0b4; }
-  #room button { height: 32px; padding: 0 14px; border: 1px solid #ffffff50; background: none; color: #fff; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+  #room { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 7vw 8px; padding: 8px 14px; background: #2b2b2e; color: #fff; font: 13px var(--font); border-left: 4px solid var(--red); } #room b { font: 700 18px ui-monospace, monospace; letter-spacing: .2em; } #room span { flex: 1 1 160px; color: #d5d8dd; } #room.on span { color: #8ff0b4; }
+  #room button { height: 32px; padding: 0 14px; border: 1px solid #ffffff50; background: none; color: #fff; font: 600 12px var(--font); cursor: pointer; }
   #deploy:disabled { opacity: .45; cursor: default; } #select .maps button:disabled { cursor: default; } #select .maps button:disabled:not([aria-pressed=true]) { opacity: .4; }
   /* ---- UI di dalam game, gaya yang sama ---- */
   #back { position: fixed; z-index: 2; left: 12px; top: 12px; border: 0; cursor: pointer; }
@@ -124,15 +128,16 @@
   #swap, #jaeger { display: none !important; } /* ganti karakter hanya lewat menu karakter */
   #skills { position: fixed; z-index: 2; left: 12px; top: 42%; display: none; flex-direction: column; gap: 6px; pointer-events: none; }
   #skills.on { display: flex; }
-  #skills div { display: flex; align-items: center; gap: 10px; width: 215px; padding: 5px 10px; color: #fff; font: 600 15px system-ui, sans-serif; letter-spacing: .03em; text-shadow: 0 1px 2px #000; background: linear-gradient(90deg, #000000b0, #00000055 70%, transparent); border-bottom: 1px solid #ffffff55; }
+  #skills div { display: flex; align-items: center; gap: 10px; width: 215px; padding: 5px 10px; color: #fff; font: 600 15px var(--font); letter-spacing: .03em; text-shadow: 0 1px 2px #000; background: linear-gradient(90deg, #000000b0, #00000055 70%, transparent); border-bottom: 1px solid #ffffff55; }
   #skills b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 13px; }
   #skills b.key { width: auto; padding: 0 9px; border-radius: 11px; background: #6b7280; font-size: 11px; }
   #skills { opacity: .45; transition: opacity .12s; } #skills.armed { opacity: 1; } #skills.armed div { border-bottom-color: #fff; }
-  #skills small { padding: 0 10px; color: #fff; font: 600 11px system-ui, sans-serif; letter-spacing: .05em; text-shadow: 0 1px 2px #000; }
+  #skills small { padding: 0 10px; color: #fff; font: 600 11px var(--font); letter-spacing: .05em; text-shadow: 0 1px 2px #000; }
+  @media (max-height: 640px) { #skills { top: auto; bottom: 10px; gap: 3px; } #skills div { padding: 3px 10px; font-size: 14px; } } /* jendela pendek: daftar skill tidak terpotong di bawah */
   #swap { position: fixed; right: 150px; top: 12px; z-index: 1; padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; }
   #flash { position: fixed; inset: 0; background: #fff6e0; opacity: 0; pointer-events: none; }
   #disasters { position: fixed; right: 12px; top: 52px; z-index: 1; display: flex; flex-direction: column; gap: 6px; }
-  #disasters button { min-width: 150px; padding: 7px 14px; border: 0; border-left: 3px solid transparent; background: #f2f2f4e0; color: var(--ink); font: 600 13px system-ui, sans-serif; text-align: left; cursor: pointer; box-shadow: 0 2px 6px #0003; }
+  #disasters button { min-width: 150px; padding: 7px 14px; border: 0; border-left: 3px solid transparent; background: #f2f2f4e0; color: var(--ink); font: 600 13px var(--font); text-align: left; cursor: pointer; box-shadow: 0 2px 6px #0003; }
   #disasters button:hover { border-left-color: var(--red); }
   #disasters button[aria-pressed='true'] { background: var(--red); color: #fff; }
   #disasters button.busy::after { content: ' · memuat…'; opacity: .7; }
@@ -140,19 +145,20 @@
   #jaeger[aria-pressed=true] { background: #c0301f; }
   #jaeger.busy { opacity: .6; }
   #jfly { display: none; }
-  #mute { position: fixed; right: 12px; top: 12px; z-index: 1; height: 32px; padding: 0 16px; border: 0; background: #2b2b2e; color: #fff; font: 600 13px system-ui, sans-serif; letter-spacing: .05em; cursor: pointer; }
+  #mute { position: fixed; right: 12px; top: 12px; z-index: 1; height: 32px; padding: 0 16px; border: 0; background: #2b2b2e; color: #fff; font: 600 13px var(--font); letter-spacing: .05em; cursor: pointer; }
   canvas { touch-action: none; cursor: none; }
   .space #aim, .space #charge { display: none; }
-  #charge { position: fixed; left: 12px; top: 58px; z-index: 2; width: clamp(120px, 25vw - 30px, 290px); pointer-events: none; opacity: 0; transition: opacity .2s; font: 15px Impact, 'Arial Narrow Bold', system-ui, sans-serif; letter-spacing: .05em; color: #fff; text-shadow: 0 1px 3px #000c; }
-  #charge b { display: flex; justify-content: space-between; align-items: baseline; font-weight: 400; }
+  #charge { position: fixed; left: 12px; top: 58px; z-index: 2; width: clamp(120px, 25vw - 30px, 290px); pointer-events: none; opacity: 0; transition: opacity .2s; font: 15px var(--font); letter-spacing: .05em; color: #fff; text-shadow: 0 1px 3px #000c; }
   /* multiplayer: bar mana masuk ke papan nama sendiri, bencana dimatikan */
-  #vs #charge { position: static; width: 100%; font-size: 12px; } #vs #charge .bar { height: 8px; margin: 1px 0 0; width: 70%; }
+  #vs #charge { position: static; width: auto; }
   body.vs #disasters, body.vs #menu, body.vs #jfly [data-code="KeyG"] { display: none; }
   #charge.on { opacity: 1; }
-  #charge .bar { height: 14px; margin-top: 2px; border: 2px solid #fff; background: #0009; transform: skewX(-18deg); overflow: hidden; }
-  #charge i { display: block; height: 100%; width: 100%; background: linear-gradient(#7fc4ff, #2b7bd8); }
-  #charge.poor .bar { border-color: #ff4a3a; animation: poor .35s 2; }
-  @keyframes poor { 30% { transform: skewX(-18deg) translateX(-5px); } 70% { transform: skewX(-18deg) translateX(5px); } }
+  /* mana: lima ruas miring */
+  .mana { position: relative; height: 10px; background: #0b0d11d9; transform: skewX(-24deg); box-shadow: 0 0 0 1px #ffffff59; overflow: hidden; }
+  .mana i { position: absolute; inset: 0 auto 0 0; width: 100%; background: linear-gradient(#b8f1ff, #35b6ff 45%, #1267e0); box-shadow: 0 0 10px #35b6ff; }
+  .mana::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(20% - 3px), #0b0d11 calc(20% - 3px) 20%); }
+  #charge.poor .bar { box-shadow: 0 0 0 2px #ff4a3a; animation: poor .35s 2; }
+  @keyframes poor { 30% { transform: skewX(-24deg) translateX(-5px); } 70% { transform: skewX(-24deg) translateX(5px); } }
   #skills div.poor { opacity: .45; }
   #rewind { display: none; position: fixed; left: 0; right: 0; bottom: 14%; text-align: center; font-size: 20px; letter-spacing: .2em; text-transform: uppercase; text-shadow: 0 0 12px #6cf, 0 0 3px #000; pointer-events: none; }
   .rewind #rewind { display: block; }
@@ -174,7 +180,6 @@
     #back { left: calc(60px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); height: 40px; }
     #select .cards { grid-template-columns: repeat(auto-fill, 140px); gap: 16px; padding: 16px; } .card { width: 140px; height: 200px; } #select .logo { display: none; }
     #charge { top: calc(64px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); width: min(200px, 50vw); }
-    #charge .bar { height: 10px; }
     #skills.on { display: none; } /* di HP skill punya tombol sendiri */
     #touch { display: contents; }
     .pad { position: fixed; z-index: 1; bottom: calc(14px + env(safe-area-inset-bottom)); touch-action: none; opacity: .5; transition: opacity .15s; }
@@ -196,8 +201,8 @@
     #jfly .sk.five { grid-column: 1 / -1; background: radial-gradient(circle at 35% 30%, #ffc08a, #d9541e 55%, #6e2207); }
     body.jag #jfly:has(.four:not([hidden])) .three { grid-column: auto; } /* empat skill: dua baris berisi dua */
     #jfly .sk[hidden] { display: none; }
-    #jfly .sk b { font: 800 22px/1 system-ui, sans-serif; }
-    #jfly .sk span { max-width: 64px; font: 700 9px/1.1 system-ui, sans-serif; letter-spacing: .03em; text-align: center; text-transform: uppercase; }
+    #jfly .sk b { font: 800 22px/1 var(--font); }
+    #jfly .sk span { max-width: 64px; font: 700 9px/1.1 var(--font); letter-spacing: .03em; text-align: center; text-transform: uppercase; }
     #jfly .sk:active { transform: scale(.9); filter: brightness(1.35); background-color: transparent; }
     #jfly .sk::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid transparent; }
     #jfly .sk:active::after { border-color: #fff8; animation: ring .5s ease-out infinite; }
@@ -211,12 +216,14 @@
       #jfly .sk { width: 56px; height: 56px; } #jfly .sk.three, #jfly .sk.five { grid-column: auto; } #jfly .sk b { font-size: 16px; } #jfly .sk span { max-width: 50px; font-size: 7.5px; } #jfly .mini { width: 58px; font-size: 11px; } #jfly .mini.mj { font-size: 9px; }
     }
     body.busy #jfly .sk:not(:active) { filter: grayscale(.6) brightness(.8); }
-    #fly button, #jfly button, #extra button { min-width: 64px; height: 48px; border: 1px solid #fff; border-radius: 24px; background: #0004; color: #fff; font: 600 13px system-ui, sans-serif; touch-action: none; }
+    #fly button, #jfly button, #extra button { min-width: 64px; height: 48px; border: 1px solid #fff; border-radius: 24px; background: #0004; color: #fff; font: 600 13px var(--font); touch-action: none; }
     #fly button:active, #jfly button:active, #extra button:active { background: #b3261acc; }
     #extra { position: fixed; z-index: 1; right: calc(14px + env(safe-area-inset-right)); bottom: calc(146px + env(safe-area-inset-bottom)); display: flex; gap: 6px; opacity: .6; }
     #extra button { min-width: 0; padding: 0 12px; height: 38px; font-size: 12px; }
     body:not(.pilot):not(.jag) #stickR, body.pilot #fly, body.jag #fly, body:not(.pilot) #extra, body.space #touch { display: none; }
   }
+  /* judul dan nama: miring tebal */
+  #select header h1, #select .right button, #back, #enter h2, #mode .pick b, #mode .rooms form > b, .card .name, .card .lv, #skills div { font-style: italic; font-weight: 700; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -261,7 +268,8 @@
 <div id="room" hidden><b></b><span role="status"></span><button type="button">Salin tautan</button></div>
 <div class="sub"><span>Dimiliki<b>5</b><small>/5</small></span><nav aria-label="Filter karakter">
 <button type="button" data-f="all" aria-pressed="true">▦ Semua</button><button type="button" data-f="land" aria-pressed="false">Darat</button><button type="button" data-f="air" aria-pressed="false">Udara</button><button type="button" data-f="mecha" aria-pressed="false">Mecha</button></nav></div>
-<div class="cards"></div>
+<div class="points" aria-live="polite"></div>
+  <div class="cards"></div>
 <div class="hint">KLIK KARTU UNTUK MEMILIH · KLIK DUA KALI ATAU ENTER UNTUK MULAI</div>
 </div>
 <div id="enter" hidden role="status" aria-live="polite"><div class="art"><img alt=""></div><h2></h2><div class="row"><span></span><b>0%</b></div><div class="bar"><i></i></div></div>
@@ -276,7 +284,7 @@
 <button type="button" data-d="abhaya" aria-pressed="false">6 · Abhaya Mudra</button>
 </div>
 <button id="mute" type="button" aria-pressed="false">Suara (M)</button>
-<div id="charge" aria-hidden="true"><b>MANA</b><div class="bar"><i></i></div></div>
+<div id="charge" aria-hidden="true"><div class="bar mana"><i></i></div></div>
 <div id="aim" aria-hidden="true"></div>
 <div id="flash" aria-hidden="true"></div>
 <div id="rewind" role="status">⏪ Waktu diputar mundur</div>
@@ -340,7 +348,9 @@ import { makeCharge } from './charge.js';
 import { joinRoom, openLobby } from './net.js';
 import { packKeys } from './netstate.js';
 import { makeVersus } from './versus.js';
+import { ballGap, cast, deal, fall, lineGap, LIGHT, makeVital, CLASHES, makeClash, flip, edge, damageOf, POINTS, starsOf, totalOf } from './pvp.js';
 import { makeSuperDash } from './superdash.js';
+import { makeClashPose, makeClashScene } from './clash.js';
 import { loadBiju } from './biju.js';
 import { loadKurama } from './kurama.js';
 import { makeApocalypse } from './apocalypse.js';
@@ -432,7 +442,7 @@ const weapons = makeWeapons({ scene, heightAt: solidHeight, dust, launchSound: (
   audio?.boom(distance);
   shock = Math.min(1.2, shock + power * 14 / (10 + distance));
   if (car && Math.hypot(car.x - at.x, car.z - at.z) < 9) sway.pitchV += 1.5; // bodi terhentak
-}, onNuke: at => {
+}, targets: () => foesNow(), onHit: at => harm(cast(LIGHT.rocket), f => ballGap(f, at.x, at.y, at.z), 9, 1, 'special'), onNuke: at => {
   audio?.play('nuclear', { volume: 1.2, wet: 0.3 }); // suara ledakan nuklir ditambah di atas suara yang sudah ada
   detonateNuke(at);
 }, onSun: () => skyBody().hit() });
@@ -456,7 +466,7 @@ let lastFlash = -9, stormLeft = 0, stormDue = 0;
 const RED = new THREE.Color(0xff3a14);
 const STEEL = new THREE.Color(0x7f93b8);
 let nuke = nukes[0], nukeRequested = false, wide = 0, nova = 0, vast = 0; // nuke = yang terakhir meledak
-addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat) nukeRequested = true; }); // ditahan = beruntun
+addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !multi) nukeRequested = true; }); // ditahan = beruntun
 // selalu di scene (intensitas 0) supaya shader tidak dikompilasi ulang saat meledak
 const apocalypse = makeApocalypse({ scene, heightAt, weapons });
 const blast = new THREE.PointLight(0xff8a40, 0, 1500, 1);
@@ -559,16 +569,88 @@ const abhaya = makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, preloa
 } });
 // layanan dunia untuk skill karakter (skill.js): efek layar, guncangan, kilat
 const screenState = { chroma: 0, vignette: 0, lines: 0, center: new THREE.Vector2(0.5, 0.5), wave: new THREE.Vector4() };
+const wreckCity = (x, z, r, power) => { if (mapId === 'city') city.damage(x, z, r, power); }, wreckLine = (...a) => { if (mapId === 'city') city.damageLine(...a); };
+// ---- PvP: yang kena dihitung di layar penyerang, di posisi lawan yang ia lihat (aturan di pvp.js) ----
+const vital = makeVital(), foesNow = () => multi && net && jaeger?.active ? net.targets() : [];
+let stomp = null, stompAt = -9;
+const caster = () => { // ledakan milik skill yang sedang berjalan; di luar itu hanya langkah dan cakaran Kurama
+  const s = jaeger?.skill?.turn; if (s) return s.cast;
+  if (!jaeger?.ride) return null;
+  if (time - stompAt > 0.6 || time < stompAt) { stomp = cast(LIGHT.stomp); stompAt = time; } return stomp;
+};
+const harm = (c, gap, R, power = 1, type = kindOf()) => {
+  if (!c || vital.phase !== 'play' || bout) return;
+  for (const f of foesNow()) {
+    const k = fall(gap(f) - f.tall / 2, R); if (!k) continue; if (tryClash(f)) return; // jurusnya bertemu jurus lawan: adu, bukan kena
+    const dmg = deal(c, f.peer, k * Math.sqrt(Math.max(1, power / 1.6)) * edge(jaeger.id, net.foe(f.peer)?.state.id, type)); if (dmg) net.hit(f.peer, { cast: c.id, dmg, x: jaeger.x, z: jaeger.z }); }
+};
+const punch = j => setTimeout(() => { // pukulan combo kena sesaat sesudah diayun, hanya yang di depan
+  if (jaeger !== j || !j.active || j.mode === 'rag') return;
+  const reach = tallOf(j.id) * 1.3, fx = Math.sin(j.heading), fz = Math.cos(j.heading);
+  harm(cast(LIGHT.punch), f => (f.x - j.x) * fx + (f.z - j.z) * fz < -0.2 * f.tall ? Infinity : ballGap(f, j.x, j.y + tallOf(j.id) / 2, j.z) - reach, 1, 1, 'strike');
+}, 160);
+const kindOf = () => { const s = jaeger.skill?.active?.clash?.(), k = CLASHES[s]?.kind; return k === 'disc' ? 'slash' : k === 'bolt' || jaeger.hammer ? 'strike' : 'special'; }; // jenis tahanan yang dipakai lawan
+// ---- adu jurus: jurus pemain ini dan lawan sama-sama lepas dan saling mengarah (aturan di pvp.js, gambar di clash.js) ----
+let bout = null; // { peer, me, foe, c: makeClash, ending }
+const poseOf = j => j?.skill?.list.find(s => s.key.code === 'Clash'), toward = (from, to, aim) => { P.copy(to).sub(from); W.copy(aim).sub(from); return P.angleTo(W) < 0.45; };
+const tryClash = f => {
+  const mine = jaeger.skill?.active?.clash?.(), foe = net.foe(f.peer), theirs = foe?.state.clash; if (!mine || !theirs || bout) return false;
+  const tx = new THREE.Vector3(foe.state.tx, foe.state.ty, foe.state.tz), at = new THREE.Vector3(f.x, f.y, f.z);
+  if (!(jaeger.prey && lockId === f.peer || toward(jaeger.focus, at, jaeger.target)) || !(foe.state.lock || toward(at, jaeger.focus, tx))) return false;
+  if (!startBout(f.peer, mine, theirs)) return false; net.clash(f.peer, { what: 'start', me: mine, you: theirs }); return true;
+};
+const startBout = (peer, me, theirs) => {
+  const foe = net?.foe(peer); if (!foe || bout || !jaeger?.active || vital.phase !== 'play' || (jaeger.mode !== 'stand' && jaeger.mode !== 'fly')) return false;
+  for (const j of [jaeger, foe.model]) if (j) { j.skill.active?.cancel?.(); j.rush = null; poseOf(j)?.enterClash(CLASHES[j === jaeger ? me : theirs].kind); }
+  bout = { peer, me, foe: theirs, c: makeClash(me, theirs), ending: null }; clashScene.start(CLASHES[me], CLASHES[theirs]); versus.clash(true, CLASHES[me].name, CLASHES[theirs].name); return true;
+};
+const endBout = () => { if (!bout) return; const foe = net?.foe(bout.peer); bout = null; clashScene.stop(); versus.clash(false); poseOf(jaeger)?.leaveClash(); poseOf(foe?.model)?.leaveClash(); };
+const settleBout = result => { // pemenang yang mengirim kerusakan, tepat saat jurusnya sampai
+  if (!bout || bout.ending) return; bout.ending = result; const { peer, me } = bout, c = cast(1), id = net.foe(peer)?.state.id; versus.clash(false); document.body.classList.add('clashing'); // tombol skill tetap tersembunyi sampai adegannya selesai
+ 
+  clashScene.finish(result, () => { if (result !== 'lose') net?.hit(peer, { cast: c.id, clash: true, dmg: damageOf(CLASHES[me].cost) * (result === 'win' ? 1.4 : 0.5) * edge(jaeger.id, id, 'special'), x: jaeger.x, z: jaeger.z }); poseOf(jaeger)?.leaveClash(); poseOf(net?.foe(peer)?.model)?.leaveClash(); });
+};
+const mash = () => { if (!bout || bout.ending) return; net.clash(bout.peer, { what: 'press', n: bout.c.press() }); clashScene.press(); versus.mash(); };
+const boutNews = (d, peer) => {
+  if (d.what === 'start') { if (bout?.peer !== peer && !startBout(peer, d.you, d.me)) net.clash(peer, { what: 'stop' }); }
+  else if (bout?.peer !== peer) return;
+  else if (d.what === 'press') bout.c.hear(d.n); else if (d.what === 'end') settleBout(d.result); else if (!bout.ending) endBout();
+};
+const handsOf = (j, at, tall) => { // titik keluar jurus: di antara kedua telapak; tanpa model (HP): di depan dada
+  if (!j || j.mode === 'hidden') return { at: new THREE.Vector3(at.x, at.y + 0.65 * tall, at.z), h: tall }; const a = j.rig.palm(j.rig.R, new THREE.Vector3());
+  return { at: CLASHES[j === jaeger ? bout.me : bout.foe].kind === 'beam' ? a.add(j.rig.palm(j.rig.L, new THREE.Vector3())).multiplyScalar(0.5) : a, h: tall };
+};
+function stepBout(dt) {
+  if (!bout) { if (multi && net && jaeger?.active && jaeger.skill?.active?.clash?.()) for (const f of foesNow()) if (tryClash(f)) break; if (!bout) return; }
+  const foe = net?.foe(bout.peer); if (!foe || !jaeger?.active) { endBout(); return; }
+  const dx = foe.at.x - jaeger.x, dz = foe.at.z - jaeger.z, d = Math.hypot(dx, dz) || 1, back = Math.max(0, clashScene.room - d) * Math.min(1, 2 * dt), keep = v => THREE.MathUtils.clamp(v, -LIMIT, LIMIT);
+  if (jaeger.mode === 'stand' || jaeger.mode === 'fly') { jaeger.heading = Math.atan2(dx, dz); jaeger.vx = jaeger.vy = jaeger.vz = 0; if (!bout.ending) { jaeger.x = keep(jaeger.x - dx / d * back); jaeger.z = keep(jaeger.z - dz / d * back); } } // bola raksasa membesar: keduanya terseret mundur
+  if (!bout.ending) { const r = bout.c.update(dt); versus.tug(bout.c.k(), bout.c.left()); if (r && net.first(bout.peer)) { net.clash(bout.peer, { what: 'end', result: flip(r) }); settleBout(r); } else if (bout.c.t > 9) endBout(); /* kabar hasilnya tidak pernah sampai */ }
+  if (bout && clashScene.update(dt, time, handsOf(jaeger, jaeger.focus, tallOf(jaeger.id)), handsOf(foe.model, foe.at, tallOf(foe.state.id)), bout.c.k())) endBout();
+}
+addEventListener('keydown', e => { if (bout && !bout.ending && (e.code === 'Space' || e.code === 'Charge')) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) mash(); } }, true);
+const inside = (p, step, f) => Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z) < Math.max(f.tall * 0.6, step * 0.6);
+// kunci sasaran (multiplayer): lawan yang paling dekat dengan kursor; terkunci selama jurus berjalan, karena kamera jurus menggeser kursor dari sasarannya
+let lockId = null;
+const lockOn = (busy, dir) => {
+  const foes = foesNow();
+  if (!busy) { let best = Infinity; lockId = null; for (const f of foes) { W.copy(f).sub(camera.position); const far = W.length(), off = W.angleTo(dir) - f.tall / far; if (off < 0.14 && off < best) { best = off; lockId = f.peer; } } }
+  return foes.find(f => f.peer === lockId) ?? null;
+};
 const skillWorld = {
   scene, heightAt, weapons, dust, camera, screen: screenState, audio: () => audio,
   solid: solidHeight, range: aimRange, reach: () => mapId === 'city' ? 4 : 1, mapScale: () => mapId === 'city' ? city.K : 1,
-  blast: (x, z, r, power) => { if (mapId === 'city') city.damage(x, z, r, power); }, // gelombang kejut skill: merusak gedung di sekitar
-  beam: (ax, az, bx, bz, r, power) => { if (mapId === 'city') city.damageLine(ax, az, bx, bz, r, power); }, // sinar Kamehameha menyapu gedung di jalurnya
+  blast: (x, z, r, power, y = heightAt(x, z)) => { wreckCity(x, z, r, power); harm(caster(), f => ballGap(f, x, y, z), Math.min(r * 0.55, (jaeger.ride ? 120 : 35) + 0.25 * Math.hypot(x - jaeger.x, z - jaeger.z)), power); }, // gelombang kejut skill: merusak gedung di sekitar
+  beam: (ax, az, bx, bz, r, power, ay = jaeger.focus.y, by = heightAt(bx, bz)) => { wreckLine(ax, az, bx, bz, r, power); harm(caster(), f => lineGap(f, ax, ay, az, bx, by, bz), r * 0.55, power); }, // sinar Kamehameha menyapu gedung di jalurnya
+  body: (p, step) => foesNow().some(f => inside(p, step, f)), // sinar tertahan badan lawan
   foe: at => net?.nearest(at.x, at.z) ?? null, poor: () => manaShort(), // sasaran super dash; mana kurang
   flash: k => { zeusFlash = Math.max(zeusFlash, calm ? k * 0.25 : k); },
   shake: k => { shock = Math.max(shock, calm ? k * 0.1 : k); },
   sun: { get dir() { return skyBody().dir; }, ready: () => skyBody().ready, hit: () => skyBody().hit() } // sinar yang mengarah ke matahari mengenainya
 };
+// dunia untuk skill lawan: efeknya terlihat dan terdengar, tapi tidak melukai, tidak memakai kamera dan efek layar pemain ini
+const clashScene = makeClashScene(skillWorld);
+const rivalWorld = { ...skillWorld, screen: { chroma: 0, vignette: 0, lines: 0, center: new THREE.Vector2(), wave: new THREE.Vector4() }, blast: wreckCity, beam: wreckLine, foe: () => null, poor: () => {}, body: (p, step) => !!jaeger?.active && inside(p, step, { ...jaeger.focus, tall: tallOf(jaeger.id) }), flash: k => skillWorld.flash(k * 0.4), shake: k => skillWorld.shake(k * 0.4), sun: { get dir() { return skyBody().dir; }, ready: () => false, hit: () => {} } };
 // Gipsy Danger: terbang ala Iron Man (J). Gagal memuat tidak boleh merusak game.
 // di HP model (8,6 MB + tekstur) baru dimuat saat J ditekan pertama kali, supaya awal permainan ringan
 // karakter humanoid: satu pengendali (jaeger.js) dan satu set skill untuk semuanya; yang bukan Gipsy tanpa booster
@@ -582,17 +664,27 @@ const HUMANOIDS = {
   goku: { name: 'GOKU', face: -0.03, url: './assets/goku.glb', size: 0.14, gait: 'hero', moves: { // urutan combo dipilih dari isi klipnya: pukulan ringan -> tendangan -> uppercut -> hantaman dua tangan sebagai penutup
     idle: 'idle_', idleYaw: 1.2, walk: false, run: false, comboSpeed: 1.8, // diam: kuda-kuda menyamping; jalan dan lari: langkah prosedural Gipsy (gaya 'hero')
      combo: ['hit 4_', 'hit 2_', 'kick 1_', 'hit 10_', 'kick 2_', 'hit 5_', 'kick 4_', 'hit 1_', 'kick 3_', 'hit 7_', 'kick 5_', 'kick 6_', 'kick 7_', 'hit 9_', 'kick 8_', 'hit 3_'], skills: KAME, borrow: BORROW.borrow } },
-  naruto: { name: 'NARUTO', face: 0.045, url: './assets/naruto.glb', size: 0.13, takeoff: 'none', gait: 'hero', skill1: 'Odama Rasengan', skill2: 'Odama Rasen\u00ADshuriken', skill3: 'Biju Mode', skill4: 'Summon Kurama', gold1: 'Rasen Tarengan', gold2: 'Rasen\u00ADshuriken', rideGold2: 'Chou Biju Rasen\u00ADshuriken', moves: { doubles: true, idle: 'idle_', walk: false, run: 'run_', runAlways: true, jog: 11, dash: 30, cadence: 0.72, wind: true, comboSpeed: 1.45, combo: ['punch_', 'pocket knife kick_', 'pocket knife kick2_'] } },
-  thor: { name: 'THOR', url: './assets/thor.glb', size: 0.15, takeoff: 'hammer', skill1: 'Lempar Mjolnir', skill2: 'Petir Mjolnir', skill3: 'All Father Strength' },
-  ironman: { name: 'IRON MAN', face: 0.09, url: './assets/ironman.glb', size: 0.15, boosters: true, skill1: 'Repulsor', skill2: 'Unibeam', skill3: 'Rudal Nuklir', skill4: 'Clean Slate', moves: {} }
+  naruto: { name: 'NARUTO', face: 0.045, url: './assets/naruto.glb', size: 0.14, build: 0.575, takeoff: 'none', gait: 'hero', skill1: 'Odama Rasengan', skill2: 'Odama Rasen\u00ADshuriken', skill3: 'Biju Mode', skill4: 'Summon Kurama', gold1: 'Rasen Tarengan', gold2: 'Rasen\u00ADshuriken', rideGold2: 'Chou Biju Rasen\u00ADshuriken', moves: { doubles: true, idle: 'idle_', walk: false, run: 'run_', runAlways: true, jog: 11, dash: 30, cadence: 1, wind: true, comboSpeed: 1.45, combo: ['punch_', 'pocket knife kick_', 'pocket knife kick2_'] } },
+  thor: { name: 'THOR', url: './assets/thor.glb', size: 0.14, takeoff: 'hammer', skill1: 'Lempar Mjolnir', skill2: 'Petir Mjolnir', skill3: 'All Father Strength' },
+  ironman: { name: 'IRON MAN', face: 0.09, url: './assets/ironman.glb', size: 0.14, build: 0.77, boosters: true, skill1: 'Repulsor', skill2: 'Unibeam', skill3: 'Rudal Nuklir', skill4: 'Clean Slate', moves: {} }
 };
+const tallOf = id => 14 * (HUMANOIDS[id]?.size ?? 1); // meter
 const fighters = {};
+const makeSkills = async (j, id, world, onBytes) => {
+  const [biju, kurama] = id === 'naruto' ? await Promise.all([loadBiju(onBytes), loadKurama(onBytes)]).catch(e => { console.warn('wujud Biju dan Kurama tidak dimuat:', e); return []; }) : [];
+  return skillSet([...(j.hammer ? [makeHammerThrow(j, world), makeThunder(j, world), makeAllFather(j, world), makeMjolnir(j, world), makeStormcall(j, world)] : id === 'naruto' ? makeNarutoSkills(j, world, biju, kurama) : id === 'ironman' ? makeIronMan(j, world) : [makeKamehameha(j, world), makeSuperSaiyanBlue(j, world)]), makeSuperDash(j, world), makeClashPose(j, world), makeCharge(j, world)]);
+};
+// tombol jurus dikabarkan ke lawan supaya jurus yang sama digambar di layarnya
+const announce = set => {
+  set.list.forEach((s, i) => { for (const what of ['press', 'release', 'space', 'tap']) { const run = s[what]; if (run) s[what] = arg => { const send = multi && net && s.key.code !== 'Dash' && s.key.code !== 'Clash' && (what === 'press' || what === 'tap' ? !set.busy || set.active === s : what === 'release' || s.busy); run(arg); if (send) { net.push(); net.act([i, what, arg]); } }; } });
+  return set;
+};
 // lampu titik milik karakter (booster, kamehameha, SSB): hanya karakter yang dipakai yang lampunya ada di scene.
 // Tiap lampu dihitung shader di setiap piksel; 6 karakter x 4 lampu membuat FPS turun walau karakternya tidak dipakai.
 // Jumlah lampu selalu sama untuk karakter mana pun, jadi shader yang sudah dikompilasi terus dipakai ulang.
 const sceneLights = () => { const out = new Set(); scene.traverse(o => { if (o.isLight) out.add(o); }); return out; };
 const useLightsOf = who => { for (const f of Object.values(fighters)) if (f?.lights) for (const l of f.lights) { if (f === who) { if (!l.parent) l.userData.home.add(l); } else l.removeFromParent(); } };
-const makeFighter = (id, onBytes) => { const before = sceneLights(); return loadJaeger(HUMANOIDS[id].url, { onBytes, scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, gaitStyle: HUMANOIDS[id].gait, collide: (p, r, y) => mapId === 'city' && city ? city.resolve(p, r, y) : false, ambientDust: () => mapId !== 'city', onCue: (cue, at_) => {
+const makeFighter = (id, onBytes) => { const before = sceneLights(); return loadJaeger(HUMANOIDS[id].url, { onBytes, scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, build: HUMANOIDS[id].build, gaitStyle: HUMANOIDS[id].gait, collide: (p, r, y) => mapId === 'city' && city ? city.resolve(p, r, y) : false, ambientDust: () => mapId !== 'city', onCue: (cue, at_) => {
   const at = jaeger;
   if (mapId === 'city' && (cue === 'launch' || cue === 'boost' || cue === 'land')) city.damage(at.x, at.z, cue === 'boost' ? 320 : 170, cue === 'boost' ? 0.8 : 1.0);
   if (id === 'thor' && cue === 'prep') audio?.play('crackle', { volume: 1.4, rate: 1.2, loop: true, length: 2.4 }); // listrik di palu; suara putarannya dari hammer.whirl
@@ -621,14 +713,14 @@ const makeFighter = (id, onBytes) => { const before = sceneLights(); return load
     for (const b of weapons.barrels) if (!b.dead && !b.fuse && Math.hypot(b.x - at.x, b.z - at.z) < 120) b.fuse = rnd(0.05, 0.5);
   }
   else if (cue === 'dash') { audio?.play('blast', { rate: 1.3, volume: 1.8, wet: 0.6 }); audio?.whoosh(1.6); audio?.play('bassDrop', { volume: 1.4, wet: 0.3 }); shock = Math.max(shock, calm ? 0.1 : 2.5); } // super dash: lebih pendek dari ledakan sonik turbo
-  else if (cue === 'swing') shock = Math.max(shock, calm ? 0.02 : 0.25); // pukulan combo: tanpa suara, hanya getar kecil
+  else if (cue === 'swing') { punch(at); shock = Math.max(shock, calm ? 0.02 : 0.25); } // pukulan combo: tanpa suara, hanya getar kecil
   else if (cue === 'step') { audio?.play('shake', { volume: 0.5 + 1.3 * at_, rate: 0.7 - 0.2 * at_ }); shock = Math.max(shock, calm ? 0.02 : 0.1 + 0.9 * at_); }
   else if (cue === 'land') { audio?.play('blast', { rate: 0.5, volume: 1.4, wet: 0.8 }); shock = Math.max(shock, calm ? 0.2 : 3); }
-} }).then(async j => { const [biju, kurama] = id === 'naruto' ? await Promise.all([loadBiju(onBytes), loadKurama(onBytes)]).catch(e => { console.warn('wujud Biju dan Kurama tidak dimuat:', e); return []; }) : []; return (fighters[id] = Object.assign(j.equip(skillSet([...(j.hammer ? [makeHammerThrow(j, skillWorld), makeThunder(j, skillWorld), makeAllFather(j, skillWorld), makeMjolnir(j, skillWorld), makeStormcall(j, skillWorld)] : id === 'naruto' ? makeNarutoSkills(j, skillWorld, biju, kurama) : id === 'ironman' ? makeIronMan(j, skillWorld) : [makeKamehameha(j, skillWorld), makeSuperSaiyanBlue(j, skillWorld)]), makeSuperDash(j, skillWorld), makeCharge(j, skillWorld)])), { id, name: HUMANOIDS[id].name, lights: [...sceneLights()].filter(l => !before.has(l)).map(l => { l.userData.home = l.parent; return l; }) })); }).catch(e => { console.warn(HUMANOIDS[id].name, 'tidak dimuat:', e); return null; }); }; // skill dipasang di sini: plug n play
+} }).then(async j => (fighters[id] = Object.assign(j.equip(announce(await makeSkills(j, id, skillWorld, onBytes))), { id, name: HUMANOIDS[id].name, lights: [...sceneLights()].filter(l => !before.has(l)).map(l => { l.userData.home = l.parent; return l; }) }))).catch(e => { console.warn(HUMANOIDS[id].name, 'tidak dimuat:', e); return null; }); }; // skill dipasang di sini: plug n play
 let jaeger = null; // tidak ada karakter yang dimuat sebelum dipilih di menu (Gipsy juga)
 loading('Hampir siap…', 0.9);
 const manaShort = () => { chargeEl.classList.remove('poor'); void chargeEl.offsetWidth; chargeEl.classList.add('poor'); setTimeout(() => chargeEl.classList.remove('poor'), 900); };
-bindSkills(window, () => jaeger, manaShort); // Ctrl+1 tahan/lepas, Spasi memperbesar
+bindSkills(window, () => vital.phase === 'out' ? null : jaeger, manaShort); // Ctrl+1 tahan/lepas, Spasi memperbesar
 const jaegerButton = document.getElementById('jaeger');
 // pemanasan di latar belakang: unduh patung, unggah tekstur satu per frame, kompilasi shader tanpa menahan frame
 // (tanpa ini menekan 6 atau ganti Gipsy pertama kali terasa lag)
@@ -819,18 +911,21 @@ const restoreWorld = () => {
   jaeger?.skill?.reset?.();
   city?.restore(); citySplit = false;
 };
+const seatNow = () => { // [x, z, arah] tempat muncul di samping truk
+  const s = Math.sin(car.heading), c = Math.cos(car.heading); // sisi truk yang bukan danau
+  const [x, z] = [[car.x + c * 16, car.z - s * 16], [car.x - c * 16, car.z + s * 16]].find(([x, z]) => waterAt(x, z) === -Infinity) ?? [car.x + c * 16, car.z - s * 16];
+  if (!multi) return [x, z, car.heading];
+  // pemain berdiri melingkar, saling berhadapan (radius 14 m, di sisi yang jauh dari truk)
+  const side = Math.atan2(x - car.x, z - car.z), a = side + Math.PI + [0, Math.PI, Math.PI / 2, -Math.PI / 2][(net?.seat(roomHost) ?? +!roomHost) % 4], mx = x + Math.sin(side) * 14, mz = z + Math.cos(side) * 14;
+  return [mx + Math.sin(a) * 14, mz + Math.cos(a) * 14, a + Math.PI];
+};
 const toggleJaeger = async () => {
   if (!jaeger) return;
   wake();
   if (jaeger.active) { jaeger.leave(); if (jaeger.active) return; }
   else {
     if (piloting) swap();
-    const s = Math.sin(car.heading), c = Math.cos(car.heading); // sisi truk yang bukan danau
-    const [x, z] = [[car.x + c * 16, car.z - s * 16], [car.x - c * 16, car.z + s * 16]].find(([x, z]) => waterAt(x, z) === -Infinity) ?? [car.x + c * 16, car.z - s * 16];
-    if (multi) { // pemain berdiri melingkar, saling berhadapan (radius 14 m, di sisi yang jauh dari truk)
-      const side = Math.atan2(x - car.x, z - car.z), a = side + Math.PI + [0, Math.PI, Math.PI / 2, -Math.PI / 2][(net?.seat(roomHost) ?? +!roomHost) % 4], mx = x + Math.sin(side) * 14, mz = z + Math.cos(side) * 14;
-      jaeger.enter(mx + Math.sin(a) * 14, mz + Math.cos(a) * 14, a + Math.PI);
-    } else jaeger.enter(x, z, car.heading);
+    jaeger.enter(...seatNow());
     if (view.zoom < 0.5) view.zoom = 1; // zoom wajah karakter sebelumnya tidak terbawa
   }
   view.yaw = jaeger.active ? 0 : -0.32; follow = jaeger.active ? jaeger.heading : car.heading; first = true;
@@ -918,7 +1013,7 @@ const CHARS = [
   { id: 'ironman', name: 'Iron Man', level: 35, plus: 2, f: 'air', color: '#c8322a' }
 ];
 const cardsEl = selectEl.querySelector('.cards'), backButton = document.getElementById('back');
-cardsEl.innerHTML = CHARS.map(c => `<button type="button" class="card" data-id="${c.id}" data-f="${c.f}" aria-pressed="false"><img src="./assets/ui/${c.id}.webp" alt="" style="${c.fit ? `--fit: ${c.fit}; --fo: ${c.fo ?? '50% 100%'}` : ''}"><span class="band">— DIPILIH —</span><span class="foot"></span><span class="name">${c.name}</span><span class="stars">★★★★★★★</span><span class="meter" style="background: linear-gradient(90deg, ${c.color} 82%, #cfcfd4 82%)"></span></button>`).join('');
+cardsEl.innerHTML = CHARS.map(c => `<button type="button" class="card" data-id="${c.id}" data-f="${c.f}" aria-pressed="false"><img src="./assets/ui/${c.id}.webp" alt="" style="${c.fit ? `--fit: ${c.fit}; --fo: ${c.fo ?? '50% 100%'}` : ''}"><span class="band">— DIPILIH —</span><span class="foot"></span><span class="name">${c.name}</span><span class="stars">${POINTS[c.id] ? '★'.repeat(starsOf(POINTS[c.id])) + '☆'.repeat(7 - starsOf(POINTS[c.id])) : ''}</span><span class="meter" style="background: linear-gradient(90deg, ${c.color} 82%, #cfcfd4 82%)"></span></button>`).join('');
 selectEl.querySelector('.sub b').textContent = CHARS.length; selectEl.querySelector('.sub small').textContent = '/' + CHARS.length;
 let chosen = 'truck', deploying = false;
 // layar memuat karakter di atas menu. Bilahnya mengikuti byte yang benar-benar terunduh, lalu tahap menyiapkan; tidak pernah mundur
@@ -926,7 +1021,8 @@ const enterEl = document.getElementById('enter'), entering = { k: 0 };
 const enterShow = (id, text) => { const c = CHARS.find(c => c.id === id), img = enterEl.querySelector('img'); img.src = `./assets/ui/${id}.webp`; img.style.cssText = c.fit ? `--fit: ${c.fit}; --fo: ${c.fo ?? '50% 100%'}` : ''; enterEl.querySelector('h2').textContent = c.name; entering.k = 0; enterStep(text, 0.02); enterEl.hidden = false; enterEl.offsetWidth; enterEl.classList.add('on'); return new Promise(r => setTimeout(r, 240)); }; // tunggu sampai tampil: sesudah ini halaman bisa tertahan
 const enterStep = (text, k) => { entering.k = Math.max(entering.k, k); enterEl.querySelector('.row span').textContent = text; enterEl.querySelector('.row b').textContent = Math.round(entering.k * 100) + '%'; enterEl.querySelector('.bar i').style.transform = `scaleX(${entering.k})`; };
 const enterHide = () => { enterEl.classList.remove('on'); setTimeout(() => { if (!enterEl.classList.contains('on')) enterEl.hidden = true; }, 240); };
-const pick = id => { chosen = id; for (const b of cardsEl.children) b.setAttribute('aria-pressed', b.dataset.id === id); };
+const drawPoints = p => { selectEl.querySelector('.points').innerHTML = p ? [['Nyawa', p.hp], ['Serangan', p.atk], ['Tahan pukulan', p.strike], ['Tahan tebasan', p.slash], ['Tahan jurus', p.special], ['Total poin', totalOf(p)]].map(([k, n]) => `<span>${k} <b>${n.toLocaleString('id-ID')}</b></span>`).join('') : ''; };
+const pick = id => { chosen = id; drawPoints(POINTS[id]); for (const b of cardsEl.children) b.setAttribute('aria-pressed', b.dataset.id === id); };
 const current = () => jaeger?.active ? jaeger.id : piloting ? 'drone' : 'truck';
 // kembali ke menu: dunia dipulihkan dan karakter dimatikan, supaya karakter apa pun bisa langsung dipilih (tidak tertahan karena sedang terbang/terpental)
 const resetGame = () => {
@@ -944,7 +1040,7 @@ const drawCards = () => {
   const n = CHARS.filter(canPick).length; selectEl.querySelector('.sub b').textContent = n; selectEl.querySelector('.sub small').textContent = '/' + n;
   if (!canPick(CHARS.find(c => c.id === chosen))) pick('goku');
 };
-const openSelect = () => { const was = current(); resetGame(); mapChoice = mapId; syncMapButtons(); pick(was); drawCards(); selectEl.hidden = false; backButton.hidden = true; for (const k in input) input[k] = false; drawRoom(); };
+const openSelect = () => { endBout(); const was = current(); resetGame(); mapChoice = mapId; syncMapButtons(); pick(was); drawCards(); selectEl.hidden = false; backButton.hidden = true; for (const k in input) input[k] = false; drawRoom(); };
 const deploy = async () => {
   if (deploying || document.getElementById('deploy').disabled) return;
   if (mapChoice !== mapId || (HUMANOIDS[chosen] && !fighters[chosen]?.warmed)) await enterShow(chosen, 'MENYIAPKAN');
@@ -956,6 +1052,7 @@ const deployNow = async () => {
   wake();
   if (mapChoice !== mapId) { deploying = true; const ok = await setMap(mapChoice); deploying = false; if (!ok) return; }
   if (HUMANOIDS[id]) {
+    for (const n of ['kiBurst', 'kiLoop', ...(multi ? ['powerup'] : [])]) audio.preload(n); // charge, super dash, adu jurus: siap sebelum pertama dipakai
     if (jaeger?.active && jaeger.id !== id) { await toggleJaeger(); if (jaeger.active) return; } // sedang terbang/terpental: belum bisa ditinggal
     if (!fighters[id]) { // dimuat saat pertama dipilih
       const button = document.getElementById('deploy'); deploying = true; button.textContent = '◈ Memuat…';
@@ -1115,19 +1212,42 @@ const hurlAll = (x, z, reached, power = 1) => { // reached(titik) = jarak kalau 
 };
 const sway = { pitch: 0, pitchV: 0, roll: 0, rollV: 0 };
 // ---- multiplayer P2P (net.js) ----
-const versus = makeVersus(chargeEl), nameOf = id => CHARS.find(c => c.id === id)?.name ?? '', MAPS = { desert: 'Gurun', city: 'Jakarta' };
+const versus = makeVersus(chargeEl, () => mash()), nameOf = id => CHARS.find(c => c.id === id)?.name ?? '', MAPS = { desert: 'Gurun', city: 'Jakarta' };
 let net = null, roomCode = '', roomHost = false, roomPass = '', roomState = '', ticket = 0; // ticket: nomor percobaan masuk; kabar dari percobaan lama diabaikan
-const meNow = () => { const j = selectEl.hidden && modeEl.hidden && jaeger?.active ? jaeger : null, base = { id: null, map: selectEl.hidden ? mapId : mapChoice, host: roomHost }; return j ? { ...base, id: j.id, x: j.x, y: j.y, z: j.z, heading: j.heading, mode: j.mode, keys: packKeys(j.skill?.busy ? {} : j.input), energy: j.energy } : base; };
-// model lawan: karakter yang sama tanpa skill, tanpa suara, dan tanpa lampu (jumlah lampu tetap). HP: cukup penanda, demi memori
+const meNow = () => { const j = selectEl.hidden && modeEl.hidden && jaeger?.active ? jaeger : null, base = { id: null, map: selectEl.hidden ? mapId : mapChoice, host: roomHost, hp: vital.hp, downs: vital.downs }; return j ? { ...base, id: j.id, x: j.x, y: j.y, z: j.z, heading: j.heading, mode: j.mode, keys: packKeys(j.skill?.busy ? {} : j.input), energy: j.energy, tx: j.target.x, ty: j.target.y, tz: j.target.z, lock: !!j.prey, dash: !!j.rush, strain: !!j.strain, clash: j.skill?.active?.clash?.() ?? null } : base; };
+// model lawan: karakter dan skill yang sama, tanpa kerusakan dan tanpa lampu (jumlah lampu tetap). HP: cukup penanda, demi memori
 const rivals = {};
 const spawnRival = async id => {
   if (coarse || rivals[id]?.busy) return null;
   const slot = rivals[id] ??= {}; slot.busy = true;
   try {
-    if (!slot.model) { const before = sceneLights(); slot.model = await loadJaeger(HUMANOIDS[id].url, { scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, gaitStyle: HUMANOIDS[id].gait, ambientDust: () => mapId !== 'city', onCue: () => {} }); for (const l of sceneLights()) if (!before.has(l)) l.removeFromParent(); }
+    if (!slot.model) { const before = sceneLights(); slot.model = await loadJaeger(HUMANOIDS[id].url, { scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, build: HUMANOIDS[id].build, gaitStyle: HUMANOIDS[id].gait, ambientDust: () => mapId !== 'city', onCue: () => {} }); slot.model.equip(await makeSkills(slot.model, id, rivalWorld)); for (const l of sceneLights()) if (!before.has(l)) l.removeFromParent(); }
     return slot.model;
   } catch (e) { console.warn('model lawan tidak dimuat:', e); slot.busy = false; return null; }
 };
+const rivalAct = (m, { i, what, arg }) => { // jurus lawan diputar di modelnya
+  if (i < 0) { if (what === 'melee') m.melee(); else if (what === 'kill') m.skill.kill(); else m.fire(P.copy(m.target).clone(), { foe: true }); return; }
+  const s = m.skill?.list[i]; if (s?.key.code !== 'Dash' && s?.key.code !== 'Clash') s?.[what]?.(arg);
+};
+const hurt = (h, peer) => { // pemain ini kena serangan lawan
+  if (!jaeger?.active || !selectEl.hidden) return;
+  if (bout && !h.clash) return; // selama adu jurus hanya hasilnya yang melukai
+  const busy = jaeger.skill?.active, casting = !!busy && !['Dash', 'Clash'].includes(busy.key.code), how = vital.take(h, peer, casting || h.clash); if (!how) return;
+  if (how !== 'light') busy?.cancel?.(); // jurus atau charge yang sedang jalan batal
+  versus.hurt(); audio?.thud(how === 'light' ? 6 : 16); shock = Math.max(shock, calm ? 0.1 : how === 'light' ? 0.6 : 2);
+  if (how === 'light') jaeger.jolt(); else jaeger.hurl(h.x, h.z, how === 'ko' ? 0.8 : jaeger.ride ? 0.25 : THREE.MathUtils.clamp(h.dmg / 500, 0.2, 0.6));
+  if (how === 'ko') versus.ko();
+  net?.push(); drawVersus();
+};
+const foeChanged = (now, was) => {
+  if (now.hp < was.hp) versus.hit();
+  if (now.downs > was.downs) { versus.ko(); vital.won(); }
+  drawVersus();
+};
+function newRound() { // sesudah K.O.: kembali ke tempat masing-masing dengan darah dan mana penuh
+  jaeger.kill(); net?.act([-1, 'kill']); const [x, z, a] = seatNow(); jaeger.enter(x, z, a);
+  view.yaw = 0; follow = jaeger.heading; first = true; drawVersus();
+}
 const freeRival = m => { m.kill(); for (const slot of Object.values(rivals)) if (slot.model === m) slot.busy = false; };
 const withHost = () => !!net?.list().some(f => f.host); // sudah bertemu pemilik room
 function drawRoom() {
@@ -1143,7 +1263,7 @@ function drawRoom() {
 const drawVersus = () => {
   if (!multi) return;
   const me = jaeger?.active ? jaeger.id : chosen, f = (net?.list() ?? []).find(f => f.id) ?? net?.list()[0];
-  versus.me(me, nameOf(me)); versus.foe(f && (f.id ?? ''), f ? f.id ? nameOf(f.id) + (f.map !== mapId ? ` · di peta ${MAPS[f.map]}` : '') : 'Memilih karakter…' : '', 1, (f?.energy ?? 1000) / 1000);
+  versus.me(me, nameOf(me), vital.hp / 1000); versus.score(f?.id ? [f.downs, vital.downs] : null); versus.foe(f && (f.id ?? ''), f ? f.id ? nameOf(f.id) + (f.map !== mapId ? ` · di peta ${MAPS[f.map]}` : '') : 'Memilih karakter…' : '', (f?.hp ?? 1000) / 1000, (f?.energy ?? 1000) / 1000);
 };
 setInterval(drawVersus, 250);
 function startRoom(code, host, pass) {
@@ -1151,12 +1271,12 @@ function startRoom(code, host, pass) {
   if (!host) setTimeout(() => { if (ticket === mine && !withHost() && rooms.some(r => r.code === code && r.locked)) denied(code, pass); }, 20000);
   sessionStorage.setItem('room', JSON.stringify({ code, host, pass })); /* muat ulang halaman: tetap di room yang sama */ versus.show(true);
   { const u = new URL(location.href); u.searchParams.set('room', code); history.replaceState(null, '', u); }
-  joinRoom({ scene, room: code, password: pass, onDenied: () => { if (!host && ticket === mine && !withHost() /* sesama tamu yang salah password bisa saling bertemu: itu bukan room-nya */) denied(code, pass); }, ids: Object.keys(HUMANOIDS), maps: Object.keys(MAPS), names: Object.fromEntries(CHARS.map(c => [c.id, c.name])), local: meNow, spawn: spawnRival, free: freeRival, onChange: () => { drawRoom(); drawVersus(); } })
+  joinRoom({ scene, room: code, password: pass, onDenied: () => { if (!host && ticket === mine && !withHost() /* sesama tamu yang salah password bisa saling bertemu: itu bukan room-nya */) denied(code, pass); }, tall: tallOf, act: rivalAct, onHit: hurt, onFoe: foeChanged, onClash: boutNews, ids: Object.keys(HUMANOIDS), maps: Object.keys(MAPS), names: Object.fromEntries(CHARS.map(c => [c.id, c.name])), local: meNow, spawn: spawnRival, free: freeRival, onChange: () => { drawRoom(); drawVersus(); } })
     .then(n => { if (ticket !== mine) { n.leave(); return; } net = n; roomState = ''; drawRoom(); })
     .catch(e => { console.warn('multiplayer gagal:', e); if (ticket === mine) { roomState = 'Gagal terhubung. Periksa internet, lalu kembali dan coba lagi.'; drawRoom(); } });
 }
 function leaveRoom() {
-  ticket++; net?.leave(); net = null; roomCode = roomPass = roomState = ''; roomHost = false; setLobby(false); versus.show(false);
+  endBout(); vital.reset(); ticket++; net?.leave(); net = null; roomCode = roomPass = roomState = ''; roomHost = false; setLobby(false); versus.show(false);
   const u = new URL(location.href); if (u.searchParams.has('room')) { u.searchParams.delete('room'); history.replaceState(null, '', u); }
 }
 const clock = new THREE.Clock();
@@ -1301,7 +1421,8 @@ renderer.setAnimationLoop(() => {
   const ground2 = heightAt(d.x, d.z);
   // yang sedang dipakai diperbarui paling akhir: skill karakter lain yang diam tidak boleh menimpa efek layarnya
   for (const f of Object.values(fighters)) if (f !== jaeger) f.update(dt, {}, time);
-  jaeger?.update(dt, jaeger.active && !watching ? input : {}, time);
+  jaeger?.update(dt, jaeger.active && !watching && vital.phase !== 'out' ? input : {}, time);
+  if (multi && jag && vital.update(dt, jaeger.mode === 'rag' || jaeger.mode === 'getup')) newRound();
   stepDrone(d, piloting && !watching && !droneWreck.active ? input : {}, dt, Math.max(ground2, waterAt(d.x, d.z)), car);
   if (mapId === 'city' && !d.landed) { const q = { x: d.x, z: d.z }; if (city.resolve(q, 1.6, d.y)) { d.x = q.x; d.z = q.z; d.vx *= 0.25; d.vz *= 0.25; } } // drone menabrak gedung, bisa lewat di atas atap
   drone.position.set(d.x, d.y, d.z);
@@ -1389,7 +1510,7 @@ renderer.setAnimationLoop(() => {
   }
   if (!(piloting && fpv)) planet.frame(camera, jag ? jagSubject : truck, calm); // adegan planet mengambil alih kamera
   if (!(piloting && fpv)) abhaya.frame(camera, jag ? jagSubject : truck);       // dan adegan Abhaya Mudra
-  if (jag) { jaeger.skill?.frame(camera, dt); jaeger.director?.frame(dt); }                                       // skill karakter (Kamehameha) paling akhir
+  if (jag) { jaeger.skill?.frame(camera, dt); jaeger.director?.frame(dt); clashScene.frame(); }                                       // skill karakter (Kamehameha) paling akhir
   // awan setinggi ini tidak muat: sudut pandang melebar dan menengadah, arah kiri-kanan tetap milik pemain
   wide += ((nuke.active && nuke.age < 16 ? 1 : 0) - wide) * (1 - Math.exp(-1.2 * dt));
   nova += ((star.age !== null && star.age < 12 ? 1 : 0) - nova) * (1 - Math.exp(-1.5 * dt));
@@ -1406,15 +1527,17 @@ renderer.setAnimationLoop(() => {
 
   // bidik dari kamera lewat kursor, tembak dari kendaraan ke titik itu
   ray.setFromCamera(pointer, camera);
-  const goal = aimPoint(ray.ray.origin.clone(), ray.ray.direction, solidHeight, weapons.barrels, aimRange());
-  const sky_ = skyBody(), atSun = sky_.ready && ray.ray.direction.dot(sky_.dir) > 0.998 && camera.position.distanceTo(goal) > (mapId === 'city' ? 340 : aimRange() - 10);
-  aim.classList.toggle('hot', atSun || weapons.barrels.some(b => !b.dead && Math.hypot(b.x - goal.x, b.y - goal.y, b.z - goal.z) < 0.5));
+  const goal = aimPoint(ray.ray.origin.clone(), ray.ray.direction, solidHeight, weapons.barrels, aimRange()), prey = jag && multi ? lockOn(jaeger.skill?.busy, ray.ray.direction) : null;
+  if (jag) jaeger.prey = !!prey; if (prey) Object.assign(goal, { x: prey.x, y: prey.y, z: prey.z });
+  const sky_ = skyBody(), atSun = !prey && sky_.ready && ray.ray.direction.dot(sky_.dir) > 0.998 && camera.position.distanceTo(goal) > (mapId === 'city' ? 340 : aimRange() - 10);
+  aim.classList.toggle('hot', atSun || !!prey || weapons.barrels.some(b => !b.dead && Math.hypot(b.x - goal.x, b.y - goal.y, b.z - goal.z) < 0.5));
   if (jag && (jaeger.aim > 0.001 || jaeger.skill?.busy)) { if (atSun) jaeger.target.copy(jaeger.focus).addScaledVector(sky_.dir, 1000); else jaeger.target.set(goal.x, goal.y, goal.z); } // bidikan mengikuti kursor
   if (jag) { // Gipsy mengangkat lengan dan membidik dulu; pelurunya keluar dari kepalan kanannya sendiri (jaeger.js)
     if (atSun) P.copy(jaeger.focus).addScaledVector(sky_.dir, 1000); else P.set(goal.x, goal.y, goal.z).addScaledVector(ray.ray.direction, Math.min(8, camera.position.distanceTo(goal) * 0.004)) /* sedikit menembus titik bidik: sasaran jauh di tepi atap tetap kena walau muncung lebih rendah dari kamera */;
+    if (vital.phase === 'out') firing = nukeRequested = false;
     const tap = jaeger.skill?.list?.[0]?.tap; // Iron Man: klik kiri = repulsor cepat dari telapak (bukan roket)
     if (firing && tap) { if (!jaeger.skill.busy || jaeger.skill.active === jaeger.skill.list[0]) tap(); }
-    else if (firing && !jaeger.hammer && !jaeger.melee()) jaeger.fire(P, { toSun: atSun }); // karakter berkombo (Goku, Naruto) memukul, Thor melempar palu (Shift + klik): keduanya tidak menembak
+    else if (firing && !jaeger.hammer) { const punched = jaeger.melee(); if (!punched) jaeger.fire(P, { toSun: atSun }); if (multi && net) { net.push(); net.act([-1, punched ? 'melee' : 'fire']); } } // karakter berkombo (Goku, Naruto) memukul, Thor melempar palu (Shift + klik): keduanya tidak menembak
     if (nukeRequested || input.nuke) jaeger.fire(P, { nuke: true, toSun: atSun });
     firing = nukeRequested = false;
   } else if (firing || nukeRequested || input.nuke) {
@@ -1595,7 +1718,7 @@ renderer.setAnimationLoop(() => {
   sunPass.enabled = planet.space < 0.3;
   document.body.classList.toggle('space', planet.space > 0.5);
   document.body.classList.toggle('rewind', planet.rewind);
-  net?.update(dt, time);
+  net?.update(dt, time); stepBout(dt);
   composer.render();
 
   frames++;

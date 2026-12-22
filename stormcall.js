@@ -72,8 +72,8 @@ export function makeStormcall(host, world) {
     const k = power, G = far(); fired = true; spent = 0; length = (0.8 + 1.5 * k) * (1 + 0.5 * G);
     hammer.sfx.hit('smash', 0.8); hammer.sfx.hit('strike', 0.7); self.boom(0.6 + 0.3 * k); self.clap(0.4 + 0.3 * k); self.whoosh(1.2); buzz?.level(2.4);
     host.kick({ hz: 34, sp: 3.5 }); world.flash(0.14 + 0.2 * k); world.shake(3 + 6 * k + 4 * G);
-    weapons.explode(P.copy(at), 1.2 + 2.4 * k + G); world.blast?.(at.x, at.z, (60 + 200 * k) * (1 + G), 0.8 + 0.5 * k);
-    if (k > 0.5) world.beam?.(host.x, host.z, at.x, at.z, 6 * k, 0.5 * k);
+    weapons.explode(P.copy(at), 1.2 + 2.4 * k + G); world.blast?.(at.x, at.z, (60 + 200 * k) * (1 + G), 0.8 + 0.5 * k, at.y);
+    if (k > 0.5) world.beam?.(host.x, host.z, at.x, at.z, 6 * k, 0.5 * k, host.focus.y, at.y);
     host.strikes.add({ x: at.x, z: at.z, power: 1.4 + 1.3 * k, life: 0.7, mute: true });
     if (Math.abs(spot.y - heightAt(spot.x, spot.z)) < 1) { scar = SCARS.find(s => s.depth === 0) ?? SCARS.reduce((a, b) => a.heat < b.heat ? a : b); Object.assign(scar, { ax: at.x, az: at.z, bx: at.x, bz: at.z + 0.01, width: radius * 0.6, depth: 0, heat: 0.35 }); }
     for (let i = 0; i < 60 + 120 * k; i++) { const a = Math.random() * 6.28, s = rnd(6, 16 + 20 * k); dust.emit(P.set(at.x, at.y + 0.3, at.z), V.set(Math.cos(a) * s, rnd(1, 9), Math.sin(a) * s), rnd(1, 2.6), rnd(1, 3.4), 0.4, at.y); }
@@ -141,7 +141,7 @@ export function makeStormcall(host, world) {
         world.shake(1.5 + 3 * k + 2 * G);
         if ((stormDue -= dt) <= 0) { stormDue = lerp(0.12, 0.07, k); inside(P, radius); host.strikes.add({ x: P.x, z: P.z, power: rnd(0.7, 1.1 + 0.6 * k), mute: Math.random() > 0.15, loud: true, faint: true }); }
         if (G && (blastDue -= dt) <= 0) { // All Father: rentetan ledakan, dan cincin sambaran yang menjalar makin jauh
-          blastDue = 0.3; weapons.explode(inside(P, radius), rnd(1.4, 2.6)); world.blast?.(P.x, P.z, 150, 1); waveN++;
+          blastDue = 0.3; weapons.explode(inside(P, radius), rnd(1.4, 2.6)); world.blast?.(P.x, P.z, 150, 1, P.y); waveN++;
           for (let i = 0; i < 7; i++) { const b = i / 7 * 6.28 + waveN * 0.45, d = radius * (0.9 + 0.5 * waveN); host.strikes.add({ x: spot.x + Math.cos(b) * d, z: spot.z + Math.sin(b) * d, power: rnd(1.1, 1.8), life: 0.5, delay: i * 0.02, mute: i > 0, loud: true, satellite: true, faint: true }); }
         }
         for (let i = Math.floor(dt * 300 + Math.random()); i > 0; i--) { inside(P, radius * 0.7); sparks.emit(P, V.set(rnd(-9, 9), rnd(6, 26), rnd(-9, 9)), rnd(0.4, 1.1), rnd(0.06, 0.16), 1, -1e3); }

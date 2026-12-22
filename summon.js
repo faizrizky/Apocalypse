@@ -1,6 +1,7 @@
 // Kuchiyose: Kurama (Ctrl+4). Gigit ibu jari, segel, tangan menapak tanah, garis segel menjalar, asap meledak, dan Kurama muncul dengan Naruto di atas kepalanya.
 // Naruto biasa: Kurama normal. Biju Mode: Kurama Biju, terbentuk dari api chakra. Sesudah itu Kurama ditunggangi (host.ride, dibaca jaeger.js): W/S/A/D dan Shift menggerakkannya
 // dengan klip larinya sendiri, klik mencakar, Ctrl+1/2 Odama Rasengan dan Rasenshuriken gabungan (rasengan.js; Biju: chou.js), Ctrl+3 Bijuudama Rasenshuriken, Ctrl+4 Bijuudama, Ctrl+5 memulangkannya.
+import { SOON } from './pvp.js';
 import * as THREE from 'three';
 import { pose, blend, C, ANKLE } from './rig.js';
 import { base } from './thor.js';
@@ -138,6 +139,7 @@ function makeKuramaDama(host, world, stage, ride, plain = false) {
   const T = { form: 0.7, full: 3.6, crush: 3.8, ready: 4.6, wind: 4.75, go: 5.4, done: 1.6 }, { scene, heightAt, dust } = world, self = common(host, world, stage, plain ? 'Digit4' : 'Digit3', T, { hue: AZURE, ready: () => !!host.ride?.jog }), { h, target } = self;
   const v = () => new THREE.Vector3(), damas = [makeDama(world, h, VIOLET, 80), makeDama(world, h, RED, 80)], blades = makeBlades(scene, [0.5, 0.85, 1.25], 1), gust = makeFeed(world, [0.45, 0.85, 1.3], 46), feed = makeFeed(world), spin = v(); let dama = damas[0]; const at = v(), from = v(), dir = v(), jaw = v(), P = v(), V = v(), N = v(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), Z = v(), base0 = v();
   const SLABS = 60, slabs = new THREE.InstancedMesh(rubble(), new THREE.MeshStandardMaterial({ color: 0x9a6236, roughness: 0.95, flatShading: true }), SLABS), slab = Array.from({ length: SLABS }, () => ({ p: v(), v: v(), r: new THREE.Euler(), s: 0, home: 0, lag: 0 })); slabs.castShadow = true; slabs.visible = false; slabs.frustumCulled = false; scene.add(slabs);
+  self.clash = () => self.phase === 'on' && self.t > T.go - SOON && self.t < hitAt ? plain ? 'dama' : 'damaRasen' : null;
   let radius = 0, hitAt = 1e9, flight = 1, trim = 0; // trim: koreksi dongak kepala supaya mulut tepat mengarah ke sasaran
   self.stopped = () => { dama.hide(); blades.hide(); gust.hide(); feed.hide(); slabs.visible = false; self.hum(null); host.flare.color = undefined; ride.calm(); };
   self.start = () => {
@@ -166,7 +168,7 @@ function makeKuramaDama(host, world, stage, ride, plain = false) {
     if (t < T.go) { ride.body.muzzle(at, jaw); radius = (t > T.form ? 1 : 0) * S * lerp((0.006 + 0.105 * grown) * sw, 0.058 * sw, crush) * (1 + 0.02 * Math.sin(time * 27)); at.addScaledVector(jaw, radius * 0.9); } // tepat di bukaan mulut, searah rahangnya
     if (t < T.go) { const pour = smoothstep(t, T.form, T.form + 0.8) * (1 - smoothstep(t, T.wind, T.go)), p = act.pour; p.at.copy(at); p.r = Math.max(radius, h); p.k = pour; feed.show(ride, at, p.r, time, pour * smoothstep(t, T.form + 0.4, T.form + 1.2)); } else { act.pour.k = 0; feed.hide(); } // kesembilan ekor Kurama melengkung ke bola dan menuangkan chakranya selama memadat dan ditahan
     if (passed(T.go)) {
-      from.copy(at); self.block(from); dir.copy(target).sub(from); flight = clamp(dir.length() / 150, 0.6, 1.5); dir.normalize(); hitAt = T.go + flight; dama.shoot(from, dir); self.hum(null); self.whoosh(2.6); world.shake(14); world.flash(0.22); world.beam?.(from.x, from.z, target.x, target.z, 20, 1.2);
+      from.copy(at); self.block(from); dir.copy(target).sub(from); flight = clamp(dir.length() / 150, 0.6, 1.5); dir.normalize(); hitAt = T.go + flight; dama.shoot(from, dir); self.hum(null); self.whoosh(2.6); world.shake(14); world.flash(0.22); world.beam?.(from.x, from.z, target.x, target.z, 20, 1.2, from.y, target.y);
       a?.play('kyuubiPendek', { volume: 1.7, rate: 0.8, wet: 0.5 }); a?.play('damaTembak', { volume: 2 }); a?.play('blast', { volume: 2.4, rate: 0.45, wet: 0.5 }); a?.play('rocket', { volume: 1.6, rate: 1.1, length: 1.6, wet: 0.3 });
     }
     if (flying) { at.lerpVectors(from, target, u * (0.7 + 0.3 * u)); radius = S * lerp(0.058, 0.13, smoothstep(u, 0, 0.6)) * sw; at.y = Math.max(at.y, heightAt(at.x, at.z) + radius * 0.7); for (let i = 0; i < 5; i++) { N.crossVectors(dir, UP).multiplyScalar(rnd(-1, 1)); P.copy(at).addScaledVector(N, radius).setY(heightAt(at.x, at.z) + 0.4); dust.emit(P, V.copy(N).multiplyScalar(40).setY(rnd(4, 18)), rnd(1.2, 2.6), rnd(4, 10), 0.45, P.y); } } // alur debu terbelah

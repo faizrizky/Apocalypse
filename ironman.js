@@ -7,6 +7,7 @@
 // Kamera: di belakang bahu kanan seperti game aksi orang ketiga (sumbu dikunci ke arah bidikan saat jurus dimulai), mendorong masuk saat mengisi,
 // FOV menyentak saat menembak; gambar yang jauh dari badan (ledakan) dipotong langsung. Klik kiri = repulsor cepat tanpa mengisi (tap).
 // Matahari dan bulan bisa dihantam (bidik ke arahnya). Suara repulsor disintesis (audio.js), suara asisten memakai ucapan bawaan browser.
+import { cast, LIGHT, SOON } from './pvp.js';
 import * as THREE from 'three';
 import { pose, blend, C, ANKLE } from './rig.js';
 import { makeParticles } from './fx.js';
@@ -75,7 +76,7 @@ export function makeIronMan(host, world) {
     const st = { time: 0, age: 0 }, ax = { F: v(), L: v() }; // st: keadaan milik tiap jurus · ax: sumbu kamera, dikunci saat jurus dimulai
     const ground = (x, z) => world.solid(x, z);
     const trace = (origin, d, max, out) => { // sinar sampai menyentuh tanah atau atap; false = menembus langit
-      for (let m = 0, step = Math.max(1.5, h); m < max; m += step, step = Math.max(1.5 * h, m * 0.03)) { out.copy(origin).addScaledVector(d, m); if (out.y <= ground(out.x, out.z)) { out.y = ground(out.x, out.z); return true; } }
+      for (let m = 0, step = Math.max(1.5, h); m < max; m += step, step = Math.max(1.5 * h, m * 0.03)) { out.copy(origin).addScaledVector(d, m); if (world.body?.(out, step)) return true; /* badan lawan (multiplayer) */ if (out.y <= ground(out.x, out.z)) { out.y = ground(out.x, out.z); return true; } }
       out.copy(origin).addScaledVector(d, Math.min(max, 400)); return false;
     };
     const aimDir = (origin, out) => { out.copy(host.target).sub(origin); if (out.lengthSq() < 4) out.copy(self.F); return out.normalize(); };
@@ -88,7 +89,7 @@ export function makeIronMan(host, world) {
     const ball = (at, R, delay = 0) => { const f = fireballs.reduce((x, y) => x.age > y.age ? x : y); f.age = -delay; f.R = R; f.at.copy(at); };
     // ledakan api: gumpalan api bertumpuk, bara berjatuhan, asap gelap membubung, cincin kejut, ledakan permainan (bekas gosong, kerusakan, tong)
     const explosion = (at, R, power = 1) => {
-      weapons.explode(P.copy(at), clamp(R / (3 * h), 0.5, 4)); world.blast?.(at.x, at.z, R * 1.5, power); world.shake(Math.min(12, 1.5 + R * 0.12)); world.flash(Math.min(0.5, 0.05 + R * 0.006)); ring(at, R * 1.6);
+      weapons.explode(P.copy(at), clamp(R / (3 * h), 0.5, 4)); world.blast?.(at.x, at.z, R * 1.5, power, at.y); world.shake(Math.min(12, 1.5 + R * 0.12)); world.flash(Math.min(0.5, 0.05 + R * 0.006)); ring(at, R * 1.6);
       for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, d = i ? R * 0.35 : 0; ball(N.set(at.x + Math.cos(a) * d, at.y, at.z + Math.sin(a) * d), i ? R * rnd(0.45, 0.7) : R * 0.8, i * 0.06); }
       for (let i = 0, n = Math.round(20 + R * 4); i < n; i++) { const a = Math.random() * 6.28, s = rnd(0.3, 1) * R * 1.8; embers.emit(P.set(at.x, at.y + 0.5, at.z), V.set(Math.cos(a) * s, rnd(0.6, 1.8) * R, Math.sin(a) * s), rnd(0.6, 1.6), rnd(0.05, 0.16) * Math.sqrt(R), 1); }
       for (let i = 0, n = Math.round(10 + R * 2); i < n; i++) { const a = Math.random() * 6.28, s = rnd(0.1, 0.5) * R; smoke.emit(P.set(at.x + Math.cos(a) * R * 0.3, at.y + R * 0.4, at.z + Math.sin(a) * R * 0.3), V.set(Math.cos(a) * s, rnd(0.4, 1.2) * R, Math.sin(a) * s), rnd(2.5, 5), rnd(0.2, 0.45) * R, 0.6, at.y); dust.emit(P.set(at.x, at.y + 0.3, at.z), V.set(Math.cos(a) * s * 2, rnd(0.5, 4), Math.sin(a) * s * 2), rnd(1.5, 3), rnd(0.8, 1.8) * Math.sqrt(R), 0.45, at.y); }
@@ -112,8 +113,8 @@ export function makeIronMan(host, world) {
 
     const reset = () => { held = true; charge = 0; fired = false; beam?.stop(0.1); beam = null; for (const k of Object.keys(st)) if (k !== 'time') delete st[k]; Object.assign(st, { age: 0, hitAge: 99 }); camera.getWorldDirection(ax.F).setY(0); if (ax.F.lengthSq() < 1e-4) ax.F.copy(self.F); ax.F.normalize(); /* arah pandang pemain saat tombol ditekan (bidikan host.target belum diperbarui di frame ini) */ ax.L.set(ax.F.z, 0, -ax.F.x); };
     self.start = () => { if (!self.begin()) return; reset(); spec.start?.(ctx); };
-    self.tap = () => { if (self.phase === 'on' && st.quick) { if (self.t < 0.22) return; self.t = 0; } else if (!self.begin()) return; reset(); held = false; st.quick = true; }; // klik kiri: tembakan cepat, boleh beruntun
-    self.release = () => { held = false; };
+    self.tap = () => { if (self.phase === 'on' && st.quick) { if (self.t < 0.22) return; self.t = 0; } else if (!self.begin()) return; reset(); held = false; st.quick = true; self.cast = cast(LIGHT.tap); }; // klik kiri: tembakan cepat, boleh beruntun
+    self.release = () => { held = false; }; self.clash = () => self.phase === 'on' && spec.clash?.(ctx) || null;
     self.stopped = () => { for (const m of [...rays, ...glows, ...coils, ...muzzles]) m.visible = false; missile.visible = false; beam?.stop(0.2); beam = null; host.flare.k = 0; host.flare.color = undefined; self.rise = 0; reach.k = 0; fx(0); };
     const kill = self.kill; self.kill = () => { kill(); self.stopped(); for (const r of [...rings, ...fireballs]) { r.visible = false; r.age = 9; } };
     self.pose = (want, dt, time) => {
@@ -140,7 +141,7 @@ export function makeIronMan(host, world) {
   const repulsor = make('Digit1', {
     T: { aim: 0.32, fire: 0.42, done: 1.3 }, quick: { aim: 0.08, fire: 0.12, done: 0.5 }, holdAt: 0.32, maxCharge: 2, air: false,
     keys: c => [[c.T.aim * 0.8, READY], [c.T.fire, READY], [c.T.fire + 0.06, FIRE], [c.T.fire + 0.25, FIRE], [c.T.done, STAND]],
-    shake: c => c.charge * 0.6,
+    shake: c => c.charge * 0.6, clash: c => !c.st.quick && !c.held && !(c.fired && !c.st.bolt) && 'repulsor',
     start: c => { c.snd('charge', 1.1, 0.8); },
     update(c, dt, time) {
       const { self, T, st, h } = c; self.tick(dt); const t = self.t, big = c.charge / 2, twin = c.charge > 1.2; c.target.copy(host.target); c.face(dt, 16);
@@ -183,6 +184,7 @@ export function makeIronMan(host, world) {
 
   // ============ 2. UNIBEAM ============
   const unibeam = make('Digit2', {
+    clash: c => c.self.t > c.T.go - SOON && c.self.t < c.T.end && 'unibeam',
     T: { ready: 0.8, go: 0.9, end: 2.9, done: 3.6 }, air: false,
     keys: c => [[0.3, OPEN], [c.T.ready, WIDE], [c.T.go, WIDE], [c.T.end, WIDE], [c.T.done, STAND]],
     shake: c => c.self.t > c.T.go && c.self.t < c.T.end ? 1.2 : smoothstep(c.self.t, 0.3, c.T.ready) * 0.6,
@@ -204,7 +206,7 @@ export function makeIronMan(host, world) {
         if (hit) {
           c.glow(2, c.to, h * 2.6, 0.9); host.flare.at.copy(c.to); host.flare.k = h * 14;
           if (st.puff <= 0) { st.puff = 0.05; for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28, s = rnd(8, 30); c.embers.emit(c.to, c.V.set(Math.cos(a) * s, rnd(8, 30), Math.sin(a) * s), rnd(0.4, 1.1), rnd(0.05, 0.14), 1); dust.emit(c.to, c.V.set(Math.cos(a) * s * 0.6, rnd(3, 12), Math.sin(a) * s * 0.6), rnd(1, 2.2), rnd(1.2, 3), 0.4, c.to.y); } }
-          if (st.due <= 0) { st.due = 0.3; c.explosion(c.to, h * 2.4, 0.8); world.beam?.(host.x, host.z, c.to.x, c.to.z, h * 1.2, 0.5); if (!c.scar || c.scar.depth === 0) c.crater(c.to, h * 1.4, h * 0.45); if (c.scar) { c.scar.bx = c.to.x; c.scar.bz = c.to.z; c.scar.ax = host.x; c.scar.az = host.z; c.scar.depth = Math.max(c.scar.depth, h * 0.2); } }
+          if (st.due <= 0) { st.due = 0.3; c.explosion(c.to, h * 2.4, 0.8); world.beam?.(host.x, host.z, c.to.x, c.to.z, h * 1.2, 0.5, host.focus.y, c.to.y); if (!c.scar || c.scar.depth === 0) c.crater(c.to, h * 1.4, h * 0.45); if (c.scar) { c.scar.bx = c.to.x; c.scar.bz = c.to.z; c.scar.ax = host.x; c.scar.az = host.z; c.scar.depth = Math.max(c.scar.depth, h * 0.2); } }
         } else glows[2].visible = false;
         world.shake(1.6); c.fx(0.7, { lines: 0.4, chroma: 0.5, vignette: 0.3 });
       } else if (t >= T.end && !st.cut) {
@@ -223,7 +225,7 @@ export function makeIronMan(host, world) {
   // tangan kanan menunjuk sasaran, rudal keluar dari kantung bahu kiri, melesat, lalu ledakan jamur api (dibuat sendiri: ringan, tidak membekukan permainan)
   const nukeAt = (c, at) => {
     const { h } = c, R = h * 26; c.explosion(at, R, 3); c.crater(at, R * 0.8, R * 0.16); c.ring(at, R * 2.8); setTimeout(() => c.ring(at, R * 4), 220);
-    world.flash(0.85); world.shake(16); world.blast?.(at.x, at.z, R * 3, 3); world.audio()?.play('nuclear', { volume: 1.6, wet: 0.4 }); world.audio()?.play('massive', { volume: 2.2, rate: 0.6, wet: 0.5 }); world.audio()?.play('bassDrop', { volume: 3, wet: 0.4 });
+    world.flash(0.85); world.shake(16); world.blast?.(at.x, at.z, R * 3, 3, at.y); world.audio()?.play('nuclear', { volume: 1.6, wet: 0.4 }); world.audio()?.play('massive', { volume: 2.2, rate: 0.6, wet: 0.5 }); world.audio()?.play('bassDrop', { volume: 3, wet: 0.4 });
     for (let i = 1; i <= 6; i++) c.ball(c.N.set(at.x + rnd(-1, 1) * R * 0.1, at.y + R * 0.32 * i, at.z + rnd(-1, 1) * R * 0.1), R * (0.42 - 0.02 * i), 0.1 + i * 0.07); // batang jamur
     for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; c.ball(c.N.set(at.x + Math.cos(a) * R * 0.55, at.y + R * 2.1, at.z + Math.sin(a) * R * 0.55), R * rnd(0.55, 0.75), 0.5 + i * 0.03); } // topi jamur
     c.ball(c.N.set(at.x, at.y + R * 2.3, at.z), R * 0.95, 0.45);
@@ -251,7 +253,7 @@ export function makeIronMan(host, world) {
       if (!st.go && t >= T.go) {
         st.go = true; glows[0].visible = glows[1].visible = false; host.flare.k = 0; const from = pod.clone().addScaledVector(UP, 0.25 * h), sun = c.sky(c.dir); let to;
         if (sun) to = from.clone().addScaledVector(c.dir, 600);
-        else { c.trace(from, c.dir, world.range(), c.to); c.V.copy(c.to).sub(host.focus).setY(0); if (c.V.lengthSq() < 1) c.V.copy(self.F); c.V.setLength(clamp(c.V.length(), 140, 900)); to = host.focus.clone().add(c.V); to.y = c.ground(to.x, to.z); } // cukup jauh supaya Iron Man di luar ledakan
+        else { c.trace(from, c.dir, world.range(), c.to); c.V.copy(c.to).sub(host.focus).setY(0); if (c.V.lengthSq() < 1) c.V.copy(self.F); c.V.setLength(clamp(c.V.length(), host.prey ? 0 : 140, 900)); to = host.focus.clone().add(c.V); to.y = c.ground(to.x, to.z); } // cukup jauh supaya Iron Man di luar ledakan
         const flight = clamp(from.distanceTo(to) / 360, 0.7, 2);
         c.st.flying = { from, to, pos: from.clone(), t: 0, flight, arc: sun ? 0 : from.distanceTo(to) * 0.12, sun, done: false };
         world.audio()?.play('missile', { volume: 2 }); self.whoosh(1.6); world.shake(3); host.kick({ hz: -16, sp: -2 });
@@ -269,6 +271,7 @@ export function makeIronMan(host, world) {
 
   // ============ 4. CLEAN SLATE ============
   const clean = make('Digit4', {
+    clash: c => c.self.t > c.T.go - SOON && c.self.t < c.T.end && 'clean',
     T: { rise: 0.8, charge: 1.45, go: 1.55, end: 3.6, nova: 3.9, done: 5.6 }, air: true,
     keys: c => [[0.25, FLOAT], [c.T.go, FLOAT], [c.T.end, FLOAT], [c.T.done, STAND]],
     shake: c => smoothstep(c.self.t, 0.8, c.T.go),
@@ -291,7 +294,7 @@ export function makeIronMan(host, world) {
         st.due = (st.due ?? 0) - dt; st.puff = (st.puff ?? 0) - dt;
         if (hit) { c.glow(3, c.to, h * 3.5, 0.9); host.flare.at.copy(c.to); host.flare.k = h * 18; } else glows[3].visible = false;
         if (hit && st.puff <= 0) { st.puff = 0.05; for (let i = 0; i < 10; i++) { const a = Math.random() * 6.28, s = rnd(10, 40); c.embers.emit(c.to, c.V.set(Math.cos(a) * s, rnd(8, 40), Math.sin(a) * s), rnd(0.4, 1.2), rnd(0.06, 0.16), 1); dust.emit(c.to, c.V.set(Math.cos(a) * s * 0.6, rnd(3, 16), Math.sin(a) * s * 0.6), rnd(1, 2.4), rnd(1.4, 3.6), 0.4, c.to.y); } }
-        if (hit && st.due <= 0) { st.due = 0.2; c.explosion(c.B.copy(c.to).add(c.V.set(rnd(-1, 1), 0, rnd(-1, 1)).multiplyScalar(h * 3)), h * rnd(2.5, 4), 0.9); world.beam?.(host.x, host.z, c.to.x, c.to.z, h * 1.6, 0.6); }
+        if (hit && st.due <= 0) { st.due = 0.2; c.explosion(c.B.copy(c.to).add(c.V.set(rnd(-1, 1), 0, rnd(-1, 1)).multiplyScalar(h * 3)), h * rnd(2.5, 4), 0.9); world.beam?.(host.x, host.z, c.to.x, c.to.z, h * 1.6, 0.6, host.focus.y, c.to.y); }
         world.shake(2.2); c.fx(0.9, { lines: 0.5, chroma: 0.6, vignette: 0.35 });
       } else if (t >= T.end && c.beam) { c.beam.stop(0.4); c.beam = null; for (const i of [0, 1, 2, 3]) rays[i].visible = false; for (const m of coils) m.visible = false; glows[3].visible = false; for (const m of muzzles) m.visible = false; c.fx(0); }
       if (!st.nova && t >= T.nova && st.at) { st.nova = true; nukeAt(c, st.at.clone()); } // penutup: ledakan jamur api di titik bidik terakhir

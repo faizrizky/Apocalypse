@@ -72,11 +72,11 @@ export function makeMjolnir(host, world) {
   };
   const strike = () => {
     const k = power, air = at.y - world.solid(at.x, at.z) > 4 * h, spot = { x: at.x, z: at.z, ...(air ? { y: at.y, air } : {}) };
-    weapons.explode(P.copy(at), 0.8 + 2.4 * k); world.blast?.(at.x, at.z, 40 + 150 * k, 0.6 + 0.5 * k);
+    weapons.explode(P.copy(at), 0.8 + 2.4 * k); world.blast?.(at.x, at.z, 40 + 150 * k, 0.6 + 0.5 * k, at.y);
     host.strikes.add({ ...spot, power: 0.9 + 1.6 * k, life: 0.4 + 0.35 * k, mute: true });
     for (let i = 0, n = Math.round(12 * k); i < n; i++) { const a = i * 2.4 + rnd(-0.4, 0.4), d = h * rnd(3, 4 + 9 * k); host.strikes.add({ x: at.x + Math.cos(a) * d, z: at.z + Math.sin(a) * d, above: at.y, power: rnd(0.5, 0.7 + 0.6 * k), delay: 0.07 + i * 0.1, loud: i % 4 === 1 }); }
     hammer.sfx.hit('strike', 0.6 + 0.3 * k); if (k > 0.3) { host.strikes.hush(); world.audio()?.play('clap', { offset: 0.5, volume: 0.5 * k }); }
-    if (k > 0.5) world.beam?.(from.x, from.z, at.x, at.z, 5 * k, 0.6 * k);
+    if (k > 0.5) world.beam?.(from.x, from.z, at.x, at.z, 5 * k, 0.6 * k, from.y, at.y);
     world.flash(0.08 + 0.3 * k); world.shake(1.5 + 4 * k);
   };
 

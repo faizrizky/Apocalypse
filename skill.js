@@ -31,6 +31,7 @@ export function skillInput(state, event) {
   return s;
 }
 
+import { cast, damageOf } from './pvp.js';
 // Mana: tiap skill memotong mana saat mulai, charge.js mengisinya. Kembali normal dari mode berubah (Super Saiyan, All Father, Biju) gratis.
 export const FULL = 1000, FILL = 7; // mana penuh · detik dari 0 sampai penuh
 export const refill = (mana, dt) => Math.min(FULL, mana + dt * FULL / FILL);
@@ -41,7 +42,7 @@ export function pay(host, skill, code) {
   const cost = price(skill), idle = skill.phase === 'idle';
   if (idle && host.energy < cost) return false;
   skill.press(code);
-  if (idle && skill.phase !== 'idle') host.energy -= cost;
+  if (idle && skill.phase !== 'idle') { host.energy -= cost; skill.cast = cost ? cast(damageOf(cost)) : null; }
   return true;
 }
 
@@ -74,7 +75,7 @@ export function skillSet(list) {
   const set = { list, busy: false, reach: null, phase: 'idle' };
   const pick = () => { const a = list.find(s => s.busy); set.busy = !!a; set.reach = a?.reach ?? list.at(-1)?.reach ?? null; /* charge (selalu terakhir) masih melepas arah telapaknya sesudah tidak sibuk */ set.phase = a?.phase ?? 'idle'; set.active = a ?? null; };
   set.pose = (want, dt, time) => { for (const s of list) s.pose(want, dt, time); pick(); };
-  set.update = (dt, time) => { for (const s of list) s.update(dt, time); pick(); };
+  set.update = (dt, time) => { for (const s of list) { set.turn = s; s.update(dt, time); } set.turn = null; pick(); }; // turn: pemilik ledakan yang terjadi saat ini (PvP)
   set.frame = (camera, dt) => { for (const s of list) s.frame?.(camera, dt); };
   set.reset = () => list.forEach(s => s.reset?.());
   set.kill = () => { list.forEach(s => s.kill?.()); pick(); };

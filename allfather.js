@@ -106,7 +106,7 @@ export function makeAllFather(host, world) {
   const burst = () => {
     after = 0; self.gold = true;
     const ground = heightAt(self.feet.x, self.feet.z), low = self.feet.y - ground < h * 3;
-    world.flash(0.45); world.shake(5); host.kick({ hy: -16, sp: -2.5 }); world.blast?.(host.x, host.z, 200, 1);
+    world.flash(0.45); world.shake(5); host.kick({ hy: -16, sp: -2.5 }); world.blast?.(host.x, host.z, 200, 1, host.y);
     sfx.hit('ring', 0.7); self.boom(0.7, 8); self.clap(0.4, 0.85, 3.5); self.sound('bassDrop', { volume: 0.8, wet: 0.3 }); self.sound('crackle', { volume: 1.4, rate: 1.1, loop: true, length: 2 });
     hum?.stop(0.1); hum = world.audio()?.play('crackle', { volume: 0.25, rate: 0.9, loop: true }) ?? null; // listrik pelan selama mode kuning
     for (let i = 0; i < 380; i++) { V.set(rnd(-1, 1), rnd(-0.7, 1), rnd(-1, 1)).normalize(); sparks.emit(P.copy(mid).addScaledVector(V, 0.2 * h), V.multiplyScalar(rnd(4, 24)), rnd(0.5, 1.8), rnd(0.04, 0.14), 1, -1e3); }

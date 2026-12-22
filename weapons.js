@@ -7,7 +7,7 @@ import { SCARS, syncScars } from './world.js';
 const rnd = THREE.MathUtils.randFloat;
 
 // launchSound: dipanggil tiap peluncuran, mengembalikan { stop(fade) } yang dihentikan halus saat peluru mengenai sesuatu
-export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun, launchSound, reach = () => 1 }) {
+export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun, onHit = () => {}, targets = () => [], launchSound, reach = () => 1 }) {
   const fire = makeParticles({ max: 1200, color: 0xffffff, drag: 3, grow: 2.2, gravity: 2.5, swirl: 0.5, fire: true });
   const smoke = makeParticles({ max: 1200, color: 0x3a2a24, drag: 1.6, grow: 3, gravity: 1.2, swirl: 1.2 });
   const sparks = makeParticles({ max: 900, color: 0xffffff, drag: 0.7, gravity: -14, fire: true });
@@ -95,14 +95,14 @@ export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun, l
 
   const cooldown = { rocket: 0, nuke: 0 };
   // toSun: target berada di arah matahari, jadi roket "sampai" setelah terbang beberapa saat
-  function shoot(from, target, { nuke = false, toSun = false, size = 1 } = {}) {
+  function shoot(from, target, { nuke = false, toSun = false, size = 1, foe = false } = {}) {
     const kind = nuke ? 'nuke' : 'rocket';
     if (cooldown[kind] > 0) return false;
     cooldown[kind] = nuke ? 0.22 : 0.3;
     const rocket = rockets.next(), u = rocket.userData;
     u.pos.copy(from);
     u.vel.copy(target).sub(from).normalize().multiplyScalar((nuke ? 120 : 110) * (toSun ? 1 : reach()));
-    Object.assign(u, { life: toSun ? 1.8 : 4 * Math.sqrt(reach()), nuke, toSun, meteor: false, sound: launchSound?.() });
+    Object.assign(u, { life: toSun ? 1.8 : 4 * Math.sqrt(reach()), nuke, toSun, foe, meteor: false, sound: launchSound?.() });
     rocket.scale.setScalar((nuke ? 3 : 1) * size);
     rocket.position.copy(from);
     rocket.lookAt(target);
@@ -127,7 +127,8 @@ export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun, l
       if (!rocket.visible) continue;
       const u = rocket.userData;
       u.life -= dt;
-      const hit = stepShot(u.pos, u.vel, dt, heightAt, barrels);
+      const hit = stepShot(u.pos, u.vel, dt, heightAt, u.foe || u.meteor ? barrels : [...barrels, ...targets()]);
+      if (hit && !u.foe && !u.meteor) onHit(hit);
       rocket.position.copy(u.pos);
       smoke.emit(u.pos, V.set(rnd(-0.5, 0.5), rnd(0, 0.8), rnd(-0.5, 0.5)), rnd(0.6, 1.1) * (u.nuke ? 2 : 1), rnd(0.35, 0.6) * (u.nuke ? 2.5 : 1), 0.35, u.pos.y - 5);
       if (u.meteor) fire.emit(u.pos, V.set(rnd(-1, 1), rnd(0, 2), rnd(-1, 1)), rnd(0.4, 0.8), rnd(1.2, 2.4), 0.8, u.pos.y - 9);

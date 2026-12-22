@@ -205,7 +205,7 @@ export function makeKamehameha(host, world) {
       Object.assign(scar, { depth: 0, heat: 1, width: 1 });
     } else if (state.phase === 'end') {
       snd.roar?.stop(0.9); snd.blast?.stop(1.4); endT = 0;
-    } else if (state.phase === 'idle') { snd.chant?.stop(0.2); snd.whine?.stop(0.2); snd.roar?.stop(0.5); }
+    } else if (state.phase === 'idle') { snd.chant?.stop(0.5); snd.whine?.stop(0.5); snd.roar?.stop(0.7); snd.blast?.stop(1); }
   };
   const can = () => host.active && (host.mode === 'stand' || host.mode === 'fly');
   self.press = () => { if (state.phase === 'idle' && can() && !host.skill?.busy) go('press'); };
@@ -218,6 +218,7 @@ export function makeKamehameha(host, world) {
     if (state.phase === 'charge') go('space');
     else if (state.phase === 'fire' && state.hold) { bigTarget = Math.min(3, bigTarget + 0.7); shockwave(); blastRing(12 + 4 * bigTarget); world.blast?.(center.x, center.z, 200 + 120 * bigTarget, 1.2); }
   };
+  self.clash = () => state.phase === 'fire' ? 'kame' : null; // adu jurus (pvp.js)
   self.cancel = () => { go('cancel'); hideAll(); };
   self.reset = () => { scar = null; }; // R: parit dikembalikan oleh dunia, jangan digali lagi
   // kembali ke menu: karakter berhenti di-update, jadi tidak boleh ada yang menunggu memudar (cancel saja menyisakan musik dan efek)
@@ -365,7 +366,7 @@ export function makeKamehameha(host, world) {
       const ground = aimPoint(center.clone(), dir, world.solid ?? heightAt, [], 700 * (world.reach?.() ?? 1)); // sinar tertahan atap gedung sampai gedungnya runtuh
       hit.set(ground.x, ground.y, ground.z);
       const full = center.distanceTo(hit);
-      if (state.phase === 'fire' && (beamDue -= dt) <= 0) { beamDue = 0.15; world.beam?.(center.x, center.z, center.x + dir.x * ext, center.z + dir.z * ext, Math.max(rad * 1.8, 14 * (world.mapScale?.() ?? 1)), 1.4 + big); } // menyapu gedung sepanjang sinar
+      if (state.phase === 'fire' && (beamDue -= dt) <= 0) { beamDue = 0.15; world.beam?.(center.x, center.z, center.x + dir.x * ext, center.z + dir.z * ext, Math.max(rad * 1.8, 14 * (world.mapScale?.() ?? 1)), 1.4 + big, center.y, center.y + dir.y * ext); } // menyapu gedung sepanjang sinar
       ext = Math.min(full, ext + dt * 520 * (world.reach?.() ?? 1));
       const onGround = ext >= full - 0.5 && full < 690 * (world.reach?.() ?? 1);
       const retract = state.phase === 'end' ? ext * smoothstep(endT, 0, 0.9) : 0; // akhir: ekor menyusul ke depan

@@ -3,6 +3,7 @@
 //   -> busur sembilan planet bercincin di depan Kurama, pita angin putih berputar -> Naruto mengayun, semuanya melesat beruntun dengan ekor cahaya
 //   -> berkumpul di sasaran -> mulut Kurama menembakkan Bijuudama merah, sinar magenta menembusnya -> satu ledakan raksasa
 // Tahan tombol: terus mengisi; dilepas: Naruto meneriakkan nama jurusnya, lalu melempar.
+import { SOON } from './pvp.js';
 import * as THREE from 'three';
 import { pose, blend, ANKLE } from './rig.js';
 import { fillOf, common, put, makeDama, makeFeed, tint, SWING, NOISE, FLAT, BALL, FACE, AURA, BEAM, RING, CORE, WIDE } from './bijuudama.js';
@@ -82,6 +83,7 @@ export function makeChou(host, world, stage) {
   const rings = Array.from({ length: 12 }, () => Object.assign(put(scene, disc, FLAT, RING, { tint: tint([0.7, 0.8, 1]) }, { order: 3, add: true }), { born: -9 })), gusts = [0, 1, 2].map(i => put(scene, new THREE.CylinderGeometry(1, 1, 0.16, 72, 1, true), FLAT, GUST, {}, { order: 4 })), dama = makeDama(world, h, { fly: [1.4, 0.3, 0.03], beam: [1.35, 0.1, 0.95], ring: [1.1, 0.6, 0.35] }, 60), breath = makeFeed(world, [1, 1, 1], 1);
   const clones = bakeClones(stage, scene, HANG, 8);
   const RAD = i => h * (i === NARUTO ? 3.2 : 2.9), hideStar = s => { s.blades.hide(); s.heart.visible = s.glow.visible = s.trail.visible = false; };
+  self.clash = () => self.phase === 'on' && self.t > T.go - SOON && self.t < merge ? 'chou' : null;
   const clear = () => { for (const s of stars) { hideStar(s); s.burst.visible = false; } for (const m of [...rings, ...gusts, ...clones]) m.visible = false; dama.hide(); breath.hide(); };
   const leave = () => { if (host.ride) { host.ride.calm(); host.ride.hover = 0; } };
   self.stopped = () => { clear(); self.hum(null); host.flare.color = undefined; leave(); };
@@ -137,7 +139,7 @@ export function makeChou(host, world, stage) {
       const q = smoothstep(t, load, shoot - 0.3), tight = smoothstep(t, shoot - 0.3, shoot - 0.05), u = clamp((t - shoot) / (merge - shoot), 0, 1); let rad = S * lerp(0.115 * q, 0.085, tight) * self.swell();
       if (passed(load)) { self.hum('dama'); self.sound('damaIsi', { volume: 1.6 }); }
       if (t < shoot) { ride.body.muzzle(shot, jaw); shot.addScaledVector(jaw, rad * 0.95); aimed.copy(shot); /* titik tolak tembakan: selalu bola yang terakhir di mulut */ } else shot.lerpVectors(aimed, C, u * (0.6 + 0.4 * u));
-      if (passed(shoot)) { aimed.copy(shot); way.copy(C).sub(shot).normalize(); dama.shoot(shot, way); self.hum(null); self.whoosh(2.4); world.shake(12); world.flash(0.2); a?.play('damaSinar', { volume: 2 }); a?.play('blast', { volume: 2.2, rate: 0.5, wet: 0.5 }); world.beam?.(shot.x, shot.z, C.x, C.z, 16, 1); }
+      if (passed(shoot)) { aimed.copy(shot); way.copy(C).sub(shot).normalize(); dama.shoot(shot, way); self.hum(null); self.whoosh(2.4); world.shake(12); world.flash(0.2); a?.play('damaSinar', { volume: 2 }); a?.play('blast', { volume: 2.2, rate: 0.5, wet: 0.5 }); world.beam?.(shot.x, shot.z, C.x, C.z, 16, 1, shot.y, C.y); }
       dama.show(dt, time, shot, Math.max(0.01, rad), { hot: Math.max(0.55 * q, tight, t > shoot ? 1 : 0), flying: t > shoot, pull: q * (1 - tight), reach: 0.5 * S, size: 0.32 * S, quick: 1 }); breath.breath(shot, Math.max(3 * rad, 0.2 * S), time, q * (1 - smoothstep(t, shoot - 0.15, shoot))); if (t < shoot && q > 0.2) dama.spark(dt, shot, rad, tight, ride.body.group.position); else dama.quiet();
       if (t > shoot) dama.fly(time, shot, rad, u, 1);
     }

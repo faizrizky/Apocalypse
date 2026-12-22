@@ -2,6 +2,7 @@
 //   Naruto melesat ke langit dengan tangan terangkat, puluhan bunshin muncul di sekelilingnya -> Rasengan di telapak mereka membengkak sampai bergerombol memenuhi langit
 //   -> Naruto meneriakkan nama jurusnya, semuanya dijatuhkan beruntun ke sasaran -> kubah-kubah biru meletup, lalu menyatu jadi satu ledakan
 // Tahan tombol: bola makin besar dan makin banyak, sampai 1000%.
+import { SOON } from './pvp.js';
 import * as THREE from 'three';
 import { pose, blend } from './rig.js';
 import { common, put, tint, fillOf, standOff, stirSand, SWING, NOISE, FACE, FLAT, BALL, CORE, AURA, TARE } from './bijuudama.js';
@@ -29,6 +30,7 @@ export function makeTarengan(host, world, stage) {
   // susunan gerombol: bola 0 di telapak Naruto, sisanya memenuhi kubah di belakang dan atasnya (spiral emas, sedikit acak)
   const balls = Array.from({ length: N }, (_, i) => { const u = i / N, a = i * 2.39996, r = Math.sqrt(u); return { i, x: Math.cos(a) * r * 11.5 + rnd(-0.6, 0.6), y: 4.6 + (1 - r) * 5 + Math.sin(a) * r * 4.4 + rnd(-0.5, 0.5), z: -1.5 - (1 - r) * 3.5 + rnd(-2, 1), size: rnd(1.15, 1.85), late: 0.05 + 0.9 * u + rnd(0, 0.15), order: i, at: v(), from: v(), to: v(), dir: v(), hit: false }; });
   const gap = 0.05, flight = 0.72; let count = FEW, next = 0, last = 0, high = 0;
+  self.clash = () => self.phase === 'on' && self.t > T.go - SOON && self.t < last ? 'tarengan' : null;
   const hideAll = () => { for (const m of [skins, halos, glow, ...bursts, ...clones]) m.visible = false; };
   self.stopped = () => { hideAll(); self.hum(null); self.rise = 0; host.flare.color = undefined; };
   self.start = () => { if (!self.begin()) return; self.endBlast(); self.charge = 0; self.aim(12 * h); for (const b of balls) b.hit = false; for (const b of bursts) b.age = 9; self.shadow = 60; self.sound('segel', { volume: 1.6, offset: 0.38 }); self.sound('kagebunshin', { volume: 1, delay: 0.1 }); };
@@ -54,7 +56,7 @@ export function makeTarengan(host, world, stage) {
       const lunge = smoothstep(t, go - 0.05, go + 0.25), on = b.i ? smoothstep(t, T.form + b.late - 0.15, T.form + b.late) * (b.i < count ? 1 : 0) * (1 - smoothstep(t, go + 0.3, go + 0.45)) : 0; P.addScaledVector(UP, -r - 1.25 * h).addScaledVector(F, lunge * 2 * h); Q.setFromAxisAngle(UP, host.heading).multiply(TURN.setFromAxisAngle(X, 0.8 * lunge)); for (const m of clones) m.setMatrixAt(b.i, M.compose(P, Q, S.setScalar(on)));
       if (shown) live++;
       if (w >= 1 && !b.hit && b.i < count) { // satu bola jatuh: kubah kecil, tanah terhempas
-        b.hit = true; const c = bursts[next++ % BURSTS]; c.age = 0; c.size = h * 5.5 * b.size * (1 + 0.8 * u); c.position.copy(b.to); world.shake(4 + 3 * u); if (b.i % 3 === 0) { a?.play('blast', { volume: 1.1, rate: rnd(0.6, 1.05), wet: 0.4 }); world.blast?.(b.to.x, b.to.z, c.size, 0.9); }
+        b.hit = true; const c = bursts[next++ % BURSTS]; c.age = 0; c.size = h * 5.5 * b.size * (1 + 0.8 * u); c.position.copy(b.to); world.shake(4 + 3 * u); if (b.i % 3 === 0) { a?.play('blast', { volume: 1.1, rate: rnd(0.6, 1.05), wet: 0.4 }); world.blast?.(b.to.x, b.to.z, c.size, 0.9, b.to.y); }
         for (let i = 0; i < 5; i++) { const g = Math.random() * 6.28; stage.dust.emit(P.copy(b.to), V.set(Math.cos(g) * h * 5, rnd(1, 4) * h, Math.sin(g) * h * 5), rnd(0.9, 1.7), h * rnd(0.5, 1.3)); }
       }
     }

@@ -199,7 +199,7 @@ export function makeSuperSaiyanBlue(host, world) {
     audio()?.play('nuclear', { volume: 0.7, wet: 0.5 }); audio()?.play('bassDrop', { volume: 2.5, wet: 0.3 });
     // kawah bundar di bawah kaki (bentuk parit dengan dua ujung di titik yang sama)
     const low = feet.y - heightAt(feet.x, feet.z) < 4; // di udara: tanah tidak berkawah
-    world.blast?.(host.x, host.z, 140 + 260 * dk(), 1.0); // ledakan aura merobohkan gedung di sekitar (peta kota)
+    world.blast?.(host.x, host.z, 140 + 260 * dk(), 1.0, host.y); // ledakan aura merobohkan gedung di sekitar (peta kota)
     if (low) scar = SCARS.find(s => s.depth === 0) ?? SCARS.reduce((a, b) => a.heat < b.heat ? a : b);
     if (scar) Object.assign(scar, { ax: host.x, az: host.z, bx: host.x, bz: host.z + 0.01, width: h * 1.1, depth: 0, heat: 0.35 });
     for (let i = 0, n = Math.ceil(420 * dk() ** 1.5), k = dk(); i < n; i++) { const a = Math.random() * 6.28, sp = rnd(40, 120) * k; dust.emit(P.set(feet.x + Math.cos(a) * 4 * k, feet.y + 0.5, feet.z + Math.sin(a) * 4 * k), V.set(Math.cos(a) * sp, rnd(2, 14) * k, Math.sin(a) * sp), rnd(1.4, 3), rnd(6, 16) * k, 0.5, feet.y); }

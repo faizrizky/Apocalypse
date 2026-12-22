@@ -112,8 +112,8 @@ function retarget(src, names, rig) {
 // takeoff = 'hammer': cara terbang Thor (putar palu dulu), 'none': tidak bisa terbang, selain itu kuda-kuda roket ala Gipsy
 // moves (opsional): awal nama klip bawaan model untuk idle/walk/run, combo = urutan klip pukulan per klik,
 // skills = { <kind skill>: [{ clip, hold, fire, up }] } klip yang menggantikan badan selama skill itu (hold = detik ditahan saat mengisi, fire = detik pose menembak, up = varian bidikan ke atas)
-export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust, onCue, boosters = true, takeoff = 'jet', moves = {}, size = 1, gaitStyle, collide = null, ambientDust = () => true, onBytes }) {
-  const S = GIPSY * size, pace = Math.sqrt(size); // size: tinggi relatif Gipsy (manusia ±0,14 = 1,9 m); langkah tidak ikut mengecil sebanyak badan supaya tetap enak dikendalikan
+export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust, onCue, boosters = true, takeoff = 'jet', moves = {}, size = 1, build = 1, gaitStyle, collide = null, ambientDust = () => true, onBytes }) {
+  const S = GIPSY * size * build /* build: model disamakan menurut pinggul, padahal panjang kaki dan badannya berbeda; pengali ini menyamakan tinggi sebenarnya */, pace = Math.sqrt(size); // size: tinggi relatif Gipsy (manusia ±0,14 = 1,9 m); langkah tidak ikut mengecil sebanyak badan supaya tetap enak dikendalikan
   const gltf = await new GLTFLoader().loadAsync(url, e => onBytes?.('model', e)), model = normalise(gltf.scene);
   model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; } });
   const pristine = moves.doubles ? cloneModel(model) : null; // salinan pose istirahat untuk bunshin, dibuat sebelum rangkanya digerakkan
@@ -258,7 +258,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   self.leave = () => { if (self.mode === 'stand' && !self.skill?.busy) { self.ride?.quit(); self.active = false; } };
   self.ground = () => { to('stand'); self.y = floorAt(self.x, self.z); self.vx = self.vy = self.vz = 0; walkV = 0; }; // skill mendaratkan karakter yang sedang terbang
   self.canFly = takeoff !== 'none';
-  self.soar = () => { if (self.mode !== 'fly') { to('fly'); self.y += 0.4; } onCue('dash'); springs.kick({ sp: -5, bp: 2.5, uzR: -9, uzL: -9 }); for (let i = 0; i < 70; i++) vapor.emit(P.copy(self.focus), V.set(rnd(-1, 1), rnd(-0.6, 1), rnd(-1, 1)).multiplyScalar(60 * size), rnd(0.3, 0.7), rnd(2, 5) * size, 0.2, -1e3); }; // super dash: langsung melesat, juga dari tanah
+  self.soar = quiet => { if (self.mode !== 'fly') { to('fly'); self.y += 0.4; } if (quiet) return; /* baru ngeden, belum melesat */ onCue('dash'); springs.kick({ sp: -5, bp: 2.5, uzR: -9, uzL: -9 }); for (let i = 0; i < 70; i++) vapor.emit(P.copy(self.focus), V.set(rnd(-1, 1), rnd(-0.6, 1), rnd(-1, 1)).multiplyScalar(60 * size), rnd(0.3, 0.7), rnd(2, 5) * size, 0.2, -1e3); }; // super dash: langsung melesat, juga dari tanah
   self.settle = () => { const up = self.y - floorAt(self.x, self.z); if (up < 14 * size) self.ground(); else if (up < 60 * size || !self.canFly) to('land'); }; // sesudah super dash
   self.sync = mode => { if (mode !== self.mode) to(mode); }; // lawan di multiplayer: gerakannya dikirim pemain lain
   self.equip = skill => { self.skill = skill; return self; };

@@ -1,12 +1,13 @@
 // Multiplayer P2P: WebRTC lewat Trystero, pensinyalan memakai tracker torrent publik, tanpa server sendiri.
-// Yang dikirim: karakter, peta, posisi, arah, gerakan, dan mana. Skill dan kerusakan belum disinkronkan (menunggu sistem PvP).
+// Yang dikirim: karakter, peta, posisi, arah, gerakan, mana, darah, bidikan, tombol jurus, dan pukulan yang kena (aturannya di pvp.js).
 import * as THREE from 'three';
-import { openKeys, readRoom, readState } from './netstate.js';
+import { openKeys, readAct, readRoom, readState } from './netstate.js';
+import { readClash, readHit } from './pvp.js';
 
 const RATE = 10, SILENT = 6000; // kirim 10 kali per detik, posisi di sisi penerima dihaluskan · ms tanpa kabar sebelum lawan dianggap keluar
 const labelOf = text => {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-  const g = c.getContext('2d'); g.font = 'bold 34px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 6;
+  const g = c.getContext('2d'); g.font = "italic 700 38px 'Barlow Condensed', system-ui, sans-serif"; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 6;
   g.strokeText(text, 128, 44); g.fillText(text, 128, 44);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true, fog: false, sizeAttenuation: false }));
   s.scale.set(0.16, 0.04, 1); s.renderOrder = 10; return s;
@@ -38,10 +39,11 @@ export async function openLobby({ maps, mine, onList }) {
 }
 
 // local(): { id | null (masih di menu), map, host, x, y, z, heading, mode, keys, energy } pemain ini.
-// spawn(id): model lawan (karakter jaeger.js tanpa skill) atau null; free(model) saat tidak dipakai lagi. onChange(): lawan masuk, keluar, ganti karakter atau peta.
-export async function joinRoom({ scene, room, password, onDenied = () => {}, ids, maps, names, local, spawn, free, onChange = () => {} }) {
+// tall(id): tinggi badan lawan (meter). act(model, kejadian): jurus lawan. onHit(pukulan, peer): pemain ini kena. onFoe(sekarang, sebelumnya): darah atau kekalahan lawan berubah.
+// spawn(id): model lawan (karakter jaeger.js, skill-nya tanpa kerusakan) atau null; free(model) saat tidak dipakai lagi. onChange(): lawan masuk, keluar, ganti karakter atau peta.
+export async function joinRoom({ scene, room, password, onDenied = () => {}, ids, maps, names, local, tall, spawn, free, act = () => {}, onHit = () => {}, onFoe = () => {}, onClash = () => {}, onChange = () => {} }) {
   const { joinRoom: join, selfId } = await load(); await closing;
-  const net = join({ appId: APP, ...(password && { password }) }, room, onDenied /* password salah */), [send, onPos] = net.makeAction('pos'), foes = new Map(); // peerId -> { peer, state, marker, model, to }
+  const net = join({ appId: APP, ...(password && { password }) }, room, onDenied /* password salah */), [send, onPos] = net.makeAction('pos'), [sendAct, onAct] = net.makeAction('act'), [sendHit, onHurt] = net.makeAction('hit'), [sendClash, onBout] = net.makeAction('clash'), foes = new Map(); // peerId -> { peer, state, marker, model, to }
   let gone = false;
   const strip = f => { if (f.marker) { scene.remove(f.marker); f.marker = null; } if (f.model) { free(f.model); f.model = null; } f.shown = null; };
   const dress = f => { // tampilkan karakter yang sedang dipakai lawan, hanya kalau petanya sama
@@ -64,7 +66,12 @@ export async function joinRoom({ scene, room, password, onDenied = () => {}, ids
     const s = readState(d, ids, maps); if (!s) return;
     const f = meet(peer), old = f.state; f.state = s; if (s.id) f.to.set(s.x, s.y, s.z);
     if (!old || old.id !== s.id || old.map !== s.map || old.host !== s.host) onChange();
+    if (old && (old.hp !== s.hp || old.downs !== s.downs)) onFoe(s, old);
   });
+  const mute = p => Promise.resolve(p).catch(() => {});
+  onAct((d, peer) => { const a = readAct(d), f = foes.get(peer); if (a && f?.model) { f.model.target.set(f.state.tx, f.state.ty, f.state.tz); act(f.model, a); } });
+  onHurt((d, peer) => { const h = readHit(d); if (h && foes.get(peer)?.state?.map === local().map) onHit(h, peer); });
+  onBout((d, peer) => { const c = readClash(d); if (c && foes.get(peer)?.state?.map === local().map) onClash(c, peer); });
   const push = () => {
     if (gone) return;
     for (const [peer, f] of foes) if (performance.now() - f.seen > SILENT) part(peer); // tab ditutup atau internet mati: WebRTC sendiri baru sadar puluhan detik kemudian
@@ -74,6 +81,10 @@ export async function joinRoom({ scene, room, password, onDenied = () => {}, ids
   return {
     list: () => [...foes.values()].map(f => ({ ...f.state, peer: f.peer })),
     seat: mine => mine ? 0 : Math.max(1, 1 + [selfId, ...[...foes.values()].filter(f => !f.state?.host).map(f => f.peer)].sort().indexOf(selfId)), // urutan tempat muncul; pemilik ruangan 0
+    // badan lawan yang bisa dikenai: titik tengah dan tingginya; r dipakai bidikan dan roket
+    targets: () => [...foes.values()].filter(f => f.shown && f.state.hp > 0).map(f => { const beast = f.model?.ride?.S, h = beast ? beast * 0.6 : tall(f.shown) /* menunggang Kurama: sasarannya seluruh badan Kurama */, p = f.marker.position; return { peer: f.peer, x: p.x, y: p.y + h / 2, z: p.z, tall: h, r: h * 0.7 }; }),
+    act: d => mute(sendAct(d)), hit: (peer, d) => mute(sendHit(d, peer)), push,
+    clash: (peer, d) => mute(sendClash(d, peer)), first: peer => selfId < peer /* adu jurus: hanya satu pihak yang memutuskan pemenangnya */, foe: peer => { const f = foes.get(peer); return f?.shown ? { model: f.model ?? null, state: f.state, at: f.marker.position } : null; },
     nearest(x, z) { let best = null, far = Infinity; for (const f of foes.values()) { if (!f.shown) continue; const d = Math.hypot(f.to.x - x, f.to.z - z); if (d < far) { far = d; best = f.to; } } return best; },
     update(dt, time) {
       const k = 1 - Math.exp(-12 * dt);
@@ -81,11 +92,12 @@ export async function joinRoom({ scene, room, password, onDenied = () => {}, ids
         dress(f); if (!f.shown) continue;
         const s = f.state, m = f.model;
         if (!m) { f.marker.position.lerp(f.to, k); f.marker.rotation.y = s.heading; continue; }
-        if (f.mode !== s.mode) { f.mode = s.mode; m.sync(s.mode); f.since = time; }
-        else if (m.mode !== s.mode && time - f.since > 1.2) { m.sync(s.mode); f.since = time; } // urutannya di sini bisa selesai sedikit lebih dulu; kalau tetap beda, disamakan
+        m.target.set(s.tx, s.ty, s.tz); m.prey = s.lock; m.dashing = s.dash; m.strain = s.strain;
+        if (f.mode !== s.mode) { f.mode = s.mode; if (s.mode === 'rag') { const me = local(); m.hurl(me.x ?? 0, me.z ?? 0, 0.45); } else m.sync(s.mode); f.since = time; }
+        else if (s.mode !== 'rag' && m.mode !== s.mode && time - f.since > 1.2) { m.sync(s.mode); f.since = time; } // urutannya di sini bisa selesai sedikit lebih dulu; kalau tetap beda, disamakan
         const keys = openKeys(s.keys); if (m.mode === 'stand') keys.brake = false; // lepas landas mengikuti kiriman, bukan tombol
         m.update(dt, keys, time);
-        const snap = f.to.distanceTo(f.marker.position) > 150 ? 1 : k;
+        const snap = m.mode === 'rag' ? 0 : f.to.distanceTo(f.marker.position) > 150 ? 1 : k;
         m.x += (f.to.x - m.x) * snap; m.y += (f.to.y - m.y) * snap; m.z += (f.to.z - m.z) * snap; m.heading += Math.atan2(Math.sin(s.heading - m.heading), Math.cos(s.heading - m.heading)) * k;
         f.marker.position.set(m.x, m.y, m.z);
       }

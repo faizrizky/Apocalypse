@@ -3,6 +3,7 @@
 //          palu -> kena sasaran, berbalik -> tangan kanan terangkat terbuka, palu kembali ke tangan -> ayunan meredam sampai berlutut
 //   Ctrl+2 petir: palu diputar sebentar -> dilempar lurus ke atas -> Thor melompat menyusul, menangkapnya di puncak -> petir masuk ke palu
 //          -> menukik dan memukul tanah -> listrik menjalar di tanah
+import { SOON } from './pvp.js';
 import * as THREE from 'three';
 import { pose, blend, clip, C, ANKLE } from './rig.js';
 import { makeParticles } from './fx.js';
@@ -178,7 +179,7 @@ export function base(host, world, key, done) {
     world.audio()?.dim(1); self.phase = 'idle'; self.rise = 0; self.reach = null; self.stiff = 1; host.flare.k = 0; hammer?.clear();
     Object.assign(world.screen, { chroma: 0, vignette: 0, lines: 0, dim: 0 }); world.screen.wave.w = 0;
   };
-  self.cancel = () => { if (self.phase === 'idle') return; voices.forEach(v => v.stop(0.2)); self.finish(); self.stopped?.(); };
+  self.cancel = () => { if (self.phase === 'idle') return; voices.forEach(v => v.stop(0.7)); self.finish(); self.stopped?.(); };
   self.kill = () => { self.cancel(); self.enter = 0; self.busy = false; };
   // pose: kunci-kunci waktu; keluar dibaurkan ke pose berdiri/terbang
   self.drive = (want, keys, dt, air) => {
@@ -263,7 +264,7 @@ function makeStrikes(host, world) {
     for (let i = 0; i < 16 * p; i++) { const a = Math.random() * 6.28, v = rnd(3, 13) * p; dust.emit(P.set(s.x, s.y + 0.2, s.z), V.set(Math.cos(a) * v, rnd(1, 7), Math.sin(a) * v), rnd(0.6, 1.6), rnd(0.8, 2.4) * p, 0.4, s.y); }
     for (let i = 0; i < 26 * p; i++) { const a = Math.random() * 6.28, v = rnd(2, 12); sparks.emit(P.set(s.x, s.y + 0.2, s.z), V.set(Math.cos(a) * v, rnd(4, 17), Math.sin(a) * v), rnd(0.4, 1.3), rnd(0.06, 0.18), 1, s.y); }
     for (const b of weapons.barrels ?? []) if (!b.dead && !b.fuse && Math.hypot(b.x - s.x, b.z - s.z) < 6 * p) b.fuse = rnd(0.02, 0.2);
-    if (p >= 1) world.blast?.(s.x, s.z, 60 * p, 0.8);
+    if (p >= 1) world.blast?.(s.x, s.z, 60 * p, 0.8, s.y);
   };
   const draw = (out, s) => {
     const k = Math.sqrt(Math.max(0, 1 - s.age / s.life)) * rnd(0.55, 1), p = s.power * (s.to ? 0.5 : 1), end = s.to ? s.to.clone() : new THREE.Vector3(s.x, s.y, s.z), top = end.clone().add(s.lean); top.y = Math.max(end.y, s.above ?? -1e9) + 26 * h;
@@ -379,10 +380,11 @@ export function makeHammerThrow(host, world) {
   self.stopped = () => { arcs.visible = false; strikes.calm(); };
   const kill = self.kill; self.kill = () => { kill(); strikes.kill(); };
   // sasaran = titik kursor saat tombol ditekan (sebelum kamera berpindah), dibatasi jaraknya
+  self.clash = () => self.phase === 'on' && self.t > THROW.release - SOON && self.t < THROW.hit ? 'mjolnir' : null;
   const takeAim = () => {
     target.copy(host.target).sub(host.focus);
     if (target.lengthSq() < 1) target.copy(self.F).multiplyScalar(60);
-    sunward = towardSun(world, target); target.setLength(clamp(target.length(), 26, 190 * world.reach())).add(host.focus);
+    sunward = towardSun(world, target); target.setLength(clamp(target.length(), host.prey ? 0 : 26, 190 * world.reach())).add(host.focus);
     target.y = Math.max(target.y, heightAt(target.x, target.z) + h * 0.35);
   };
   const launch = () => { // lintasan: melengkung keluar, berputar di belakang sasaran, pulang lewat sisi lain
@@ -398,11 +400,11 @@ export function makeHammerThrow(host, world) {
   };
   const strike = () => {
     hit = true; spark = 1; if (sunward) world.sun.hit();
-    weapons.explode(P.copy(target), 3); world.blast?.(target.x, target.z, 170, 1);
+    weapons.explode(P.copy(target), 3); world.blast?.(target.x, target.z, 170, 1, target.y);
     const air = target.y - world.solid(target.x, target.z) > 4 * h, above = target.y; strikes.add({ x: target.x, z: target.z, ...(air ? { y: target.y, air } : {}), power: 2.4, life: 0.75, mute: true }); // sambaran raksasa di sasaran, disusul hujan petir di sekelilingnya
     for (let i = 0; i < 12; i++) { const a = i * 2.4 + rnd(-0.4, 0.4), d = h * rnd(3.5, 13); strikes.add({ x: target.x + Math.cos(a) * d, z: target.z + Math.sin(a) * d, above, power: rnd(0.7, 1.35), delay: 0.07 + i * 0.1, loud: i % 4 === 1 }); }
     hammer.sfx.hit('strike', 0.9); self.clap(0.55); self.peal(THROW.catch - THROW.hit + 0.5, 1.2); self.sound('crackle', { volume: 1.6, rate: 1, loop: true, length: 1.8 });
-    world.beam?.(from.x, from.z, target.x, target.z, 5, 0.6);
+    world.beam?.(from.x, from.z, target.x, target.z, 5, 0.6, from.y, target.y);
     world.flash(0.4); world.shake(6);
   };
 
@@ -507,6 +509,7 @@ const GLOW = `uniform float k, time; uniform vec3 tint; varying vec2 p;
 export function makeThunder(host, world) {
   const { camera, heightAt, weapons, dust } = world, hammer = host.hammer;
   const self = base(host, world, { code: 'Digit2', ctrl: true }, BOLT.done), { h } = self;
+  self.clash = () => self.phase === 'on' && self.t > BOLT.strike - 0.3 && self.t < BOLT.slam ? 'petir' : null;
   for (let i = 0; i < 3; i++) self.scene.add(new THREE.PointLight(0, 0)); // pengganti 3 lampu Kamehameha dan SSB: jumlah lampu tiap karakter harus sama supaya shader tidak dikompilasi ulang saat ganti karakter
   const sky = makeBoltMesh(self.scene, [6, 8, 13]), small = makeBoltMesh(self.scene, [4, 7, 14]), ground = makeBoltMesh(self.scene, [5, 8, 15]);
   const glowU = { k: { value: 0 }, time: { value: 0 }, tint: { value: new THREE.Color() } };
@@ -557,7 +560,7 @@ export function makeThunder(host, world) {
   const bang = () => {
     after = 0; hit.copy(hammer.head).setY(heightAt(hammer.head.x, hammer.head.z));
     world.flash(0.22); world.shake(6); self.boom(0.75); hammer.sfx.hit('ring', 0.8); hammer.sfx.hit('smash', 0.6); self.sound('massive', { volume: 0.6, rate: 0.8, wet: 0.3 }); self.sound('crackle', { volume: 1.6, rate: 1.1, loop: true, length: 2.4 }); host.kick({ hy: -14, sp: 3 });
-    world.blast?.(hit.x, hit.z, 220, 1.1);
+    world.blast?.(hit.x, hit.z, 220, 1.1, hit.y);
     strikes.add({ x: hit.x, z: hit.z, power: 2.6, life: 0.8, mute: true }); // badai: tiga gelombang sambaran melingkar, makin lama makin jauh
     for (const [n, r, from, gap] of [[7, 5, 0.1, 0.045], [10, 9.5, 0.5, 0.06], [9, 16, 1.15, 0.09]]) for (let i = 0; i < n; i++) {
       const a = host.heading + 0.75 + (i + rnd(-0.25, 0.25)) / n * 4.8, d = h * r * rnd(0.85, 1.15); // busur di depan kamera dikosongkan

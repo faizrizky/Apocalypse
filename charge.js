@@ -72,7 +72,7 @@ export function makeCharge(host, world) {
   const floor = makeGroundAura(host, world, { tint: [1.2, 0.6, 0.04] });
   const lamp = new THREE.Color(); sparks.mesh.material.uniforms.color.value = now[2]; floor.mesh.material.uniforms.tint.value = now[1];
 
-  let pend = false, down = 0, t = 0, enter = 0, air = false, tapped = -1e9, wide = 0.6 * h, high = h, shown = 0, kick = 0, force = 0, sparkDue = 0, dustDue = 0, zoom = 0, loop = null, live = false;
+  let strain = false, pend = false, down = 0, t = 0, enter = 0, air = false, tapped = -1e9, wide = 0.6 * h, high = h, shown = 0, kick = 0, force = 0, sparkDue = 0, dustDue = 0, zoom = 0, loop = null, live = false, trail = false;
   const tmp = pose(), feet = new THREE.Vector3(), P = new THREE.Vector3(), V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S3 = new THREE.Vector3();
   const palm = { R: { f: new THREE.Vector3(), n: new THREE.Vector3(), in: 1 }, L: { f: new THREE.Vector3(), n: new THREE.Vector3(), in: -1 } }, reach = { k: 0, R: null, L: null, palm }; // R/L null = lengan ikut pose, hanya telapak yang diarahkan
   const hush = fade => { loop?.stop(fade); loop = null; };
@@ -110,37 +110,42 @@ export function makeCharge(host, world) {
   }
   // padam seketika (terpental, kembali ke menu)
   const stop = () => {
-    pend = self.busy = live = false; self.reach = null; self.phase = 'idle'; enter = shown = kick = 0; hush(0.3);
+    strain = pend = self.busy = live = false; self.reach = null; self.phase = 'idle'; enter = shown = kick = 0; hush(0.3);
     for (const m of [aura, ring, rocks, threads]) m.visible = false; floor.kill(); for (const c of curls) c.age = 9;
     if (host.flare.color === lamp) { host.flare.color = null; host.flare.k = 0; } world.screen.lines = world.screen.vignette = world.screen.wave.w = 0;
   };
   self.kill = () => { stop(); self.held = false; host.energy = FULL; sparks.update(1e9); };
 
   self.pose = (want, dt, time) => {
-    const hold = self.phase === 'hold', on = hold || (self.phase === 'fire' && t < FIRE.stand);
-    enter = approach(enter, on ? 1 : 0, on ? 9 : 4, dt); self.busy = on;
+    const hold = self.phase === 'hold' || strain, on = hold || (self.phase === 'fire' && t < FIRE.stand);
+    enter = approach(enter, on ? 1 : 0, on ? 9 : 4, dt); self.busy = on && !strain; // saat ngeden, super dash yang sibuk
     self.stiff = self.phase === 'fire' ? 2.4 : 1.4; // lepas: badan menyentak tegak
     if (enter < 0.001) { self.reach = null; return; }
     tmp.set(air ? AIR[hold ? 0 : 1] : hold ? HOLD : SHOUT);
-    const shake = hold ? 0.3 + 0.7 * smoothstep(t, 0, 5) : kick; // gemetar menahan tenaga
+    const shake = strain ? 1.2 : hold ? 0.3 + 0.7 * smoothstep(t, 0, 5) : kick; // gemetar menahan tenaga
     tmp[C.hy] += shake * 0.45 * Math.sin(time * 41); tmp[C.uxR] += shake * 0.03 * Math.sin(time * 47); tmp[C.uxL] += shake * 0.03 * Math.sin(time * 43); tmp[C.np] += shake * 0.03 * Math.sin(time * 37);
     blend(want, want, tmp, enter);
     reach.k = enter; self.reach = reach;
     for (const side of ['R', 'L']) { const p = palm[side], ch = host.rig.chest; p.f.set(-p.in * tmp[C['fx' + side]], tmp[C['fy' + side]], tmp[C['fz' + side]]).normalize().applyQuaternion(ch); p.n.set(p.in, 0, 0).applyQuaternion(ch); } // kepalan lurus dengan lengan bawah, telapak ke dalam: pergelangan tidak terpuntir
   };
 
+  // super dash: ngeden dulu (host.strain) dengan pose, aura, dan suara charge, lalu melesat
+  const dashing = () => !!(host.rush || host.dashing) && host.mode === 'fly';
   self.update = (dt, time) => {
+    if (dashing() && self.phase !== 'dash') { self.phase = 'dash'; live = air = true; pend = false; t = force = 0; kick = 0.6; TONES[toneOf(host)].forEach((c, i) => now[i].copy(c)); strain = false; hush(0.3); audio()?.play('kiBurst', { volume: 0.8 }); loop = audio()?.play('kiLoop', { volume: 0.9, loop: true, loopStart: 0.5, loopEnd: 14 }); } // super dash: dibungkus aura yang sama
+    const streak = self.phase === 'dash'; if (streak && strain && !host.strain) { kick = 1; audio()?.play('kiBurst', { volume: 1.1, rate: 0.86, wet: 0.35 }); } strain = streak && !!host.strain;
+    if (streak && !dashing()) { self.phase = 'idle'; trail = true; hush(0.9); } else if (streak || self.phase !== 'idle') trail = false;
     world.camera.fov -= zoom; zoom = 0; // kamera utama menghaluskan fov-nya sendiri: tambahan frame lalu harus dicabut supaya tidak menumpuk
     if (pend) { if (!can() || host.mode !== 'stand') pend = false; else if ((down += dt) >= TAP) { pend = false; begin(); } }
     if (!live) return;
-    if (!host.active || host.mode !== (air ? 'fly' : 'stand')) { stop(); return; }
+    if (!host.active || (trail ? host.mode === 'rag' : host.mode !== (air ? 'fly' : 'stand'))) { stop(); return; } // trail: sisa aura super dash memudar walau sudah mendarat
     t += dt; host.root.getWorldPosition(feet);
     const hold = self.phase === 'hold';
     if (hold) host.energy = refill(host.energy, dt);
     const fill = smoothstep(t, 0, 5) * +hold, burst = self.phase === 'fire';
     if (burst && t >= FIRE.done) self.phase = 'idle';
     kick = approach(kick, 0, 3, dt);
-    shown = approach(shown, hold ? smoothstep(t, 0.1, 0.7) : burst && t < FIRE.stand - 0.3 ? 1 : 0, 9, dt);
+    shown = approach(shown, streak ? 1 : hold ? smoothstep(t, 0.1, 0.7) : burst && t < FIRE.stand - 0.3 ? 1 : 0, 9, dt);
     TONES[toneOf(host)].forEach((c, i) => now[i].lerp(c, 1 - Math.exp(-5 * dt)));
     if (self.phase === 'idle' && shown < 0.01) { stop(); return; }
 
@@ -155,7 +160,7 @@ export function makeCharge(host, world) {
     floor.update(dt, +!air * shown * (0.5 + 0.8 * Math.max(fill * +hold, kick)), h * (1.8 + 1.6 * kick), 2 + 3 * kick);
     host.flare.color = lamp.copy(now[1]).multiplyScalar(1 / Math.max(now[1].r, now[1].g, now[1].b)); host.flare.k = h * shown * (1.5 + 1.5 * fill * +hold + 7 * kick) * rnd(0.85, 1); host.flare.at.copy(world.camera.position).sub(feet).setY(0).setLength(1.1 * h).add(feet).y += 1.1 * h; // di antara kamera dan badan: tidak membakar satu titik di kulit
 
-    for (sparkDue += dt * shown * (40 + 90 * fill + 400 * kick); sparkDue >= 1; sparkDue--) { const a = Math.random() * 6.28, d = rnd(0.3, 1) * h; sparks.emit(P.set(feet.x + Math.cos(a) * d, feet.y + rnd(0, 0.6) * h, feet.z + Math.sin(a) * d), V.set(Math.cos(a) * kick * 3 * h, rnd(0.8, 2.4) * h, Math.sin(a) * kick * 3 * h), rnd(0.4, 1), rnd(0.02, 0.06) * h, 1, -1e3); }
+    for (sparkDue += dt * shown * (40 + 90 * fill + 400 * kick + 260 * streak); sparkDue >= 1; sparkDue--) { const a = Math.random() * 6.28, d = rnd(0.3, 1) * h; sparks.emit(P.set(feet.x + Math.cos(a) * d, feet.y + rnd(0, 0.6) * h, feet.z + Math.sin(a) * d), V.set(Math.cos(a) * kick * 3 * h, rnd(0.8, 2.4) * h, Math.sin(a) * kick * 3 * h), rnd(0.4, 1), rnd(0.02, 0.06) * h, 1, -1e3); }
     if (hold && !air) for (dustDue += dt * (12 + 30 * fill); dustDue >= 1; dustDue--) { const a = Math.random() * 6.28; P.set(feet.x + Math.cos(a) * 0.8 * h, 0, feet.z + Math.sin(a) * 0.8 * h).y = heightAt(P.x, P.z) + 0.03 * h; dust.emit(P, V.set(Math.cos(a) * 1.6 * h, rnd(0.05, 0.3) * h, Math.sin(a) * 1.6 * h), rnd(0.6, 1.4), rnd(0.2, 0.5) * h, 0.22, P.y); }
     sparks.update(time);
 
