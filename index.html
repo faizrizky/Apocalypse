@@ -825,10 +825,10 @@ const CHARS = [
   { id: 'truck', name: 'Truk Ural', level: 34, plus: 2, f: 'land', color: '#8a62d0' },
   { id: 'drone', name: 'Drone Elang', level: 33, plus: 1, f: 'air', color: '#3d8bd8' },
   { id: 'jaeger', name: 'Gipsy Danger', level: 33, plus: 1, f: 'mecha', color: '#e08a2c' },
-  { id: 'goku', name: 'Goku', level: 34, plus: 2, f: 'land', color: '#e0612c', fit: 'scale(1.17)', fo: '50% 82%' },
-  { id: 'naruto', name: 'Naruto', level: 34, plus: 2, f: 'land', color: '#f08a24', fit: 'translateY(11%)' },
-  { id: 'thor', name: 'Thor', level: 35, plus: 2, f: 'air', color: '#3a6fd8', fit: 'translateY(11%)' },
-  { id: 'ironman', name: 'Iron Man', level: 35, plus: 2, f: 'air', color: '#c8322a', fit: 'scale(1.19)' }
+  { id: 'goku', name: 'Goku', level: 34, plus: 2, f: 'land', color: '#e0612c' },
+  { id: 'naruto', name: 'Naruto', level: 34, plus: 2, f: 'land', color: '#f08a24' },
+  { id: 'thor', name: 'Thor', level: 35, plus: 2, f: 'air', color: '#3a6fd8' },
+  { id: 'ironman', name: 'Iron Man', level: 35, plus: 2, f: 'air', color: '#c8322a' }
 ];
 const cardsEl = selectEl.querySelector('.cards'), backButton = document.getElementById('back');
 cardsEl.innerHTML = CHARS.map(c => `<button type="button" class="card" data-id="${c.id}" data-f="${c.f}" aria-pressed="false"><img src="./assets/ui/${c.id}.webp" alt="" style="${c.fit ? `--fit: ${c.fit}; --fo: ${c.fo ?? '50% 100%'}` : ''}"><span class="band">— DIPILIH —</span><span class="foot"></span><span class="name">${c.name}</span><span class="stars">★★★★★★★</span><span class="meter" style="background: linear-gradient(90deg, ${c.color} 82%, #cfcfd4 82%)"></span></button>`).join('');
