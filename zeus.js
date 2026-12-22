@@ -25,8 +25,8 @@ const POSE = {
   follow: [V(0.3, -0.45, 0.85).normalize(), V(-0.2, -0.55, 0.8).normalize()]
 };
 
-async function loadMesh(url) {
-  const { scene: model } = await new GLTFLoader().loadAsync(url);
+async function loadMesh(url, onProgress) {
+  const { scene: model } = await new GLTFLoader().loadAsync(url, onProgress);
   model.updateMatrixWorld(true);
   const list = [];
   let material;
@@ -123,8 +123,8 @@ function makeClouds(scene) {
   return { mesh, uniforms };
 }
 
-export async function makeZeus({ scene, url }) {
-  const { geo, material } = await loadMesh(url);
+export async function makeZeus({ scene, url, onProgress }) {
+  const { geo, material } = await loadMesh(url, onProgress);
   const glow = { uTime: { value: 0 }, uRage: { value: 0 }, uRoar: { value: 0 }, uCloud: { value: 0 } };
   Object.assign(material, { fog: false, transparent: false, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.15 });
   material.onBeforeCompile = shader => {

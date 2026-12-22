@@ -18,7 +18,7 @@ export function readRoom(d, maps) {
   return { code: d.code, map: d.map, locked: d.locked === true, players: Number.isInteger(d.players) ? Math.min(99, Math.max(1, d.players)) : 1 };
 }
 // jurus yang ditekan pemain lain: [nomor skill, kejadian, tombol]; -1 = serangan biasa
-const ACTS = ['press', 'release', 'space', 'tap'], BASIC = ['melee', 'fire', 'kill', 'recall'];
+const ACTS = ['press', 'release', 'space', 'tap', 'dry'], BASIC = ['melee', 'fire', 'kill', 'recall'];
 export function readAct(d) {
   if (!Array.isArray(d) || !Number.isInteger(d[0]) || d[0] < -1 || d[0] > 20 || !(d[0] < 0 ? BASIC : ACTS).includes(d[1])) return null;
   return { i: d[0], what: d[1], arg: typeof d[2] === 'boolean' || ['Space', 'Charge'].includes(d[2]) ? d[2] : undefined };

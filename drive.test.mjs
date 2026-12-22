@@ -209,3 +209,6 @@ import { makeStart, edgeArrow } from './pvp.js';
   assert(at(50, 0, -10)[0] > 800 && at(-50, 0, -10)[0] < 100, 'panah di tepi kanan dan kiri');
   assert(at(3, 0, 10)[0] > 800 && at(0, 0, 10)[1] > 500, 'lawan di belakang: kanan tetap kanan, tepat di belakang di bawah');
 }
+
+// mana habis saat Kamehameha besar: lawan diberi tahu
+assert(readAct([0, 'dry'])?.what === 'dry', 'aksi dry diterima');

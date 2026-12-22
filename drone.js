@@ -5,8 +5,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const ROTOR_X = 0.249, SCALE = 2.5;
 
-export async function loadDrone(url) {
-  const { scene: model } = await new GLTFLoader().loadAsync(url);
+export async function loadDrone(url, onProgress) {
+  const { scene: model } = await new GLTFLoader().loadAsync(url, onProgress);
   const source = model.getObjectByName('helicopter_box_0');
   if (!source) throw new Error('mesh drone tidak ditemukan');
   model.updateMatrixWorld(true);

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { pose, blend, clip, C } from './rig.js';
 import { skillInput } from './skill.js';
+import { damageOf } from './pvp.js';
 import { makeParticles } from './fx.js';
 import { jagged, ribbon, makeBoltMesh } from './lightning.js';
 import { aimPoint } from './drive.js';
@@ -155,7 +156,7 @@ export function makeKamehameha(host, world) {
   let beamDue = 0, blastDue = 0, skipAim = 0, turn = 0, beamRad = 6, charge = 0, power = 0, big = 0, bigTarget = 0, t = 0, enter = 0, fireK = 0, cam = 0, ext = 0, endT = 0, fireDur = 0, boomDue = 0, debrisDue = 0, swirlDue = 0, arcDue = 0, flashK = 0, idleFor = 9, shockT = 9, scar = null;
   const snd = {};
   const P = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), palmR = new THREE.Vector3(), palmL = new THREE.Vector3();
-  const camBase = { heading: 0 }, goal = new THREE.Vector3(), center = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, 1), hit = new THREE.Vector3(), from = new THREE.Vector3(), lookAt = new THREE.Vector3(), camPos = new THREE.Vector3(), shockAt = new THREE.Vector3();
+  const camBase = { heading: 0, start: null, last: 0 }, goal = new THREE.Vector3(), center = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, 1), hit = new THREE.Vector3(), from = new THREE.Vector3(), lookAt = new THREE.Vector3(), camPos = new THREE.Vector3(), shockAt = new THREE.Vector3();
   const faceR = { f: new THREE.Vector3(), n: new THREE.Vector3() }, faceL = { f: new THREE.Vector3(), n: new THREE.Vector3() };
   const reachR = new THREE.Vector3(), reachL = new THREE.Vector3(), tmp = pose(), start = pose();
   const keysR = Array.from({ length: 5 }, () => [0, new THREE.Vector3()]), keysL = Array.from({ length: 5 }, () => [0, new THREE.Vector3()]);
@@ -182,7 +183,7 @@ export function makeKamehameha(host, world) {
       charge = power = big = bigTarget = 0; idleFor = 0;
       goal.set(host.focus.x + Math.sin(host.heading) * 220, 0, host.focus.z + Math.cos(host.heading) * 220); // sasaran: tanah di depan, dikunci saat mulai
       goal.y = heightAt(goal.x, goal.z);
-      camBase.heading = host.heading; skipAim = 0.08; // kamera tetap di arah semula; sasaran lalu mengikuti kursor
+      camBase.heading = host.heading; camBase.start = world.look?.(); camBase.last = camBase.start?.yaw ?? 0; skipAim = 0.08; // kamera tetap di arah semula; sasaran lalu mengikuti kursor
       // suara dimuat malas: kalau belum siap saat tombol ditekan, mulai begitu selesai dimuat, disusulkan ke waktu muat (tetap sinkron dengan gerakan)
       const begin = () => {
         if (state.phase !== 'charge') return;
@@ -213,10 +214,18 @@ export function makeKamehameha(host, world) {
     if (state.phase === 'fire' && state.hold) { state = skillInput(state, 'release'); fireDur = t + 3; return; } // mode besar: sinar tetap menyala 3 detik setelah 1 dilepas
     go('release');
   };
+  const BOOST = 100; // mana per Spasi
+  const boost = () => { // bayar satu pembesaran dan tambah damage jurusnya; false: mana habis. world.free: model lawan, hanya memutar ulang
+    if (world.free) return true;
+    if (!(host.energy > 0)) return false;
+    const paid = Math.min(BOOST, host.energy); host.energy -= paid; if (self.cast) self.cast.damage += damageOf(paid);
+    return true;
+  };
+  self.dry = () => { if (state.phase === 'fire' && state.hold) { state = skillInput(state, 'release'); fireDur = t + 1.2; } }; // mana habis: ledakan terakhir masih terlihat, lalu selesai
   self.space = on => {
     if (!on) return;
-    if (state.phase === 'charge') go('space');
-    else if (state.phase === 'fire' && state.hold) { bigTarget = Math.min(3, bigTarget + 0.7); shockwave(); blastRing(12 + 4 * bigTarget); world.blast?.(center.x, center.z, 200 + 120 * bigTarget, 1.2); }
+    if (state.phase === 'charge') { if (boost()) go('space'); }
+    else if (state.phase === 'fire' && state.hold && boost()) { bigTarget = Math.min(3, bigTarget + 0.7); shockwave(); blastRing(12 + 4 * bigTarget); world.blast?.(center.x, center.z, 200 + 120 * bigTarget, 1.2); }
   };
   self.clash = () => state.phase === 'fire' ? 'kame' : null; // adu jurus (pvp.js)
   self.cancel = () => { go('cancel'); hideAll(); };
@@ -293,7 +302,7 @@ export function makeKamehameha(host, world) {
       return;
     }
     t += dt;
-    if (state.phase === 'charge' && host.input) camBase.heading += ((host.input.camRight ? 1 : 0) - (host.input.camLeft ? 1 : 0)) * 1.2 * dt; // Q/E: memutar arah bidikan selagi mengisi
+    if (state.phase === 'fire' && state.hold && !world.free && host.energy <= 0) self.dry(); // lewat self supaya ikut terkirim ke lawan
     if ((skipAim -= dt) <= 0 && state.phase === 'charge' && host.target.distanceToSquared(host.focus) > 25) { goal.copy(host.target); goal.y = Math.max(goal.y, 0); } // sasaran dari kursor (kalau menunjuk langit, titik jauh di arah itu)
     const armM = host.rig.armLength * host.scale;
     // bola tepat di tengah kedua telapak
@@ -449,10 +458,13 @@ export function makeKamehameha(host, world) {
     if (cam < 0.002) return;
     // saat menembak kamera naik di atas bahu kanan supaya sinar terlihat memanjang ke kejauhan, bukan cuma ujungnya
     // kamera tetap di belakang arah semula (camBase), mundur sesuai besar sinar supaya semuanya masuk layar
+    // geser klik kanan / dua jari touchpad / Q/E: kamera ikut berputar dan mendongak; selagi mengisi, bidikan ikut karena kursor menunjuk tempat lain
+    const look = camBase.start && world.look(); let tilt = 0;
+    if (look) { const d = look.yaw - camBase.last; camBase.heading += Math.atan2(Math.sin(d), Math.cos(d)); camBase.last = look.yaw; tilt = Math.tan(clamp(look.pitch - camBase.start.pitch, -0.7, 0.7)); }
     const f = host.focus, fx = Math.sin(camBase.heading), fz = Math.cos(camBase.heading), back = (26 + 10 * fireK) * Kc() + 1.2 * beamRad, side = (6 + 4 * fireK) * Kc();
     camPos.set(f.x - fx * back - fz * side, f.y + (5 + 9 * fireK) * Kc() + 0.5 * beamRad, f.z - fz * back + fx * side);
     // menatap arah semula, bukan arah sinar: kalau kamera ikut sinar, ray kursor ikut bergeser dan sinar berputar terus (umpan balik)
-    lookAt.set(f.x + fx * (55 + 60 * fireK), f.y + (2 - 6 * fireK) * Kc() + 0.3 * beamRad * fireK, f.z + fz * (55 + 60 * fireK));
+    lookAt.set(f.x + fx * (55 + 60 * fireK), f.y + (2 - 6 * fireK) * Kc() + 0.3 * beamRad * fireK - tilt * (55 + 60 * fireK), f.z + fz * (55 + 60 * fireK));
     camera.getWorldDirection(from).multiplyScalar(30).add(camera.position);
     camera.position.lerp(camPos, cam);
     camera.lookAt(from.lerp(lookAt, cam));

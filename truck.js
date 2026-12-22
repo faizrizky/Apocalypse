@@ -7,8 +7,8 @@ export const WHEEL_R = 0.59;
 export const AXLES = [2.465, -1.265, -2.567]; // z tiap gandar, diukur dari mesh ban
 export const TRACK = 1.0;                     // jarak roda dari sumbu tengah
 
-export async function loadTruck(url) {
-  const { scene: model } = await new GLTFLoader().loadAsync(url);
+export async function loadTruck(url, onProgress) {
+  const { scene: model } = await new GLTFLoader().loadAsync(url, onProgress);
   model.traverse(o => {
     if (!o.isMesh) return;
     o.castShadow = o.receiveShadow = true;

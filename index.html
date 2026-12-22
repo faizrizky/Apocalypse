@@ -237,7 +237,7 @@
 <span class="tag a">APOCALYPSE // SYSTEM BOOT</span><span class="tag b">SURVIVE THE END</span>
 <img src="./assets/ui/logo.webp" alt="Apocalypse">
 <div class="bar"><i></i></div>
-<p>Memuat truk…</p>
+<p>Memuat data…</p>
 </div>
 <div id="mode" class="screen" hidden role="dialog" aria-label="Pilih mode">
 <img class="logo" src="./assets/ui/logo.webp" alt="Apocalypse">
@@ -410,13 +410,18 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
   else if (load.isConnected || !selectEl.hidden) { e.stopImmediatePropagation(); if (type === 'keydown' && !load.isConnected) menuKey(e); }
   else if (type === 'keydown' && e.code === 'Escape') openSelect();
 }, true);
-loading('Memuat truk…', 0.1);
-const { truck, body, wheels } = await loadTruck('./assets/ural.glb').catch(e => { loadText.textContent = 'Gagal memuat truk: ' + e.message; throw e; });
-loading('Memuat drone…', 0.25);
-const { drone, rotors } = await loadDrone('./assets/drone.glb').catch(e => { loadText.textContent = 'Gagal memuat drone: ' + e.message; throw e; });
-loading('Merakit tulang Zeus…', 0.4);
-const zeus = await makeZeus({ scene, url: './assets/zeus.glb' }).catch(e => { loadText.textContent = 'Gagal memuat Zeus: ' + e.message; throw e; });
-loading('Menyiapkan dunia…', 0.55);
+// data awal, berurutan: bar dan tulisan mengikuti byte yang benar-benar sudah diunduh (mb: cadangan bila server tidak menyebut ukuran)
+let booted = 0;
+const bootData = (name, mb) => {
+  const from = booted; booted += mb;
+  const show = (loaded, total) => loading(`Memuat data ${name} · ${Math.round(loaded / 1e6)} / ${Math.round(total / 1e6)} MB`, 0.05 + 0.85 * (from + mb * Math.min(1, loaded / total)) / 57); // 57: jumlah ketiga data
+  show(0, mb * 1e6);
+  return e => show(e.loaded, Math.max(e.total || mb * 1e6, e.loaded));
+};
+const { truck, body, wheels } = await loadTruck('./assets/ural.glb', bootData('truk Ural', 27)).catch(e => { loadText.textContent = 'Gagal memuat truk: ' + e.message; throw e; });
+const { drone, rotors } = await loadDrone('./assets/drone.glb', bootData('drone', 15)).catch(e => { loadText.textContent = 'Gagal memuat drone: ' + e.message; throw e; });
+const zeus = await makeZeus({ scene, url: './assets/zeus.glb', onProgress: bootData('dewa petir Zeus', 15) }).catch(e => { loadText.textContent = 'Gagal memuat Zeus: ' + e.message; throw e; });
+loading('Menyiapkan dunia: gurun, oasis, cuaca…', 0.92);
 scene.add(drone);
 const oasis = makeOasis(), tracks = makeTracks();
 const dust = makeParticles({ max: 1400, color: 0xa8683a, drag: 1.3, grow: 5, gravity: 0.2, swirl: 0.9 });
@@ -639,6 +644,7 @@ const lockOn = (busy, dir) => {
 };
 const skillWorld = {
   scene, heightAt, weapons, dust, camera, screen: screenState, audio: () => audio,
+  look: () => ({ yaw: view.yaw + follow, pitch: view.pitch }), // arah kamera pemain: geser mouse/touchpad dan Q/E
   solid: solidHeight, range: aimRange, reach: () => mapId === 'city' ? 4 : 1, mapScale: () => mapId === 'city' ? city.K : 1,
   blast: (x, z, r, power, y = heightAt(x, z)) => { wreckCity(x, z, r, power); harm(caster(), f => ballGap(f, x, y, z), Math.min(r * 0.55, (jaeger.ride ? 120 : 35) + 0.25 * Math.hypot(x - jaeger.x, z - jaeger.z)), power); }, // gelombang kejut skill: merusak gedung di sekitar
   beam: (ax, az, bx, bz, r, power, ay = jaeger.focus.y, by = heightAt(bx, bz)) => { wreckLine(ax, az, bx, bz, r, power); harm(caster(), f => lineGap(f, ax, ay, az, bx, by, bz), r * 0.55, power); }, // sinar Kamehameha menyapu gedung di jalurnya
@@ -650,7 +656,7 @@ const skillWorld = {
 };
 // dunia untuk skill lawan: efeknya terlihat dan terdengar, tapi tidak melukai, tidak memakai kamera dan efek layar pemain ini
 const clashScene = makeClashScene(skillWorld);
-const rivalWorld = { ...skillWorld, screen: { chroma: 0, vignette: 0, lines: 0, center: new THREE.Vector2(), wave: new THREE.Vector4() }, blast: wreckCity, beam: wreckLine, foe: () => null, poor: () => {}, body: (p, step) => { if (!jaeger?.active) return false; const { ride, x, y, z } = jaeger, tall = 0.6 * (ride?.S ?? 0); return inside(p, step, tall ? { x, y: y + tall / 2, z, tall } : { ...jaeger.focus, tall: tallOf(jaeger.id) }); }, // menunggang Kurama: seluruh badannya, sama dengan targets di net.js
+const rivalWorld = { ...skillWorld, free: true, screen: { chroma: 0, vignette: 0, lines: 0, center: new THREE.Vector2(), wave: new THREE.Vector4() }, blast: wreckCity, beam: wreckLine, foe: () => null, poor: () => {}, body: (p, step) => { if (!jaeger?.active) return false; const { ride, x, y, z } = jaeger, tall = 0.6 * (ride?.S ?? 0); return inside(p, step, tall ? { x, y: y + tall / 2, z, tall } : { ...jaeger.focus, tall: tallOf(jaeger.id) }); }, // menunggang Kurama: seluruh badannya, sama dengan targets di net.js
   flash: k => skillWorld.flash(k * 0.4), shake: k => skillWorld.shake(k * 0.4), sun: { get dir() { return skyBody().dir; }, ready: () => false, hit: () => {} } };
 // Gipsy Danger: terbang ala Iron Man (J). Gagal memuat tidak boleh merusak game.
 // di HP model (8,6 MB + tekstur) baru dimuat saat J ditekan pertama kali, supaya awal permainan ringan
@@ -677,7 +683,7 @@ const makeSkills = async (j, id, world, onBytes) => {
 };
 // tombol jurus dikabarkan ke lawan supaya jurus yang sama digambar di layarnya
 const announce = set => {
-  set.list.forEach((s, i) => { for (const what of ['press', 'release', 'space', 'tap']) { const run = s[what]; if (run) s[what] = arg => { const send = multi && net && s.key.code !== 'Dash' && s.key.code !== 'Clash' && (what === 'press' || what === 'tap' ? !set.busy || set.active === s : what === 'release' || s.busy); run(arg); if (send) { net.push(); net.act([i, what, arg]); } }; } });
+  set.list.forEach((s, i) => { for (const what of ['press', 'release', 'space', 'tap', 'dry']) { const run = s[what]; if (run) s[what] = arg => { const send = multi && net && s.key.code !== 'Dash' && s.key.code !== 'Clash' && (what === 'press' || what === 'tap' ? !set.busy || set.active === s : what === 'release' || s.busy); run(arg); if (send) { net.push(); net.act([i, what, arg]); } }; } });
   return set;
 };
 // lampu titik milik karakter (booster, kamehameha, SSB): hanya karakter yang dipakai yang lampunya ada di scene.
@@ -719,7 +725,7 @@ const makeFighter = (id, onBytes) => { const before = sceneLights(); return load
   else if (cue === 'land') { audio?.play('blast', { rate: 0.5, volume: 1.4, wet: 0.8 }); shock = Math.max(shock, calm ? 0.2 : 3); }
 } }).then(async j => (fighters[id] = Object.assign(j.equip(announce(await makeSkills(j, id, skillWorld, onBytes))), { id, name: HUMANOIDS[id].name, lights: [...sceneLights()].filter(l => !before.has(l)).map(l => { l.userData.home = l.parent; return l; }) }))).catch(e => { console.warn(HUMANOIDS[id].name, 'tidak dimuat:', e); return null; }); }; // skill dipasang di sini: plug n play
 let jaeger = null; // tidak ada karakter yang dimuat sebelum dipilih di menu (Gipsy juga)
-loading('Hampir siap…', 0.9);
+loading('Menyiapkan menu karakter…', 0.96);
 const manaShort = () => { chargeEl.classList.remove('poor'); void chargeEl.offsetWidth; chargeEl.classList.add('poor'); setTimeout(() => chargeEl.classList.remove('poor'), 900); };
 bindSkills(window, () => vital.phase === 'out' || locked() ? null : jaeger, manaShort); // Ctrl+1 tahan/lepas, Spasi memperbesar
 const jaegerButton = document.getElementById('jaeger');
