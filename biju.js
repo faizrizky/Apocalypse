@@ -203,7 +203,6 @@ export function makeBiju(host, world, gltf, doubles) {
   };
   self.stopped = () => { hideFx(); scar = null; settle(false); }; // jurus terputus sebelum jadi
   const kill = self.kill; self.kill = () => { const was = self.gold || revert >= 0; kill(); if (was) settle(false); aura = 0; floor.kill(); hideFx(); embers.update(1e9); for (const a of auras) a.visible = false; };
-  self.hud = () => `BIJU MODE · ${self.t < T.swallow ? 'mengumpulkan chakra Kurama' : self.t < T.burst ? 'berevolusi…' : 'KYUUBI!'}`;
 
   self.pose = (want, dt, time) => {
     const out = self.drive(want, [[0.55, PRAY], [T.swallow, PRAY], [T.burst - 0.5, TENSE], [T.burst - 0.08, TENSE], [T.burst + 0.22, OPEN], [T.tails - 0.4, OPEN], [T.done, PROUD]], dt, self.air); if (!out) { if (self.reach) self.reach = null; return; }

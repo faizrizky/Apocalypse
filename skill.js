@@ -31,21 +31,39 @@ export function skillInput(state, event) {
   return s;
 }
 
-// Ikat tombol: skill.key = { code, ctrl } (mis. Ctrl+1). getSkill() mengembalikan skill milik karakter yang sedang dimainkan.
-export function bindSkills(target, getSkills) {
+// Mana: tiap skill memotong mana saat mulai, charge.js mengisinya. Kembali normal dari mode berubah (Super Saiyan, All Father, Biju) gratis.
+export const FULL = 1000, FILL = 7; // mana penuh · detik dari 0 sampai penuh
+export const refill = (mana, dt) => Math.min(FULL, mana + dt * FULL / FILL);
+const COST = { Digit1: 150, Digit2: 250, Digit3: 300, Digit4: 400, Mjolnir: 50, MjolnirStorm: 100, Dash: 100 };
+export const price = skill => skill.gold || skill.blue ? 0 : COST[skill.key.code] ?? 0;
+// tekan skill dengan membayar: mana kurang = tidak jalan (false); dibayar hanya kalau skill benar-benar mulai
+export function pay(host, skill, code) {
+  const cost = price(skill), idle = skill.phase === 'idle';
+  if (idle && host.energy < cost) return false;
+  skill.press(code);
+  if (idle && skill.phase !== 'idle') host.energy -= cost;
+  return true;
+}
+
+const LIFT = new Set(['Space', 'Lift']); // Lift: stik naik di HP (Spasi keyboard dipakai charge)
+const plain = code => code === 'Charge' ? 'Space' : code; // tombol Charge di HP: sama dengan Spasi, tapi di udara langsung mengisi
+// Ikat tombol: skill.key = { code, ctrl } (mis. Ctrl+1). getHost() mengembalikan karakter yang sedang dimainkan, poor() dipanggil saat mana kurang.
+export function bindSkills(target, getHost, poor = () => {}) {
+  const getSkills = () => { const host = getHost(); return host?.active && host.skill ? host.skill.list : []; };
   const held = new Set();
   target.addEventListener('keydown', e => {
     if (e.repeat) return;
+    const code = plain(e.code);
     for (const skill of getSkills()) {
-      if (e.code === skill.key.code && (!skill.key.ctrl || e.ctrlKey)) { e.preventDefault(); held.add(e.code); skill.press(); }
-      else if (e.code === 'Space' && held.has(skill.key.code)) { e.preventDefault(); skill.space(true); }
+      if (code === skill.key.code && (!skill.key.ctrl || e.ctrlKey)) { e.preventDefault(); if (pay(getHost(), skill, e.code)) held.add(code); else if (!getHost().skill.busy) poor(); }
+      else if (LIFT.has(code) && held.has(skill.key.code)) { e.preventDefault(); skill.space(true); }
     }
   }, true);
   target.addEventListener('keyup', e => {
-    const up = held.delete(e.code); // satu tombol bisa dipakai beberapa skill (jurus biasa dan versi Biju): semuanya diberi tahu
+    const code = plain(e.code), up = held.delete(code); // satu tombol bisa dipakai beberapa skill (jurus biasa dan versi Biju): semuanya diberi tahu
     for (const skill of getSkills()) {
-      if (up && e.code === skill.key.code) skill.release();
-      else if (e.code === 'Space') skill.space(false);
+      if (up && code === skill.key.code) skill.release();
+      else if (LIFT.has(code)) skill.space(false);
     }
   }, true);
   target.addEventListener('blur', () => { for (const skill of getSkills()) if (held.has(skill.key.code)) skill.release(); held.clear(); });
@@ -54,11 +72,10 @@ export function bindSkills(target, getSkills) {
 // Beberapa skill dalam satu slot karakter: kait pose/update/frame diteruskan ke semuanya, yang sedang dipakai menentukan busy/reach.
 export function skillSet(list) {
   const set = { list, busy: false, reach: null, phase: 'idle' };
-  const pick = () => { const a = list.find(s => s.busy); set.busy = !!a; set.reach = a?.reach ?? null; set.phase = a?.phase ?? 'idle'; set.active = a ?? null; };
+  const pick = () => { const a = list.find(s => s.busy); set.busy = !!a; set.reach = a?.reach ?? list.at(-1)?.reach ?? null; /* charge (selalu terakhir) masih melepas arah telapaknya sesudah tidak sibuk */ set.phase = a?.phase ?? 'idle'; set.active = a ?? null; };
   set.pose = (want, dt, time) => { for (const s of list) s.pose(want, dt, time); pick(); };
   set.update = (dt, time) => { for (const s of list) s.update(dt, time); pick(); };
   set.frame = (camera, dt) => { for (const s of list) s.frame?.(camera, dt); };
-  set.hud = () => set.active?.hud?.() ?? '';
   set.reset = () => list.forEach(s => s.reset?.());
   set.kill = () => { list.forEach(s => s.kill?.()); pick(); };
   return set;

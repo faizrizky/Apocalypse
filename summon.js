@@ -6,7 +6,7 @@ import { pose, blend, C, ANKLE } from './rig.js';
 import { base } from './thor.js';
 import { makeBeast, makeGolden } from './kurama.js';
 import { makeWipe } from './biju.js';
-import { fillOf, percent, common, put, makeDama, makeFeed, SWING, NOISE, FLAT, AZURE, VIOLET, RED } from './bijuudama.js';
+import { fillOf, common, put, makeDama, makeFeed, SWING, NOISE, FLAT, AZURE, VIOLET, RED } from './bijuudama.js';
 import { makeBlades } from './chou.js';
 import { makePuffs } from './chakra.js';
 
@@ -98,7 +98,6 @@ export function makeSummon(host, world, stage, [plain, biju]) {
     if (!self.begin()) return; world.audio()?.whoosh(1.2); self.sound('segel', { volume: 1.6, offset: 0.38 }); self.sound('kuchiyose', { volume: 1.5, delay: 0.4 }); /* selesai diucapkan tepat saat telapak menghantam tanah */ spot.set(host.x, heightAt(host.x, host.z), host.z);
     for (let i = 0; i < inkAt.count; i++) { const x = inkBase[i * 3] * 6 * h, z = inkBase[i * 3 + 2] * 6 * h; inkAt.setXYZ(i, x, heightAt(spot.x + x, spot.z + z) - spot.y, z); } inkAt.needsUpdate = true; ink.position.copy(spot).y += 0.03 * h;
   };
-  self.hud = () => `KUCHIYOSE: KURAMA · ${self.t < T.smoke ? 'Kuchiyose no Jutsu!' : 'KURAMA!'}`;
   self.pose = (want, dt, time) => {
     const out = self.drive(want, [[0.32, BITE], [0.5, BITE], [0.72, SEALS], [1.05, SEALS], [T.slap, SLAP], [T.smoke + 0.3, SLAP], [T.roar, LOOKUP], [T.rise, LOOKUP], [T.rise + 0.6, TALL], [T.done, STAND]], dt, false); if (!out) { self.reach = null; return; }
     const t = self.t, on = self.phase === 'on', win = (a, b, c, d) => on ? smoothstep(t, a, b) * (1 - smoothstep(t, c, d)) : 0, bite = win(0.05, 0.3, 0.5, 0.62), seal = win(0.55, 0.72, 1.02, 1.12), slap = win(1.1, T.slap, T.rise - 0.1, T.rise + 0.25);
@@ -146,7 +145,6 @@ function makeKuramaDama(host, world, stage, ride, plain = false) {
     const yaw = Math.atan2(target.x - host.x, target.z - host.z); base0.set(host.x + Math.sin(yaw) * 0.42 * S, 0, host.z + Math.cos(yaw) * 0.42 * S); base0.y = heightAt(base0.x, base0.z);
     for (const s of slab) { const q = Math.random() * 6.28, d = S * rnd(0.02, 0.2); s.p.set(base0.x + Math.cos(q) * d, 0, base0.z + Math.sin(q) * d); s.home = heightAt(s.p.x, s.p.z); s.p.y = s.home; s.v.set(0, 0, 0); s.s = S * rnd(0.005, 0.02); s.r.set(rnd(0, 6), rnd(0, 6), rnd(0, 6)); s.lag = rnd(0, 0.6); }
   };
-  self.hud = () => `${plain ? 'BIJUUDAMA' : 'BIJUUDAMA RASENSHURIKEN'} · ${self.t < T.crush ? (self.held && self.t >= T.full ? `mengisi terus ${percent(self.charge)}% · lepas: tembak` : `Kurama memadatkan chakra${plain ? '' : ', Naruto memberi bilah angin'} · tahan: terus mengisi`) : self.t < T.go ? 'memampatkan…' : self.t < hitAt ? 'DITEMBAKKAN!' : 'KEHANCURAN!'}`;
   self.pose = (want, dt) => { const out = self.drive(want, [[0.55, RAISE], [T.wind, RAISE], [T.go - 0.08, RAISE], [T.go + 0.08, SWING], [T.go + 0.9, SWING], [T.go + T.done, STAND]], dt, false); if (!out) return; self.stiff = self.phase === 'on' && Math.abs(self.t - T.go) < 0.4 ? 3.2 : 1.5; blend(want, want, out, self.enter); };
   self.update = (dt, time) => {
     self.frameOf(); self.updateBlast(dt, time); if (self.phase !== 'on') return; if (!host.ride) { self.cancel(); return; }

@@ -49,7 +49,6 @@ export function makeStormcall(host, world) {
   self.release = () => { if (self.phase === 'on') go = true; };
   self.stopped = () => { buzz?.stop(0.4); buzz = null; bolts.visible = funnel.visible = pillar.visible = wall.visible = false; };
   const kill = self.kill; self.kill = () => { kill(); self.stopped(); circle.kill(); sparks.update(1e9); };
-  self.hud = () => fired ? 'PETIR MJOLNIR DILEPAS! · arahkan dengan kursor' : `MENARIK PETIR · tenaga ${Math.round(power * 100)}% · lepas: muntahkan ke lingkaran`;
 
   self.pose = (want, dt, time) => {
     const out = self.drive(want, [[CAST.raise, RAISE], [CAST.wind, WINDUP], [CAST.go + 0.02, POINT], [CAST.hold + 0.1, POINT], [CAST.done, STAND]], dt, self.air);

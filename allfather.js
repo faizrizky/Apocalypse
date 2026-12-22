@@ -85,7 +85,6 @@ export function makeAllFather(host, world) {
   self.stopped = () => { if (!self.gold) hush(1.5); sky.visible = false; for (const m of parts) m.visible = false; after = 9; };
   const kill = self.kill;
   self.kill = () => { kill(); hush(1.2); powerDown(); sfx.kill(); odin.kill(); aura = 0; hammer.gold = hammer.charge = 0; eyes.kill(); host.flare.color = null; host.flare.k = 0; for (const m of [sky, body, ...parts, ...shells]) m.visible = false; sparks.update(1e9); };
-  self.hud = () => `ALL FATHER STRENGTH · ${self.t < ALL.high ? 'mengangkat Mjolnir' : self.t < ALL.turn ? 'petir berdatangan' : self.t < ALL.burst ? 'kekuatan Odin…' : 'BANGKIT!'}`;
 
   self.pose = (want, dt, time) => {
     const out = self.drive(want, [[0.5, LOW], [1.7, MID], [ALL.high, FLOAT], [ALL.gold - 0.5, FLOAT], [ALL.burst - 0.1, TENSE], [ALL.burst + 0.06, BURST], [ALL.fall - 0.4, BURST], [ALL.fall + 0.8, DESCEND], [ALL.land - 0.15, DESCEND], [ALL.land + 0.1, LAND], [ALL.done, STAND]], dt, false);

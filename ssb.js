@@ -180,7 +180,6 @@ export function makeSuperSaiyanBlue(host, world) {
   };
   self.release = () => {};
   self.space = () => {};
-  self.hud = () => self.busy ? `SUPER SAIYAN BLUE · ${self.phase !== 'rise' ? 'siap' : t < SSB.burst ? 'mengumpulkan tenaga…' : t < SSB.settle ? 'HAAAAA!' : 'tenang'}` : '';
 
   function begin() {
     self.phase = 'rise'; t = 0; start.set(host.lastPose ?? start); camYaw = host.heading;

@@ -257,6 +257,10 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   };
   self.leave = () => { if (self.mode === 'stand' && !self.skill?.busy) { self.ride?.quit(); self.active = false; } };
   self.ground = () => { to('stand'); self.y = floorAt(self.x, self.z); self.vx = self.vy = self.vz = 0; walkV = 0; }; // skill mendaratkan karakter yang sedang terbang
+  self.canFly = takeoff !== 'none';
+  self.soar = () => { if (self.mode !== 'fly') { to('fly'); self.y += 0.4; } onCue('dash'); springs.kick({ sp: -5, bp: 2.5, uzR: -9, uzL: -9 }); for (let i = 0; i < 70; i++) vapor.emit(P.copy(self.focus), V.set(rnd(-1, 1), rnd(-0.6, 1), rnd(-1, 1)).multiplyScalar(60 * size), rnd(0.3, 0.7), rnd(2, 5) * size, 0.2, -1e3); }; // super dash: langsung melesat, juga dari tanah
+  self.settle = () => { const up = self.y - floorAt(self.x, self.z); if (up < 14 * size) self.ground(); else if (up < 60 * size || !self.canFly) to('land'); }; // sesudah super dash
+  self.sync = mode => { if (mode !== self.mode) to(mode); }; // lawan di multiplayer: gerakannya dikirim pemain lain
   self.equip = skill => { self.skill = skill; return self; };
   // klik untuk karakter yang punya combo: pukulan/tendangan berikutnya (klik saat masih memukul = antre satu); false = tidak punya combo, tembak biasa
   self.melee = () => {
@@ -580,6 +584,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   };
   self.update = (dt, input, time) => {
     if (self.mode === 'hidden' || dt <= 0) return;
+    self.input = input; self.now = time;
     if (self.skill?.busy) input = {}; // skill sedang dipakai: jalan dan lepas landas dikunci
     if (strike && self.mode === 'stand') input = { ...input, up: false, down: false, brake: false }; // memukul: berhenti di tempat
     self.t += dt;
@@ -631,7 +636,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       if (dashT < DASH) blend(want, want, RUNSET, smoothstep(dashT, 0, DASH * 0.7));
       want[C.br] -= yawRate * 0.07 * clamp(Math.abs(walkV) / 12, 0, 1); want[C.sy] += yawRate * 0.14; want[C.ny] += yawRate * 0.22; // kepala dan dada menoleh duluan ke arah belok
       if (gaitStyle === 'hero') stiff = size ** -0.25; // tempo langkah badan kecil lebih cepat: pegas ikut dipercepat, kalau tidak ayunan lengan teredam dan tertinggal
-      if (input.brake && self.aim < 0.3) self.takeoff();
+      if (input.brake && self.aim < 0.3 && !self.skill?.list.some(s => s.held)) self.takeoff(); // Spasi ditahan = charge (charge.js), diketuk = terbang; stik HP langsung terbang
     } else if (self.mode === 'brace') {
       clip(hammer ? HAMMER_KEYS : BRACE_KEYS, t, want);
       if (hammer) spinWobble(want, hammer.theta, smoothstep(t, 0.3, 0.9) * (1 - smoothstep(t, 2, 2.3)));
@@ -655,14 +660,15 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       self.vy = approach(self.vy, t < 0.9 ? 27 : 5, t < 0.9 ? 4 : 2, dt);
       if (t > 1.7) to('fly');
     } else if (self.mode === 'fly') {
-      const fwd = (input.up ? 1 : 0) - (input.down ? 0.45 : 0), lift = (input.brake ? 1 : 0) - (input.descend ? 1 : 0), press = !!(input.boost && input.up), turbo = press && windup >= WINDUP, charging = press && !turbo;
+      const fwd = (input.up ? 1 : 0) - (input.down ? 0.45 : 0), lift = (input.brake ? 1 : 0) - (input.descend ? 1 : 0), press = !!(input.boost && input.up), rush = self.rush /* laju super dash (superdash.js) */, turbo = !!rush || (press && windup >= WINDUP), charging = press && !turbo;
       if (!press) windup = 0;
       const fk = FX.k > 1 ? 2.5 : 1, top = (turbo ? 175 : charging ? 20 : 42) * fk, climb = (turbo ? 46 : 22) * fk; // kota: langit 10x lebih tinggi, jadi lebih cepat
       self.heading += yawRate * dt * (turbo ? 0.75 : 1);
       const s = Math.sin(self.heading), c = Math.cos(self.heading), ease = 1 - Math.exp(-(turbo ? 2.6 : charging ? 2.2 : 1.15) * dt);
       self.vx += (s * fwd * top - self.vx) * ease; self.vz += (c * fwd * top - self.vz) * ease;
       self.vy = approach(self.vy, lift * climb, 2, dt);
-      boostK = approach(boostK, turbo ? 1 : 0, turbo ? 3.4 : 2, dt);
+      if (rush) { self.vx = rush.x; self.vy = rush.y; self.vz = rush.z; if (Math.hypot(rush.x, rush.z) > 1) self.heading += turnTo(Math.atan2(rush.x, rush.z) - self.heading) * (1 - Math.exp(-14 * dt)); }
+      boostK = approach(boostK, turbo ? 1 : 0, rush ? 9 : turbo ? 3.4 : 2, dt);
       self.charge = approach(self.charge, charging ? 1 : 0, charging ? 8 : 16, dt);
       if (charging) {
         if (windup === 0) onCue('charge');
@@ -880,7 +886,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     if (self.ride) P.copy(self.ride.focus);
     else if (self.mode === 'stand') P.set(self.x, self.y + rise + 9.8 * size, self.z); // di tanah kamera tenang, tidak ikut naik-turun langkah atau kuda-kuda
     else { pelvisBone.getWorldPosition(P); chestBone.getWorldPosition(V); P.lerp(V, 0.5); }
-    if (self.focus.distanceToSquared(P) > 3600) self.focus.copy(P); else self.focus.lerp(P, 1 - Math.exp(-(self.mode === 'rag' ? 7 : 13) * dt));
+    if (self.rush || self.focus.distanceToSquared(P) > 3600) self.focus.copy(P); /* super dash: kamera harus tepat di badan */ else self.focus.lerp(P, 1 - Math.exp(-(self.mode === 'rag' ? 7 : 13) * dt));
     updateBursts(time);
     sparks.update(time); smoke.update(time);
   };

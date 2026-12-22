@@ -119,6 +119,27 @@ assert.equal(run_(['press', 'space', 'release', 'timeout', 'done']).phase, 'idle
 assert.equal(run_(['press', 'release', 'space']).hold, false, 'Spasi setelah 1 dilepas tidak berpengaruh');
 assert.equal(run_(['press', 'release', 'timeout', 'done']).phase, 'idle', 'tembakan sekali selesai sendiri');
 assert.equal(run_(['release', 'space']).phase, 'idle', 'tanpa menahan tidak terjadi apa-apa');
+import { pay, price, refill, FULL, FILL } from './skill.js';
+{
+  const make = (code, more = {}) => ({ key: { code }, phase: 'idle', press() { this.phase = 'on'; }, ...more }), host = { energy: 200 };
+  assert(pay(host, make('Digit1')) && host.energy === 50, 'skill memotong mana');
+  const blocked = make('Digit1'); assert(!pay(host, blocked) && blocked.phase === 'idle' && host.energy === 50, 'mana kurang: skill tidak jalan');
+  assert(pay(host, make('Digit2', { blue: true })) && host.energy === 50 && price(make('Digit3', { gold: true })) === 0, 'kembali normal gratis');
+  pay(host, { key: { code: 'Mjolnir' }, phase: 'idle', press() {} }); assert.equal(host.energy, 50, 'skill yang tidak jadi mulai tidak dipotong');
+  assert(refill(0, FILL) === FULL && refill(990, 1) === FULL, 'charge mengisi sampai penuh, tidak lebih');
+}
+import { packKeys, openKeys, readState, readRoom } from './netstate.js';
+{
+  const room = { code: 'AB12C', map: 'desert', locked: true, players: 2 };
+  assert.deepStrictEqual(readRoom(room, ['desert']), room, 'room dari lobi terbaca');
+  assert(!readRoom({ ...room, code: '<b>' }, ['desert']) && !readRoom({ ...room, map: 'x' }, ['desert']) && readRoom({ ...room, players: 1e9 }, ['desert']).players === 99, 'room palsu dibuang');
+}
+{
+  const ids = ['goku'], maps = ['desert'], good = { id: 'goku', map: 'desert', host: true, x: 1, y: 2, z: 3, heading: 0.5, energy: 700, keys: packKeys({ up: true, brake: true }), mode: 'fly' }, s = readState(good, ids, maps);
+  assert(s.x === 1 && s.mode === 'fly' && openKeys(s.keys).up && openKeys(s.keys).brake && !openKeys(s.keys).down, 'kiriman pemain lain terbaca utuh');
+  assert(readState({ ...good, x: NaN }, ids, maps) === null && readState({ ...good, map: '../x' }, ids, maps) === null && readState(null, ids, maps) === null, 'kiriman rusak dibuang');
+  assert(readState({ ...good, id: 'x); evil' }, ids, maps).id === null && readState({ ...good, mode: 'hidden' }, ids, maps).mode === 'stand', 'karakter dan gerakan asing tidak dipakai');
+}
 import { detectProfile } from './bones.js';
 assert.equal(detectProfile(['ValveBiped.Bip01_Pelvis', 'R_UpperArm_12']).name, 'valve', 'rangka Gipsy dikenali');
 assert.equal(detectProfile(['mixamorigHips', 'mixamorigRightArm']).name, 'mixamo', 'rangka Mixamo dikenali');

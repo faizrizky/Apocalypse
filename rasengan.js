@@ -8,7 +8,7 @@ import { pose, blend, C, ANKLE } from './rig.js';
 import { base, makeDirector, towardSun } from './thor.js';
 import { makeDouble } from './bunshin.js';
 import { makeBiju } from './biju.js';
-import { makeFeed, farAim, fillOf, percent, standOff } from './bijuudama.js';
+import { makeFeed, farAim, fillOf, standOff } from './bijuudama.js';
 import { makeChou } from './chou.js';
 import { makeTarengan } from './tarengan.js';
 import { makeSummon, RAISE } from './summon.js';
@@ -82,7 +82,6 @@ function makeJutsu(host, world, stage, BASE) {
   const vanish = () => { if (!shown) return; shown = false; world.audio()?.play('asap', { volume: 0.9, rate: 1.1 }); for (const d of doubles) if (d.root.visible) { burstPoof(d.root.position.x, d.root.position.y, d.root.position.z, 26, 0.8); d.hide(); } };
   self.stopped = () => { vanish(); ball.hide(); disc?.hide(); feed.hide(); hum(null); if (big && host.ride) { host.ride.calm(); host.ride.hover = 0; } big = solo = false; };
   const kill = self.kill; self.kill = () => { kill(); self.stopped(); endBlast(); poof.kill(); stage.dust.kill(); };
-  self.hud = () => `${big ? 'KURAMA: ' : ''}${solo && !big ? 'RASENSHURIKEN' : T.name} · ${!solo && self.t < T.poof ? 'Kage Bunshin no Jutsu!' : self.t < T.stop + 0.1 ? (held && self.t >= T.stop ? `mengisi terus ${percent(charge)}% · lepas: lempar` : big && self.t > T.lift ? 'Kurama menyalurkan chakranya · tahan: terus mengisi' : 'mengumpulkan chakra · tahan: terus mengisi') : self.t < T.go ? 'siap dilempar' : self.t < hitAt ? 'dilempar!' : 'HANTAMAN!'}`;
 
   self.pose = (want, dt, time) => {
     const keys = solo ? [[0.5, RAISE], [T.wind, RAISE], [T.go - 0.1, COCK], [T.go + 0.05, HURL], [T.go + 0.6, HURL], [T.go + T.done, STAND]] : [[0.4, SEAL], [T.form - 0.35, SEAL], [T.form + 0.1, HOLD], [T.lift, HOLD], [T.up, LIFT], [T.wind, LIFT], [T.go - 0.1, COCK], [T.go + 0.05, HURL], [T.go + 0.6, HURL], [T.go + T.done, STAND]];

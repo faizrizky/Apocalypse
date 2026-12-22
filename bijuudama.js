@@ -99,7 +99,7 @@ export const farAim = (target, host, near, far) => {
   target.add(host.focus); target.y = -1e9;
 };
 // tahan tombol: 100% saat bola penuh, naik rata sampai 1000% dalam FILL detik (3 detik); tidak ditahan: tetap 100%
-export const FILL = 3, fillOf = charge => Math.min(1, charge / FILL), percent = charge => Math.round(100 + 900 * fillOf(charge));
+export const FILL = 3, fillOf = charge => Math.min(1, charge / FILL);
 // sasaran yang terlalu dekat untuk ledakan sebesar R digeser menjauh searah bidikan: Naruto tidak berdiri di dalamnya
 export const standOff = (target, host, R, world) => { const x = target.x - host.x, z = target.z - host.z, d = Math.hypot(x, z); if (d < R && d > 0.01) { const low = target.y - world.heightAt(target.x, target.z) < 6; target.x = host.x + x / d * R; target.z = host.z + z / d * R; if (low) target.y = world.heightAt(target.x, target.z) + 0.6; } };
 // bagian yang sama untuk semua jurus sekelas Bijuudama: tahan untuk mengisi, bidikan, ledakan

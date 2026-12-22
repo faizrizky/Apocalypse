@@ -5,7 +5,7 @@
 // Tahan tombol: terus mengisi; dilepas: Naruto meneriakkan nama jurusnya, lalu melempar.
 import * as THREE from 'three';
 import { pose, blend, ANKLE } from './rig.js';
-import { fillOf, percent, common, put, makeDama, makeFeed, tint, SWING, NOISE, FLAT, BALL, FACE, AURA, BEAM, RING, CORE, WIDE } from './bijuudama.js';
+import { fillOf, common, put, makeDama, makeFeed, tint, SWING, NOISE, FLAT, BALL, FACE, AURA, BEAM, RING, CORE, WIDE } from './bijuudama.js';
 
 const rnd = THREE.MathUtils.randFloat;
 const { smoothstep, lerp, clamp } = THREE.MathUtils;
@@ -86,7 +86,6 @@ export function makeChou(host, world, stage) {
   const leave = () => { if (host.ride) { host.ride.calm(); host.ride.hover = 0; } };
   self.stopped = () => { clear(); self.hum(null); host.flare.color = undefined; leave(); };
   self.start = () => { if (!self.begin()) return; self.endBlast(); self.charge = 0; self.aim(34 * h); self.sound('segel', { volume: 2.2, offset: 0.38 }); self.sound('kagebunshin', { volume: 1.1 }); self.sound('charge', { volume: 1.6, rate: 0.6, wet: 0.4 }); for (const m of rings) m.born = -9; };
-  self.hud = () => `CHOU BIJU RASENSHURIKEN · ${self.t < T.wind ? (self.held && self.t >= T.full ? `mengisi terus ${percent(self.charge)}% · lepas: lempar` : 'sembilan biju meminjamkan chakranya · tahan: terus mengisi') : self.t < shoot ? 'SEMBILAN RASENSHURIKEN!' : self.t < merge ? 'BIJUUDAMA!' : 'KEHANCURAN!'}`;
   self.pose = (want, dt, time) => {
     const t = self.t, out = self.drive(want, [[0.4, HANG], [T.wind, HANG], [T.go - 0.1, WIND], [T.go + 0.07, SWING], [T.go + 1, SWING], [T.go + 1.7, HANG], [end - 0.4, HANG], [T.go + T.done, STAND]], dt, self.phase === 'on' && t > T.rise + 0.4 && t < end - 0.3); if (!out) return;
     self.stiff = self.phase === 'on' && Math.abs(t - T.go) < 0.4 ? 3.6 : 1.6; blend(want, want, out, self.enter);

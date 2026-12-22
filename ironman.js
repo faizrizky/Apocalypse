@@ -116,7 +116,6 @@ export function makeIronMan(host, world) {
     self.release = () => { held = false; };
     self.stopped = () => { for (const m of [...rays, ...glows, ...coils, ...muzzles]) m.visible = false; missile.visible = false; beam?.stop(0.2); beam = null; host.flare.k = 0; host.flare.color = undefined; self.rise = 0; reach.k = 0; fx(0); };
     const kill = self.kill; self.kill = () => { kill(); self.stopped(); for (const r of [...rings, ...fireballs]) { r.visible = false; r.age = 9; } };
-    self.hud = () => spec.hud(ctx);
     self.pose = (want, dt, time) => {
       const out = self.drive(want, spec.keys(ctx), dt, self.air || spec.air); if (!out) { self.reach = null; return; }
       self.stiff = self.phase === 'on' ? 3.2 : 1.3; // pegas kaku: gerakan jurus sigap, tidak lamban
@@ -142,7 +141,6 @@ export function makeIronMan(host, world) {
     T: { aim: 0.32, fire: 0.42, done: 1.3 }, quick: { aim: 0.08, fire: 0.12, done: 0.5 }, holdAt: 0.32, maxCharge: 2, air: false,
     keys: c => [[c.T.aim * 0.8, READY], [c.T.fire, READY], [c.T.fire + 0.06, FIRE], [c.T.fire + 0.25, FIRE], [c.T.done, STAND]],
     shake: c => c.charge * 0.6,
-    hud: c => c.st.quick ? 'REPULSOR' : c.fired ? 'REPULSOR!' : `REPULSOR · ${c.held && c.self.t >= c.T.aim ? `mengisi ${Math.round(100 + 400 * c.charge / 2)}% · lepas: tembak` : 'tahan: isi lebih besar'}`,
     start: c => { c.snd('charge', 1.1, 0.8); },
     update(c, dt, time) {
       const { self, T, st, h } = c; self.tick(dt); const t = self.t, big = c.charge / 2, twin = c.charge > 1.2; c.target.copy(host.target); c.face(dt, 16);
@@ -188,7 +186,6 @@ export function makeIronMan(host, world) {
     T: { ready: 0.8, go: 0.9, end: 2.9, done: 3.6 }, air: false,
     keys: c => [[0.3, OPEN], [c.T.ready, WIDE], [c.T.go, WIDE], [c.T.end, WIDE], [c.T.done, STAND]],
     shake: c => c.self.t > c.T.go && c.self.t < c.T.end ? 1.2 : smoothstep(c.self.t, 0.3, c.T.ready) * 0.6,
-    hud: c => c.self.t < c.T.go ? 'UNIBEAM · reaktor dada mengisi…' : c.self.t < c.T.end ? 'UNIBEAM! · arahkan dengan kursor' : 'selesai',
     start: c => { c.say('Unibeam.'); c.snd('charge', 1, 0.9); },
     update(c, dt, time) {
       const { self, T, st, h } = c; self.tick(dt); const t = self.t; c.chestAt(c.chest); c.target.copy(host.target);
@@ -236,7 +233,6 @@ export function makeIronMan(host, world) {
     T: { open: 0.3, go: 0.45, done: 1.3 }, air: false, // jurus (pose) selesai cepat; rudal dan ledakannya berjalan sendiri sesudahnya
     keys: c => [[0.25, READY], [c.T.go, FIRE], [c.T.go + 0.45, FIRE], [c.T.done, STAND]],
     shake: () => 0.2,
-    hud: c => c.st.go ? 'RUDAL NUKLIR · meluncur…' : 'RUDAL NUKLIR · sasaran dikunci…',
     keepFrame: c => !!c.st.flying,
     start: c => { c.say('Nuclear missile, away.'); c.snd('charge', 0.5, 0.7); },
     always(c, dt, time) { // rudal di udara dan kamera ledakan tetap berjalan walau pose sudah kembali normal
@@ -276,7 +272,6 @@ export function makeIronMan(host, world) {
     T: { rise: 0.8, charge: 1.45, go: 1.55, end: 3.6, nova: 3.9, done: 5.6 }, air: true,
     keys: c => [[0.25, FLOAT], [c.T.go, FLOAT], [c.T.end, FLOAT], [c.T.done, STAND]],
     shake: c => smoothstep(c.self.t, 0.8, c.T.go),
-    hud: c => c.self.t < c.T.go ? 'CLEAN SLATE PROTOCOL · semua sistem senjata mengisi…' : c.self.t < c.T.nova ? 'CLEAN SLATE! · arahkan dengan kursor' : 'KEHANCURAN TOTAL!',
     start: c => { c.say('Clean slate protocol.'); c.snd('charge', 1.6, 1); },
     update(c, dt, time) {
       const { self, T, st, h } = c; self.tick(dt); const t = self.t; c.chestAt(c.chest); c.target.copy(host.target); if (t < T.nova) c.face(dt, 5);

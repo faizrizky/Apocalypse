@@ -4,7 +4,7 @@
 // Tahan tombol: bola makin besar dan makin banyak, sampai 1000%.
 import * as THREE from 'three';
 import { pose, blend } from './rig.js';
-import { common, put, tint, fillOf, percent, standOff, stirSand, SWING, NOISE, FACE, FLAT, BALL, CORE, AURA, TARE } from './bijuudama.js';
+import { common, put, tint, fillOf, standOff, stirSand, SWING, NOISE, FACE, FLAT, BALL, CORE, AURA, TARE } from './bijuudama.js';
 import { bakeClones, HANG, WIND } from './chou.js';
 
 const rnd = THREE.MathUtils.randFloat, { smoothstep, lerp, clamp } = THREE.MathUtils, UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), STAND = pose();
@@ -32,7 +32,6 @@ export function makeTarengan(host, world, stage) {
   const hideAll = () => { for (const m of [skins, halos, glow, ...bursts, ...clones]) m.visible = false; };
   self.stopped = () => { hideAll(); self.hum(null); self.rise = 0; host.flare.color = undefined; };
   self.start = () => { if (!self.begin()) return; self.endBlast(); self.charge = 0; self.aim(12 * h); for (const b of balls) b.hit = false; for (const b of bursts) b.age = 9; self.shadow = 60; self.sound('segel', { volume: 1.6, offset: 0.38 }); self.sound('kagebunshin', { volume: 1, delay: 0.1 }); };
-  self.hud = () => `CHOU OODAMA RASEN TARENGAN · ${self.t < T.wind ? (self.held && self.t >= T.full ? `mengisi terus ${percent(self.charge)}% · lepas: jatuhkan` : 'puluhan Rasengan membengkak di langit · tahan: terus mengisi') : self.t < last ? 'RASENGAN BERUNTUN!' : 'KEHANCURAN!'}`;
   self.pose = (want, dt) => {
     const t = self.t, air = self.phase === 'on' && high > 0.6 * h, out = self.drive(want, [[0.35, HANG], [T.wind, HANG], [T.go - 0.1, WIND], [T.go + 0.07, SWING], [T.go + 0.9, SWING], [T.go + 1.5, HANG], [T.go + T.done, STAND]], dt, air); if (!out) return;
     self.stiff = self.phase === 'on' && Math.abs(t - T.go) < 0.4 ? 3.4 : 1.6; blend(want, want, out, self.enter);

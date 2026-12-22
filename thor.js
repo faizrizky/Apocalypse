@@ -378,7 +378,6 @@ export function makeHammerThrow(host, world) {
   };
   self.stopped = () => { arcs.visible = false; strikes.calm(); };
   const kill = self.kill; self.kill = () => { kill(); strikes.kill(); };
-  self.hud = () => `LEMPAR MJOLNIR · ${self.t < THROW.release ? 'memutar Mjolnir' : self.t < THROW.hit ? 'dilempar!' : self.t < THROW.catch ? 'kembali' : 'tertangkap'}`;
   // sasaran = titik kursor saat tombol ditekan (sebelum kamera berpindah), dibatasi jaraknya
   const takeAim = () => {
     target.copy(host.target).sub(host.focus);
@@ -531,7 +530,6 @@ export function makeThunder(host, world) {
     forks.forEach((f, i) => { const a = i / forks.length * 6.28 + rnd(-0.4, 0.4); f.set(Math.cos(a) * rnd(0.6, 1.2), rnd(1.1, 1.7), Math.sin(a) * rnd(0.6, 1.2)).multiplyScalar(top * 1.6); });
   };
   self.stopped = () => { for (const m of parts) m.visible = false; live = false; strikes.calm(); };
-  self.hud = () => `PETIR MJOLNIR · ${self.t < BOLT.leap ? 'palu dilempar ke atas' : self.t < BOLT.catch ? 'melompat' : self.t < BOLT.dive ? 'PETIR!' : self.t < BOLT.slam ? 'menukik' : 'HANTAMAN!'}`;
 
   self.pose = (want, dt, time) => {
     const out = self.drive(want, [[0.22, SPIN], [BOLT.windup - 0.12, SPIN], [BOLT.windup + 0.04, TOSS_DIP], [BOLT.toss - 0.02, TOSS_UP], [BOLT.toss + 0.08, TOSS_UP], [BOLT.leap - 0.12, SQUAT], [BOLT.leap - 0.01, PUSH], [BOLT.leap + 0.14, LEAP], [BOLT.catch - 0.3, REACH], [BOLT.catch - 0.03, GRAB], [BOLT.strike + 0.22, ARCH], [BOLT.wind, COCK], [BOLT.slam - 0.2, COCK], [BOLT.slam - 0.09, DIVE], [BOLT.slam - 0.02, SLAM], [BOLT.calm, SLAM], [BOLT.calm + 0.6, RISING], [BOLT.done, STAND]], dt, false);

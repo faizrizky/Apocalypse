@@ -54,7 +54,6 @@ export function makeMjolnir(host, world) {
   self.stopped = () => { buzz?.stop(0.3); buzz = null; arcs.visible = false; };
   const kill = self.kill;
   self.kill = () => { kill(); self.stopped(); state = 'held'; hammer.away = false; aura(0, 9, 0); host.raise.k = 0; caught = 9; };
-  self.hud = () => go ? 'LEMPAR MJOLNIR!' : `MEMUTAR MJOLNIR · tenaga ${Math.round(power * 100)}% · lepas: lempar ke bidikan`;
 
   hammer.recall = () => {
     if (state !== 'out' && state !== 'stuck') return;
