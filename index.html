@@ -1146,7 +1146,7 @@ const showRooms = on => {
   setLobby(on); if (!on) pickRoom('', false);
   if (!modeEl.hidden && !handheld.matches) (on ? el('makeForm').querySelector('button') : modeEl.querySelector('.pick button')).focus();
 };
-const openMode = () => { leaveRoom(); selectEl.hidden = true; modeEl.hidden = false; showRooms(false); };
+const openMode = () => { leaveRoom(); audio?.still(true); selectEl.hidden = true; modeEl.hidden = false; showRooms(false); };
 const enterMode = on => { multi = on; document.body.classList.toggle('vs', on); delete backButton.dataset.ready; modeEl.hidden = true; openSelect(); };
 const enterRoom = (code, host, pass = '') => { startRoom(code, host, pass); enterMode(true); };
 const denied = (code, pass) => { openMode(); showRooms(true); pickRoom(code, true); errEl.textContent = pass ? 'Password salah. Coba lagi.' : 'Room ini dikunci. Masukkan password-nya.'; joinPass.focus(); };

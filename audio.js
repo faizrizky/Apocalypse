@@ -37,7 +37,8 @@ export function makeAudio(light = false) {
   const wall = ctx.createDynamicsCompressor();
   wall.threshold.value = -3; wall.knee.value = 0; wall.ratio.value = 20; wall.attack.value = 0.001; wall.release.value = 0.12;
   const trim = ctx.createGain(); trim.gain.value = 0.9; // kompresor bawaan menaikkan sendiri keluarannya sedikit
-  master.connect(limiter).connect(wall).connect(trim).connect(ctx.destination);
+  const out = ctx.createGain(); out.connect(ctx.destination); // semua suara (termasuk teriakan) lewat sini; 0 selama menu terbuka
+  master.connect(limiter).connect(wall).connect(trim).connect(out);
 
   const gain = (value, to = master) => {
     const g = ctx.createGain();
@@ -178,7 +179,7 @@ export function makeAudio(light = false) {
   const VOICE = new Set(['kagebunshin', 'oodama', 'fuuton', 'kuchiyose', 'chouBijuu', 'bijuuRasen', 'bijuudamaTeriak', 'tarengan', 'kuramaAuman', 'kyuubi', 'kyuubiPendek']), ROAR = new Set(['kuramaAuman', 'kyuubi', 'kyuubiPendek']); // teriakan Naruto dan auman Kurama: paling depan, efek lain mengecil selama ia berteriak
   const front = gain(1); // jalur efek jurus; dikecilkan sesaat oleh teriakan
   // teriakan punya jalur keluar sendiri dengan pembatas sendiri: kalau lewat master, ledakan yang riuh ikut menekannya
-  const speech = ctx.createGain(), guard = ctx.createDynamicsCompressor(); speech.gain.value = LOUD_VOICE; Object.entries({ threshold: -3, knee: 2, ratio: 14, attack: 0.002, release: 0.12 }).forEach(([k, v]) => { guard[k].value = v; }); speech.connect(guard).connect(ctx.destination);
+  const speech = ctx.createGain(), guard = ctx.createDynamicsCompressor(); speech.gain.value = LOUD_VOICE; Object.entries({ threshold: -3, knee: 2, ratio: 14, attack: 0.002, release: 0.12 }).forEach(([k, v]) => { guard[k].value = v; }); speech.connect(guard).connect(out);
   const THUNDER = new Set(['puffKurama', 'tarengan', 'bijuuRasen', 'damaTembak', 'damaLedak', 'damaIsi', 'damaSinar', 'damaBumi', 'bijuBakar', 'bijuNyala', 'bijuJubah', 'kyuubiPendek', 'chouBijuu', 'bijuudamaTeriak', 'kuramaAuman', 'segel', 'jutsu', 'asap', 'kuchiyose', 'jubah', 'langkah', 'mampat', 'gemuruh', 'rasenganKlasik', 'rasenganHantam', 'rasenganMinato', 'fuuton', 'kyuubi', 'peal', 'bigThunder', 'clap', 'mjolnir', 'hum', 'allfather', 'odin', 'rasengan', 'rasenshuriken', 'shurikenBlast', 'kagebunshin', 'oodama']); // guntur, palu, dan lagu Thor: ikut jalur depan, tanpa dikeraskan
   const KAME = new Set(['kiBurst', 'kiLoop', 'tenseNuke', 'tenseTornado', 'tenseQuake', 'tensePlanet', 'tenseStorm', 'kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup', ...THUNDER]);
   let booms = [], loud = []; const LOUD = 7; // jumlah volume yang masih berbunyi (disaring dari suara sunyi dan loop latar)
@@ -251,7 +252,7 @@ export function makeAudio(light = false) {
       motors.forEach((m, i) => set(m.frequency, base * (11.8 + i * 0.35)));
     },
     // truk tidak dipakai: mesinnya diam (karakter lain tidak ada di dunia)
-    still(on) { if (on) wind.disconnect(); else wind.connect(master); }, // menu sunyi total: angin gurun hanya menyala di dalam permainan
+    still(on) { out.gain.value = on ? 0 : 1; if (on && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); }, // menu sunyi total: cuaca, angin, dan jurus lawan di multiplayer ikut diam
     duck(on) { truckBus.forEach(g => g.disconnect()); if (!on) truckBus.forEach(g => g.connect(master)); },
     // ledakan: dentum sub turun nada + letupan noise yang meredup; makin jauh makin teredam
     boom(distance) {
@@ -321,7 +322,7 @@ export function makeAudio(light = false) {
     },
     // suara asisten (JARVIS): ucapan sintesis bawaan browser, pria Inggris, rendah dan tenang; senyap saat suara dimatikan
     jarvis(text) {
-      if (master.gain.value === 0 || typeof speechSynthesis === 'undefined') return;
+      if (master.gain.value === 0 || out.gain.value === 0 || typeof speechSynthesis === 'undefined') return;
       const u = new SpeechSynthesisUtterance(text), voices = speechSynthesis.getVoices(); u.lang = 'en-GB'; u.rate = 0.95; u.pitch = 0.8; u.volume = 0.9;
       u.voice = voices.find(v => /en-GB/i.test(v.lang) && /daniel|male|arthur|oliver/i.test(v.name)) ?? voices.find(v => /en-GB/i.test(v.lang)) ?? null;
       speechSynthesis.speak(u);
