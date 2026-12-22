@@ -250,6 +250,7 @@ export function makeAudio(light = false) {
       motors.forEach((m, i) => set(m.frequency, base * (11.8 + i * 0.35)));
     },
     // truk tidak dipakai: mesinnya diam (karakter lain tidak ada di dunia)
+    still(on) { if (on) wind.disconnect(); else wind.connect(master); }, // menu sunyi total: angin gurun hanya menyala di dalam permainan
     duck(on) { truckBus.forEach(g => g.disconnect()); if (!on) truckBus.forEach(g => g.connect(master)); },
     // ledakan: dentum sub turun nada + letupan noise yang meredup; makin jauh makin teredam
     boom(distance) {

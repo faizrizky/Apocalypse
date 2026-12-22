@@ -660,7 +660,7 @@ addEventListener('mouseup', e => {
 
 // browser baru mengizinkan suara setelah ada tombol atau klik
 let audio;
-const wake = () => { if (!audio) { audio = makeAudio(coarse); audio.duck(true); /* mesin truk diam di menu */ if (!coarse) setTimeout(() => audio.preload('theme'), 1500); } audio.resume(); }; // musik Abhaya dimuat diam-diam supaya tombol 6 tidak lag
+const wake = () => { if (!audio) { audio = makeAudio(coarse); audio.duck(true); audio.still(true); /* mesin truk diam di menu */ if (!coarse) setTimeout(() => audio.preload('theme'), 1500); } audio.resume(); }; // musik Abhaya dimuat diam-diam supaya tombol 6 tidak lag
 addEventListener('keydown', wake);
 addEventListener('pointerdown', wake);
 addEventListener('pointerup', wake); // iOS baru membuka suara saat jari diangkat
@@ -841,7 +841,7 @@ const current = () => jaeger?.active ? jaeger.id : piloting ? 'drone' : 'truck';
 // kembali ke menu: dunia dipulihkan dan karakter dimatikan, supaya karakter apa pun bisa langsung dipilih (tidak tertahan karena sedang terbang/terpental)
 const resetGame = () => {
   if (jaeger?.active) { jaeger.kill(); view.yaw = -0.32; follow = car.heading; first = true; jaegerButton.setAttribute('aria-pressed', false); document.body.classList.remove('jag'); }
-  audio?.duck(true); // di menu mesin truk diam; dinyalakan lagi hanya kalau truk yang dipilih
+  audio?.duck(true); audio?.still(true); // di menu mesin truk diam; dinyalakan lagi hanya kalau truk yang dipilih
   weapons.clear();
   restoreWorld();
   tenseCur = tenseHandle = null; tenseWas = new Set();
@@ -886,14 +886,14 @@ const deployNow = async () => {
     if ((id === 'drone') !== piloting) swap();
   }
   selectEl.hidden = true; backButton.hidden = false; backButton.dataset.ready = '1';
-  audio?.duck(current() !== 'truck');
+  audio?.duck(current() !== 'truck'); audio?.still(false);
   warmUp();
 };
 const menuKey = e => {
   const i = CHARS.findIndex(c => c.id === chosen);
   if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); deploy(); }
   else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') pick(CHARS[(i + (e.code === 'ArrowRight' ? 1 : CHARS.length - 1)) % CHARS.length].id);
-  else if (e.code === 'Escape' && backButton.dataset.ready) { selectEl.hidden = true; backButton.hidden = false; audio?.duck(current() !== 'truck'); } // kembali ke game tanpa ganti karakter
+  else if (e.code === 'Escape' && backButton.dataset.ready) { selectEl.hidden = true; backButton.hidden = false; audio?.duck(current() !== 'truck'); audio?.still(false); } // kembali ke game tanpa ganti karakter
 };
 cardsEl.addEventListener('click', e => { const c = e.target.closest('.card'); if (c) pick(c.dataset.id); });
 cardsEl.addEventListener('dblclick', e => { if (e.target.closest('.card')) deploy(); });
