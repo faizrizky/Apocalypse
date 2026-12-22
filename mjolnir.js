@@ -126,7 +126,7 @@ export function makeMjolnir(host, world) {
       const step = speed * dt, n = Math.ceil(step); let hit = false;
       for (let i = 0; i < n && !hit; i++) {
         P.copy(at).addScaledVector(vel, step / n); gone += step / n;
-        hit = gone > 2 && !sunward && (world.solid(P.x, P.z) > P.y || (weapons.barrels ?? []).some(b => !b.dead && Math.hypot(b.x - P.x, b.y - P.y, b.z - P.z) < 1.8)); // gedung, tanah, atau tong
+        hit = gone > 2 && !sunward && (world.solid(P.x, P.z) > P.y || world.body?.(P, step / n) || (weapons.barrels ?? []).some(b => !b.dead && Math.hypot(b.x - P.x, b.y - P.y, b.z - P.z) < 1.8)); // gedung, tanah, badan lawan (termasuk Kurama), atau tong
         if (!hit) at.copy(P);
       }
       roll += 14 * dt; N.crossVectors(UP, vel); if (N.lengthSq() < 0.01) N.copy(L);

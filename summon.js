@@ -80,6 +80,7 @@ export function makeSummon(host, world, stage, [plain, biju]) {
     smoke(1, 340); // Kurama Biju juga muncul di balik kepulan asap
     const a = world.audio(); world.shake(14); world.flash(0.15); world.blast?.(host.x, host.z, S * 0.45, 0.9); a?.play('blast', { volume: 2.4, rate: 0.4, wet: 0.6 }); a?.play('rumble', { volume: 2.2, rate: 0.5, length: 5 }); a?.play('puffKurama', { volume: 3.2, wet: 0.3 }); if (gold) a?.play('jubah', { volume: 2, rate: 0.75, wet: 0.4 });
   };
+  host.mount = () => mount(!!host.gold, spot.set(host.x, heightAt(host.x, host.z), host.z)); // tanpa adegan pemanggilan: menyamakan model lawan (net.js)
   // pulang: Kurama menjadi asap, Naruto turun ke tanah dari ketinggian kepalanya
   const fall = { seat: v(), focus: v(), reach: 20, jog: 0, dash: 0, turn: 0, margin: 0, shadow: 60, step(dt) { falling += dt / 1.25; const y = heightAt(host.x, host.z), k = Math.min(1, falling); fall.seat.set(host.x, lerp(from.y, y, k * k), host.z); fall.focus.copy(fall.seat).y += 0.5 * h; if (falling >= 1) { host.ride = null; falling = -1; world.shake(2); host.kick({ hy: -80, sp: 3 }); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, s = rnd(3, 11); dust.emit(P.set(host.x, y + 0.2, host.z), V.set(Math.cos(a) * s, rnd(0.4, 2), Math.sin(a) * s), rnd(0.7, 1.5), rnd(0.6, 1.8), 0.4, y); } } }, attack() {}, quit() { end(); } };
 

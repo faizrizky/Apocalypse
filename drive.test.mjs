@@ -137,6 +137,7 @@ import { packKeys, openKeys, readState, readRoom } from './netstate.js';
 {
   const ids = ['goku'], maps = ['desert'], good = { id: 'goku', map: 'desert', host: true, x: 1, y: 2, z: 3, heading: 0.5, energy: 700, tx: 1, ty: 2, tz: 3, hp: 400, downs: 2, keys: packKeys({ up: true, brake: true }), mode: 'fly' }, s = readState(good, ids, maps);
   assert(s.clash === null && readState({ ...good, clash: 'kame' }, ids, maps).clash === 'kame' && readState({ ...good, clash: 'toString' }, ids, maps).clash === null, 'jurus yang bisa beradu terbaca');
+  assert(s.ride === 0 && readState({ ...good, ride: 73 }, ids, maps).ride === 73 && readState({ ...good, ride: 1e9 }, ids, maps).ride === 120, 'tunggangan lawan terbaca dan dibatasi');
   assert(s.hp === 400 && s.downs === 2 && readState({ ...good, hp: 1e9 }, ids, maps).hp === 1000, 'darah lawan terbaca dan dibatasi');
   assert(s.x === 1 && s.mode === 'fly' && openKeys(s.keys).up && openKeys(s.keys).brake && !openKeys(s.keys).down, 'kiriman pemain lain terbaca utuh');
   assert(readState({ ...good, x: NaN }, ids, maps) === null && readState({ ...good, map: '../x' }, ids, maps) === null && readState(null, ids, maps) === null, 'kiriman rusak dibuang');

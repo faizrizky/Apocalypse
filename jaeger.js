@@ -229,7 +229,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   // ---- keadaan ----
   // host skill (lihat skill.js): rig, ukuran, hentakan pegas, slot skill
   const self = { hammer, poseGap, copy: () => cloneModel(pristine), raise: { k: 0, dir: new THREE.Vector3(0, 1, 0) }, /* lengan kanan diulurkan di atas pose apa pun (memanggil palu sambil berjalan) */ flare: { k: 0, at: new THREE.Vector3() }, /* cahaya yang dipinjam skill: lampu karakter ini, supaya jumlah lampu di scene tetap */ rig, hip: HIP, scale: S, skill: null, kick: o => springs.kick(o), root, active: false, mode: 'hidden', heading: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, power: 0, boost: 0, charge: 0, punch: 0, aim: 0, bank: 0, focus: new THREE.Vector3(), target: new THREE.Vector3() };
-  let yawRate = 0, phase = 0, walkV = 0, boostK = 0, windup = 0, boom = -9, thrustLoop = null, recoil = 0, aimHold = 0, aimAge = 0, speedWas = 0, surge = 0;
+  let yawRate = 0, edgeT = 0, phase = 0, walkV = 0, boostK = 0, windup = 0, boom = -9, thrustLoop = null, recoil = 0, aimHold = 0, aimAge = 0, speedWas = 0, surge = 0;
   const queue = [], done = new Set(), steps = [0, 0], want = pose(), tmp = pose(), from = pose(), aimDir = new THREE.Vector3(0, 0, 1);
   const P = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M = new THREE.Matrix4();
   const floorAt = (x, z) => Math.max(heightAt(x, z), waterAt(x, z));
@@ -593,7 +593,17 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     const canMove = self.mode === 'stand';
     let yawIn = (input.left ? 1 : 0) - (input.right ? 1 : 0);
     // di tepi gurun sambil terbang ke luar: menikung sendiri kembali ke tengah, bukan berhenti menabrak batas
-    if (self.mode === 'fly' && Math.max(Math.abs(self.x), Math.abs(self.z)) > LIMIT - (Math.hypot(self.vx, self.vz) > 100 ? 145 : 75) && self.x * self.vx + self.z * self.vz > 0 && Math.hypot(self.vx, self.vz) > 12) yawIn = Math.sign(turnTo(Math.atan2(-self.x, -self.z) - self.heading)) || 1;
+    if (self.mode === 'fly' && Math.max(Math.abs(self.x), Math.abs(self.z)) > LIMIT - (Math.hypot(self.vx, self.vz) > 100 ? 145 : 75) && self.x * self.vx + self.z * self.vz > 0 && Math.hypot(self.vx, self.vz) > 12) edgeT = 1.2;
+    if (self.mode !== 'fly') edgeT = 0;
+    if ((edgeT -= dt) > 0) { const home = turnTo(Math.atan2(-self.x, -self.z) - self.heading); yawIn = Math.abs(home) > 0.3 ? Math.sign(home) : 0; }
+    // maju: badan langsung berbalik ke arah pandang kamera (input.face); A/D saat itu memutar kameranya (index.html)
+    const was = self.faced;
+    self.faced = typeof input.face === 'number' && !!input.up && (canMove || self.mode === 'fly') && !self.rush && !(aimHold > 0) && edgeT <= 0;
+    if (was && !self.faced) yawRate = 0; // sisa kemiringan tidak ikut memutar badan sesudah tombol maju dilepas
+    if (self.faced) {
+      const off = turnTo(input.face - self.heading), turn = off * (1 - Math.exp(-12 * (self.ride?.turn ?? 1) * dt)); self.heading += turn; yawIn = clamp(off * 2, -1, 1); // yawIn: hanya kemiringan badan
+      if (!canMove) { const c = Math.cos(turn), s = Math.sin(turn), vx = self.vx; self.vx = vx * c + self.vz * s; self.vz = self.vz * c - vx * s; } // terbang: lajunya ikut berbelok
+    }
     yawRate = approach(yawRate, self.mode === 'fly' || self.mode === 'launch' || canMove ? yawIn * (canMove ? 1.5 : 1.8) : 0, 4, dt);
 
     // bidikan: tahan posisi membidik sebentar setelah tembakan terakhir
@@ -622,7 +632,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
         if (fwd <= 0 || aiming) dashT = 9; else if (dashT > 8 && Math.abs(walkV) < 1.5) dashT = 0;
         if (dashT < DASH) { dashT += dt; walkV = 0; if (dashT >= DASH) { dashT = 8; walkV = (input.boost ? (moves.dash ?? 24) : jogV()) * pace * 0.85; kickDust(34, 14, 0.3, 1.4); springs.kick({ hz: 25, sp: 2 }); onCue('step', 0.8); } }
       }
-      self.heading += yawRate * dt * (ride?.turn ?? 1);
+      if (!self.faced) self.heading += yawRate * dt * (ride?.turn ?? 1);
       const lim = LIMIT - (ride?.margin ?? 0); let nx = clamp(self.x + Math.sin(self.heading) * walkV * dt, -lim, lim), nz = clamp(self.z + Math.cos(self.heading) * walkV * dt, -lim, lim);
       if (collide && !ride) { const p = { x: nx, z: nz }; if (collide(p, 5 * S)) { nx = p.x; nz = p.z; walkV *= 0.6; } } // gedung (peta kota) menahan karakter, menyusuri dindingnya
       if (ride || waterAt(nx, nz) === -Infinity || waterAt(self.x, self.z) !== -Infinity) { self.x = nx; self.z = nz; } else walkV = 0; // tidak masuk danau
@@ -663,7 +673,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       const fwd = (input.up ? 1 : 0) - (input.down ? 0.45 : 0), lift = (input.brake ? 1 : 0) - (input.descend ? 1 : 0), press = !!(input.boost && input.up), rush = self.rush /* laju super dash (superdash.js) */, turbo = !!rush || (press && windup >= WINDUP), charging = press && !turbo;
       if (!press) windup = 0;
       const fk = FX.k > 1 ? 2.5 : 1, top = (turbo ? 175 : charging ? 20 : 42) * fk, climb = (turbo ? 46 : 22) * fk; // kota: langit 10x lebih tinggi, jadi lebih cepat
-      self.heading += yawRate * dt * (turbo ? 0.75 : 1);
+      if (!self.faced) self.heading += yawRate * dt * (turbo ? 0.75 : 1);
       const s = Math.sin(self.heading), c = Math.cos(self.heading), ease = 1 - Math.exp(-(turbo ? 2.6 : charging ? 2.2 : 1.15) * dt);
       self.vx += (s * fwd * top - self.vx) * ease; self.vz += (c * fwd * top - self.vz) * ease;
       self.vy = approach(self.vy, lift * climb, 2, dt);

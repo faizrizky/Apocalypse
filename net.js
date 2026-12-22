@@ -82,7 +82,7 @@ export async function joinRoom({ scene, room, password, onDenied = () => {}, ids
     list: () => [...foes.values()].map(f => ({ ...f.state, peer: f.peer })),
     seat: mine => mine ? 0 : Math.max(1, 1 + [selfId, ...[...foes.values()].filter(f => !f.state?.host).map(f => f.peer)].sort().indexOf(selfId)), // urutan tempat muncul; pemilik ruangan 0
     // badan lawan yang bisa dikenai: titik tengah dan tingginya; r dipakai bidikan dan roket
-    targets: () => [...foes.values()].filter(f => f.shown && f.state.hp > 0).map(f => { const beast = f.model?.ride?.S, h = beast ? beast * 0.6 : tall(f.shown) /* menunggang Kurama: sasarannya seluruh badan Kurama */, p = f.marker.position; return { peer: f.peer, x: p.x, y: p.y + h / 2, z: p.z, tall: h, r: h * 0.7 }; }),
+    targets: () => [...foes.values()].filter(f => f.shown && f.state.hp > 0).map(f => { const beast = f.state.ride, h = beast ? beast * 0.6 : tall(f.shown) /* menunggang Kurama: sasarannya seluruh badan Kurama */, p = f.marker.position; return { peer: f.peer, x: p.x, y: p.y + h / 2, z: p.z, tall: h, r: h * 0.7 }; }),
     act: d => mute(sendAct(d)), hit: (peer, d) => mute(sendHit(d, peer)), push,
     clash: (peer, d) => mute(sendClash(d, peer)), first: peer => selfId < peer /* adu jurus: hanya satu pihak yang memutuskan pemenangnya */, foe: peer => { const f = foes.get(peer); return f?.shown ? { model: f.model ?? null, state: f.state, at: f.marker.position } : null; },
     nearest(x, z) { let best = null, far = Infinity; for (const f of foes.values()) { if (!f.shown) continue; const d = Math.hypot(f.to.x - x, f.to.z - z); if (d < far) { far = d; best = f.to; } } return best; },
@@ -97,6 +97,8 @@ export async function joinRoom({ scene, room, password, onDenied = () => {}, ids
         else if (s.mode !== 'rag' && m.mode !== s.mode && time - f.since > 1.2) { m.sync(s.mode); f.since = time; } // urutannya di sini bisa selesai sedikit lebih dulu; kalau tetap beda, disamakan
         const keys = openKeys(s.keys); if (m.mode === 'stand') keys.brake = false; // lepas landas mengikuti kiriman, bukan tombol
         m.update(dt, keys, time);
+        if (!!s.ride === !!m.ride?.S || m.skill?.busy || s.mode === 'rag') f.odd = 0; // Kurama dipanggil sebelum model ini siap, atau kabarnya hilang: disamakan
+        else if ((f.odd = (f.odd ?? 0) + dt) > 1.5) { f.odd = 0; if (s.ride) m.mount?.(); else m.ride.quit(); }
         const snap = m.mode === 'rag' ? 0 : f.to.distanceTo(f.marker.position) > 150 ? 1 : k;
         m.x += (f.to.x - m.x) * snap; m.y += (f.to.y - m.y) * snap; m.z += (f.to.z - m.z) * snap; m.heading += Math.atan2(Math.sin(s.heading - m.heading), Math.cos(s.heading - m.heading)) * k;
         f.marker.position.set(m.x, m.y, m.z);

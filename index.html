@@ -650,7 +650,8 @@ const skillWorld = {
 };
 // dunia untuk skill lawan: efeknya terlihat dan terdengar, tapi tidak melukai, tidak memakai kamera dan efek layar pemain ini
 const clashScene = makeClashScene(skillWorld);
-const rivalWorld = { ...skillWorld, screen: { chroma: 0, vignette: 0, lines: 0, center: new THREE.Vector2(), wave: new THREE.Vector4() }, blast: wreckCity, beam: wreckLine, foe: () => null, poor: () => {}, body: (p, step) => !!jaeger?.active && inside(p, step, { ...jaeger.focus, tall: tallOf(jaeger.id) }), flash: k => skillWorld.flash(k * 0.4), shake: k => skillWorld.shake(k * 0.4), sun: { get dir() { return skyBody().dir; }, ready: () => false, hit: () => {} } };
+const rivalWorld = { ...skillWorld, screen: { chroma: 0, vignette: 0, lines: 0, center: new THREE.Vector2(), wave: new THREE.Vector4() }, blast: wreckCity, beam: wreckLine, foe: () => null, poor: () => {}, body: (p, step) => { if (!jaeger?.active) return false; const { ride, x, y, z } = jaeger, tall = 0.6 * (ride?.S ?? 0); return inside(p, step, tall ? { x, y: y + tall / 2, z, tall } : { ...jaeger.focus, tall: tallOf(jaeger.id) }); }, // menunggang Kurama: seluruh badannya, sama dengan targets di net.js
+  flash: k => skillWorld.flash(k * 0.4), shake: k => skillWorld.shake(k * 0.4), sun: { get dir() { return skyBody().dir; }, ready: () => false, hit: () => {} } };
 // Gipsy Danger: terbang ala Iron Man (J). Gagal memuat tidak boleh merusak game.
 // di HP model (8,6 MB + tekstur) baru dimuat saat J ditekan pertama kali, supaya awal permainan ringan
 // karakter humanoid: satu pengendali (jaeger.js) dan satu set skill untuk semuanya; yang bukan Gipsy tanpa booster
@@ -1214,7 +1215,7 @@ const sway = { pitch: 0, pitchV: 0, roll: 0, rollV: 0 };
 // ---- multiplayer P2P (net.js) ----
 const versus = makeVersus(chargeEl, () => mash()), nameOf = id => CHARS.find(c => c.id === id)?.name ?? '', MAPS = { desert: 'Gurun', city: 'Jakarta' };
 let net = null, roomCode = '', roomHost = false, roomPass = '', roomState = '', ticket = 0; // ticket: nomor percobaan masuk; kabar dari percobaan lama diabaikan
-const meNow = () => { const j = selectEl.hidden && modeEl.hidden && jaeger?.active ? jaeger : null, base = { id: null, map: selectEl.hidden ? mapId : mapChoice, host: roomHost, hp: vital.hp, downs: vital.downs }; return j ? { ...base, id: j.id, x: j.x, y: j.y, z: j.z, heading: j.heading, mode: j.mode, keys: packKeys(j.skill?.busy ? {} : j.input), energy: j.energy, tx: j.target.x, ty: j.target.y, tz: j.target.z, lock: !!j.prey, dash: !!j.rush, strain: !!j.strain, clash: j.skill?.active?.clash?.() ?? null } : base; };
+const meNow = () => { const j = selectEl.hidden && modeEl.hidden && jaeger?.active ? jaeger : null, base = { id: null, map: selectEl.hidden ? mapId : mapChoice, host: roomHost, hp: vital.hp, downs: vital.downs }; return j ? { ...base, id: j.id, x: j.x, y: j.y, z: j.z, heading: j.heading, mode: j.mode, keys: packKeys(j.skill?.busy ? {} : j.input), energy: j.energy, tx: j.target.x, ty: j.target.y, tz: j.target.z, lock: !!j.prey, dash: !!j.rush, strain: !!j.strain, ride: j.ride?.S ?? 0, clash: j.skill?.active?.clash?.() ?? null } : base; };
 // model lawan: karakter dan skill yang sama, tanpa kerusakan dan tanpa lampu (jumlah lampu tetap). HP: cukup penanda, demi memori
 const rivals = {};
 const spawnRival = async id => {
@@ -1421,6 +1422,7 @@ renderer.setAnimationLoop(() => {
   const ground2 = heightAt(d.x, d.z);
   // yang sedang dipakai diperbarui paling akhir: skill karakter lain yang diam tidak boleh menimpa efek layarnya
   for (const f of Object.values(fighters)) if (f !== jaeger) f.update(dt, {}, time);
+  input.face = follow + view.yaw; // arah pandang kamera: karakter yang maju menghadap ke sini
   jaeger?.update(dt, jaeger.active && !watching && vital.phase !== 'out' ? input : {}, time);
   if (multi && jag && vital.update(dt, jaeger.mode === 'rag' || jaeger.mode === 'getup')) newRound();
   stepDrone(d, piloting && !watching && !droneWreck.active ? input : {}, dt, Math.max(ground2, waterAt(d.x, d.z)), car);
@@ -1463,7 +1465,8 @@ renderer.setAnimationLoop(() => {
   follow += ((jag ? jaeger.heading : piloting ? d.heading : car.heading) - follow) * (1 - Math.exp(-3.5 * dt));
   // membidik: badan Gipsy menoleh ke sasaran tapi kamera diam (kalau ikut menoleh, sasarannya bergeser terus dan Gipsy berputar tanpa henti).
   // Selisihnya baru dikembalikan pelan-pelan saat Gipsy berjalan atau terbang lagi.
-  if (jag && (jaeger.mode === 'stand' || jaeger.mode === 'fly') && (jaeger.aim > 0.02 || (jaeger.skill?.busy && !jaeger.rush))) { view.yaw -= follow - followed; aimShift += follow - followed; } // kamera diam, badan yang menoleh ke kursor
+  if (jag && jaeger.faced) { view.yaw += followed - jaeger.heading + ((input.left ? 1 : 0) - (input.right ? 1 : 0)) * 1.6 * (jaeger.ride?.turn ?? 1) * dt; follow = jaeger.heading; aimShift = 0; } // maju: badan yang berbalik ke arah kamera, kameranya diam; A/D memutar kamera
+  else if (jag && (jaeger.mode === 'stand' || jaeger.mode === 'fly') && (jaeger.aim > 0.02 || (jaeger.skill?.busy && !jaeger.rush))) { view.yaw -= follow - followed; aimShift += follow - followed; } // kamera diam, badan yang menoleh ke kursor
   else if (!jag) aimShift = 0;
   else if (Math.hypot(jaeger.vx, jaeger.vz) > 3) { const back = aimShift * (1 - Math.exp(-1.4 * dt)); view.yaw += back; aimShift -= back; }
   // hanya karakter yang dipilih yang ada di dunia
