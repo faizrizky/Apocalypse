@@ -174,6 +174,7 @@ export function makeSuperSaiyanBlue(host, world) {
   const warm = () => Promise.all(['ssbVoice', 'dbs', 'powerup'].map(n => audio()?.preload(n))).catch(() => {});
 
   const can = () => host.active && (host.mode === 'stand' || host.mode === 'fly');
+  self.setForm = on => { if (on) { self.phase = 'blue'; self.blue = true; paintHair(true); } else if (self.phase === 'blue') powerDown(); }; // tanpa animasi: menyamakan model lawan (net.js)
   self.press = () => {
     if (self.phase === 'idle' && can() && !host.skill?.busy) begin();
     else if (self.phase === 'blue' && !host.skill?.busy) powerDown();

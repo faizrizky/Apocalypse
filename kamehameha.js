@@ -293,6 +293,7 @@ export function makeKamehameha(host, world) {
       return;
     }
     t += dt;
+    if (state.phase === 'charge' && host.input) camBase.heading += ((host.input.camRight ? 1 : 0) - (host.input.camLeft ? 1 : 0)) * 1.2 * dt; // Q/E: memutar arah bidikan selagi mengisi
     if ((skipAim -= dt) <= 0 && state.phase === 'charge' && host.target.distanceToSquared(host.focus) > 25) { goal.copy(host.target); goal.y = Math.max(goal.y, 0); } // sasaran dari kursor (kalau menunjuk langit, titik jauh di arah itu)
     const armM = host.rig.armLength * host.scale;
     // bola tepat di tengah kedua telapak

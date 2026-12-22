@@ -40,6 +40,14 @@ const CSS = `
 #vs .clash button.hit { background: #ff9a1f; } @keyframes vspulse { from { transform: skewX(-12deg); } to { transform: skewX(-12deg) scale(1.07); } }
 @media (prefers-reduced-motion: reduce) { #vs .clash h3, #vs .clash button, #vs .clash .tug i::after, #vs .low .hp { animation: none; } #vs .clash button { transform: skewX(-12deg); } }
 @media (max-height: 480px) { #vs .clash { bottom: 10px; } #vs .clash button { height: 40px; margin-top: 9px; font-size: 24px; } #vs .clash .tug { height: 20px; } #vs .clash h3 { font-size: 32px; } #vs .clash .left { margin-top: 11px; } }
+#vs .count { position: fixed; left: 0; right: 0; top: 24vh; text-align: center; color: #fff3a8; font-size: min(20vw, 30vh, 190px); line-height: 1; text-shadow: 0 0 26px #ff8a1a, 0 6px 0 #c22a08, 0 0 3px #000; }
+#vs .count.small { font-size: clamp(20px, 4vw, 34px); color: #fff; }
+#vs .count:empty { display: none; }
+#vs .count.pop { animation: vscount .5s ease-out; } @keyframes vscount { from { transform: scale(1.7); opacity: 0; } }
+#vs .arrow { position: fixed; left: 0; top: 0; width: 0; height: 0; }
+#vs .arrow[hidden] { display: none; }
+#vs .arrow i { position: absolute; width: 34px; height: 40px; margin: -20px 0 0 -17px; background: #ff3b2f; clip-path: polygon(100% 50%, 0 0, 28% 50%, 0 100%); filter: drop-shadow(0 0 6px #000); }
+#vs .arrow span { position: absolute; transform: translate(-50%, -50%); font-size: 18px; white-space: nowrap; text-shadow: 0 2px 0 #000, 0 0 8px #000; }
 body.clashing #skills, body.clashing #jfly, body.clashing #touch, body.clashing #aim, body.clashing #vs .hits { visibility: hidden; }
 @media (max-width: 900px), (max-height: 480px) { #vs .side { gap: 9px; } #vs .face { width: 46px; height: 46px; box-shadow: 0 0 0 2px #fff, -4px 4px 0 2px #ff9a1f; } #vs .foe .face { box-shadow: 0 0 0 2px #fff, 4px 4px 0 2px #23cdb9; } #vs .name { font-size: 17px; } #vs .hp { height: 13px; margin-bottom: 4px; } #vs .mana { height: 7px; } #vs .score { top: calc(62px + env(safe-area-inset-top)); gap: 3px; } #vs .score b { min-width: 26px; font-size: 24px; line-height: 28px; border-width: 3px; } #vs .score i { font-size: 13px; } #vs .hits { top: 125px; font-size: 30px; } }
 @media (max-width: 480px) { #vs .side { width: 37vw; } #vs .face { width: 32px; height: 32px; } #vs .name { font-size: 14px; } #vs .score i { display: none; } }
@@ -52,10 +60,10 @@ export function makeVersus(mana, onMash = () => {}) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   const el = document.createElement('div'); el.id = 'vs'; el.setAttribute('aria-hidden', 'true');
   const side = cls => `<div class="side ${cls}"><div class="face"></div><div class="col"><div class="name"></div><div class="hp"><i class="lag"></i><i></i></div><div class="en mana"><i></i></div></div></div>`;
-  el.innerHTML = side('me') + side('foe') + '<div class="score" hidden><b></b><i>VS</i><b></b></div><div class="hurt"></div><div class="hits"></div><div class="ko">K.O.</div>'
+  el.innerHTML = side('me') + side('foe') + '<div class="score" hidden><b></b><i>VS</i><b></b></div><div class="hurt"></div><div class="hits"></div><div class="ko">K.O.</div><div class="count"></div><div class="arrow" hidden><i></i><span></span></div>'
     + '<div class="clash" hidden><h3>ADU JURUS!</h3><div class="who"><span></span><span></span></div><div class="tug"><i></i></div><div class="left"><i></i></div><button type="button" tabindex="-1">SPASI!</button></div>';
   document.body.append(el);
-  const q = s => el.querySelector(s), me = q('.me'), foe = q('.foe'), hitsEl = q('.hits'), koEl = q('.ko'), hurtEl = q('.hurt'), scoreEl = q('.score'), replay = e => { e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
+  const q = s => el.querySelector(s), me = q('.me'), foe = q('.foe'), hitsEl = q('.hits'), koEl = q('.ko'), hurtEl = q('.hurt'), countEl = q('.count'), arrow = q('.arrow'), scoreEl = q('.score'), replay = e => { e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
   foe.hidden = true; me.querySelector('.en').remove(); const home = mana.parentElement;
   const fill = (box, name, hp, en) => { for (const i of box.querySelectorAll('.hp i')) i.style.width = hp * 100 + '%'; box.classList.toggle('low', hp < 0.25); const e = box.querySelector('.en i'); if (e) e.style.width = en * 100 + '%'; if (name !== undefined) box.querySelector('.name').textContent = name; };
   const face = (box, id) => { box.querySelector('.face').style.backgroundImage = id ? `url(./assets/ui/${id}.webp)` : 'none'; };
@@ -70,6 +78,10 @@ export function makeVersus(mana, onMash = () => {}) {
     clash: (on, me, foe) => { clash.hidden = !on; document.body.classList.toggle('clashing', on); if (on) clash.querySelectorAll('.who span').forEach((s, i) => { s.textContent = [me, foe][i]; }); },
     tug: (k, left) => { clash.querySelector('.tug i').style.width = 50 + 50 * k + '%'; clash.querySelector('.left i').style.width = left * 100 + '%'; },
     mash: () => { mash.classList.add('hit'); setTimeout(() => mash.classList.remove('hit'), 60); },
+    // tulisan tengah layar: hitungan mundur, FIGHT, atau pesan menunggu (small)
+    count: (text, small = false) => { if (countEl.textContent === text) return; countEl.textContent = text; countEl.classList.toggle('small', small); countEl.classList.remove('pop'); if (text && !small) { void countEl.offsetWidth; countEl.classList.add('pop'); } },
+    // lawan di luar layar: panah di tepi (x, y piksel; angle radian, 0 = kanan)
+    arrow: at => { arrow.hidden = !at; if (!at) return; const [x, y, angle, text] = at; arrow.style.transform = `translate(${x}px, ${y}px)`; arrow.firstChild.style.transform = `rotate(${angle}rad)`; const s = arrow.lastChild; s.textContent = text; s.style.left = -Math.cos(angle) * 56 + 'px'; s.style.top = -Math.sin(angle) * 40 + 'px'; },
     ko: () => replay(koEl), hurt: () => replay(hurtEl),
     score: wins => { scoreEl.hidden = !wins; if (wins) scoreEl.querySelectorAll('b').forEach((b, i) => { b.textContent = wins[i]; }); }, // [menang pemain ini, menang lawan]
   };

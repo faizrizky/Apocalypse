@@ -97,8 +97,10 @@ export async function joinRoom({ scene, room, password, onDenied = () => {}, ids
         else if (s.mode !== 'rag' && m.mode !== s.mode && time - f.since > 1.2) { m.sync(s.mode); f.since = time; } // urutannya di sini bisa selesai sedikit lebih dulu; kalau tetap beda, disamakan
         const keys = openKeys(s.keys); if (m.mode === 'stand') keys.brake = false; // lepas landas mengikuti kiriman, bukan tombol
         m.update(dt, keys, time);
-        if (!!s.ride === !!m.ride?.S || m.skill?.busy || s.mode === 'rag') f.odd = 0; // Kurama dipanggil sebelum model ini siap, atau kabarnya hilang: disamakan
-        else if ((f.odd = (f.odd ?? 0) + dt) > 1.5) { f.odd = 0; if (s.ride) m.mount?.(); else m.ride.quit(); }
+        // wujud (Super Saiyan, All Father, Biju) dan Kurama disamakan dengan kiriman: model ini bisa belum siap saat jurusnya ditekan, atau jurusnya terputus di sini
+        const form = m.skill?.list.find(k => k.setForm), change = !!form && s.form !== !!(form.gold || form.blue), seat = !!s.ride !== !!m.ride?.S || (!!m.ride?.S && m.ride.gold !== s.form);
+        if ((!change && !seat) || m.skill?.busy || s.mode === 'rag') f.odd = 0;
+        else if ((f.odd = (f.odd ?? 0) + dt) > 1.5) { f.odd = 0; if (change) form.setForm(s.form); if (seat) { m.ride?.quit(); if (s.ride) m.mount?.(); } }
         const snap = m.mode === 'rag' ? 0 : f.to.distanceTo(f.marker.position) > 150 ? 1 : k;
         m.x += (f.to.x - m.x) * snap; m.y += (f.to.y - m.y) * snap; m.z += (f.to.z - m.z) * snap; m.heading += Math.atan2(Math.sin(s.heading - m.heading), Math.cos(s.heading - m.heading)) * k;
         f.marker.position.set(m.x, m.y, m.z);

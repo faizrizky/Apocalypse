@@ -348,7 +348,7 @@ import { makeCharge } from './charge.js';
 import { joinRoom, openLobby } from './net.js';
 import { packKeys } from './netstate.js';
 import { makeVersus } from './versus.js';
-import { ballGap, cast, deal, fall, lineGap, LIGHT, makeVital, CLASHES, makeClash, flip, edge, damageOf, POINTS, starsOf, totalOf } from './pvp.js';
+import { ballGap, cast, deal, fall, lineGap, LIGHT, makeVital, CLASHES, makeClash, flip, edge, damageOf, POINTS, starsOf, totalOf, makeStart, edgeArrow } from './pvp.js';
 import { makeSuperDash } from './superdash.js';
 import { makeClashPose, makeClashScene } from './clash.js';
 import { loadBiju } from './biju.js';
@@ -721,7 +721,7 @@ const makeFighter = (id, onBytes) => { const before = sceneLights(); return load
 let jaeger = null; // tidak ada karakter yang dimuat sebelum dipilih di menu (Gipsy juga)
 loading('Hampir siap…', 0.9);
 const manaShort = () => { chargeEl.classList.remove('poor'); void chargeEl.offsetWidth; chargeEl.classList.add('poor'); setTimeout(() => chargeEl.classList.remove('poor'), 900); };
-bindSkills(window, () => vital.phase === 'out' ? null : jaeger, manaShort); // Ctrl+1 tahan/lepas, Spasi memperbesar
+bindSkills(window, () => vital.phase === 'out' || locked() ? null : jaeger, manaShort); // Ctrl+1 tahan/lepas, Spasi memperbesar
 const jaegerButton = document.getElementById('jaeger');
 // pemanasan di latar belakang: unduh patung, unggah tekstur satu per frame, kompilasi shader tanpa menahan frame
 // (tanpa ini menekan 6 atau ganti Gipsy pertama kali terasa lag)
@@ -835,7 +835,7 @@ dom.addEventListener('mousedown', e => {
 });
 addEventListener('mouseup', e => {
   if (e.button === held) { sendMjolnir('keyup'); held = null; }
-  else if (e.button === 2 && callFrom) { if (jaeger?.active && Math.hypot(e.clientX - callFrom.x, e.clientY - callFrom.y) < 6) jaeger.hammer?.recall(); callFrom = null; }
+  else if (e.button === 2 && callFrom) { if (jaeger?.active && Math.hypot(e.clientX - callFrom.x, e.clientY - callFrom.y) < 6) { const h = jaeger.hammer; if (locked()) return; if (h?.away) net?.act([-1, 'recall']); h?.recall(); } callFrom = null; }
 });
 
 // browser baru mengizinkan suara setelah ada tombol atau klik
@@ -913,6 +913,10 @@ const restoreWorld = () => {
   city?.restore(); citySplit = false;
 };
 const seatNow = () => { // [x, z, arah] tempat muncul di samping truk
+  const base = multi ? (mapId === 'city' ? city.spawn : { x: 0, z: 0, heading: 0 }) : car; // multiplayer: patokan yang sama di semua layar, bukan truk masing-masing
+  return seatBeside(base);
+};
+const seatBeside = car => {
   const s = Math.sin(car.heading), c = Math.cos(car.heading); // sisi truk yang bukan danau
   const [x, z] = [[car.x + c * 16, car.z - s * 16], [car.x - c * 16, car.z + s * 16]].find(([x, z]) => waterAt(x, z) === -Infinity) ?? [car.x + c * 16, car.z - s * 16];
   if (!multi) return [x, z, car.heading];
@@ -1109,7 +1113,7 @@ const drawSkills = () => {
   skillsEl.classList.toggle('on', on); skillsEl.classList.toggle('armed', ready && ctrlHeld);
   if (!on) return;
   const who = HUMANOIDS[jaeger.id], gold = !!jaeger.gold, list = jaeger.ride ? [['1', 'Kurama Odama Rasengan', '#2f7de1'], ['2', gold ? who.rideGold2 : 'Kurama Rasen\u00ADshuriken', '#17b3c8'], ['3', 'Bijuu\u00ADdama Rasen\u00ADshuriken', '#6a3fe0'], ['4', 'Bijuu\u00ADdama', '#8a1fb8'], ['5', 'Kurama pulang', '#d9541e']] : [['1', (gold ? who?.gold1 : null) ?? who?.skill1 ?? 'Kamehameha', '#2f7de1'], ['2', jaeger.skill?.list[1]?.blue ? 'Kembali normal' : (gold ? who?.gold2 : null) ?? who?.skill2 ?? 'Super Saiyan Blue', '#17b3c8'], ...(who?.skill3 ? [['3', jaeger.skill?.list[2]?.gold ? 'Kembali normal' : who.skill3, '#e0a41a']] : []), ...(who?.skill4 ? [['4', who.skill4, '#d9541e']] : [])];
-  const html = `<small>${jaeger.hammer ? jaeger.hammer.away ? 'Klik kanan: panggil Mjolnir' : 'Tahan Shift + klik: putar & lempar' : ''}</small>${jaeger.hammer && !jaeger.hammer.away ? '<small>Tahan Shift + klik kanan: tarik petir</small>' : ''}<small>Shift + maju + Spasi: super dash</small><small>Tahan Ctrl + angka</small>` + list.map(([k, n, c]) => { const cost = Math.min(...jaeger.skill.list.filter(s => s.key.code === 'Digit' + k).map(price)); return `<div${jaeger.energy < cost ? ' class="poor"' : ''}><b style="background: ${c}">${k}</b>${n}</div>`; }).join('') + (jaeger.ride ? '' : `<div><b class="key">${jaeger.mode === 'fly' ? '2× Spasi' : 'Spasi'}</b>Charge</div>`); // di udara: ketuk lalu tahan
+  const html = `<small>${jaeger.hammer ? jaeger.hammer.away ? 'Klik kanan: panggil Mjolnir' : 'Tahan Shift + klik: putar & lempar' : ''}</small>${jaeger.hammer && !jaeger.hammer.away ? '<small>Tahan Shift + klik kanan: tarik petir</small>' : ''}<small>Shift + maju + Spasi: super dash</small><small>Tahan Ctrl + angka</small>` + list.map(([k, n, c]) => { const cost = Math.min(...jaeger.skill.list.filter(s => s.key.code === 'Digit' + k && !(jaeger.ride && s.setForm)) /* di atas Kurama, ubah wujud tidak berlaku: harga 0-nya jangan menyalakan label */.map(price)); return `<div${jaeger.energy < cost ? ' class="poor"' : ''}><b style="background: ${c}">${k}</b>${n}</div>`; }).join('') + (jaeger.ride ? '' : `<div><b class="key">${jaeger.mode === 'fly' ? '2× Spasi' : 'Spasi'}</b>Charge</div>`); // di udara: ketuk lalu tahan
   if (html !== skillsHtml) {
     skillsEl.innerHTML = skillsHtml = html;
     ['one', 'two', 'three', 'four'].forEach((c, i) => { const b = document.querySelector('#jfly .' + c), item = list.find(([k]) => k === String(i + 1)); b.style.visibility = item ? '' : 'hidden'; if (item) b.querySelector('span').textContent = item[1]; });
@@ -1215,7 +1219,7 @@ const sway = { pitch: 0, pitchV: 0, roll: 0, rollV: 0 };
 // ---- multiplayer P2P (net.js) ----
 const versus = makeVersus(chargeEl, () => mash()), nameOf = id => CHARS.find(c => c.id === id)?.name ?? '', MAPS = { desert: 'Gurun', city: 'Jakarta' };
 let net = null, roomCode = '', roomHost = false, roomPass = '', roomState = '', ticket = 0; // ticket: nomor percobaan masuk; kabar dari percobaan lama diabaikan
-const meNow = () => { const j = selectEl.hidden && modeEl.hidden && jaeger?.active ? jaeger : null, base = { id: null, map: selectEl.hidden ? mapId : mapChoice, host: roomHost, hp: vital.hp, downs: vital.downs }; return j ? { ...base, id: j.id, x: j.x, y: j.y, z: j.z, heading: j.heading, mode: j.mode, keys: packKeys(j.skill?.busy ? {} : j.input), energy: j.energy, tx: j.target.x, ty: j.target.y, tz: j.target.z, lock: !!j.prey, dash: !!j.rush, strain: !!j.strain, ride: j.ride?.S ?? 0, clash: j.skill?.active?.clash?.() ?? null } : base; };
+const meNow = () => { const j = selectEl.hidden && modeEl.hidden && jaeger?.active ? jaeger : null, base = { id: null, map: selectEl.hidden ? mapId : mapChoice, host: roomHost, hp: vital.hp, downs: vital.downs }; return j ? { ...base, id: j.id, x: j.x, y: j.y, z: j.z, heading: j.heading, mode: j.mode, keys: packKeys(j.skill?.busy ? {} : j.input), energy: j.energy, tx: j.target.x, ty: j.target.y, tz: j.target.z, lock: !!j.prey, dash: !!j.rush, strain: !!j.strain, ride: j.ride?.S ?? 0, ready: coarse || !!(net && rivalNow() && net.foe(rivalNow().peer)?.model), form: !!j.skill?.list.some(s => s.setForm && (s.gold || s.blue)), clash: j.skill?.active?.clash?.() ?? null } : base; };
 // model lawan: karakter dan skill yang sama, tanpa kerusakan dan tanpa lampu (jumlah lampu tetap). HP: cukup penanda, demi memori
 const rivals = {};
 const spawnRival = async id => {
@@ -1227,11 +1231,11 @@ const spawnRival = async id => {
   } catch (e) { console.warn('model lawan tidak dimuat:', e); slot.busy = false; return null; }
 };
 const rivalAct = (m, { i, what, arg }) => { // jurus lawan diputar di modelnya
-  if (i < 0) { if (what === 'melee') m.melee(); else if (what === 'kill') m.skill.kill(); else m.fire(P.copy(m.target).clone(), { foe: true }); return; }
+  if (i < 0) { if (what === 'melee') m.melee(); else if (what === 'kill') m.skill.kill(); else if (what === 'recall') m.hammer?.recall(); else m.fire(P.copy(m.target).clone(), { foe: true }); return; }
   const s = m.skill?.list[i]; if (s?.key.code !== 'Dash' && s?.key.code !== 'Clash') s?.[what]?.(arg);
 };
 const hurt = (h, peer) => { // pemain ini kena serangan lawan
-  if (!jaeger?.active || !selectEl.hidden) return;
+  if (!jaeger?.active || !selectEl.hidden || locked()) return;
   if (bout && !h.clash) return; // selama adu jurus hanya hasilnya yang melukai
   const busy = jaeger.skill?.active, casting = !!busy && !['Dash', 'Clash'].includes(busy.key.code), how = vital.take(h, peer, casting || h.clash); if (!how) return;
   if (how !== 'light') busy?.cancel?.(); // jurus atau charge yang sedang jalan batal
@@ -1267,6 +1271,27 @@ const drawVersus = () => {
   versus.me(me, nameOf(me), vital.hp / 1000); versus.score(f?.id ? [f.downs, vital.downs] : null); versus.foe(f && (f.id ?? ''), f ? f.id ? nameOf(f.id) + (f.map !== mapId ? ` · di peta ${MAPS[f.map]}` : '') : 'Memilih karakter…' : '', (f?.hp ?? 1000) / 1000, (f?.energy ?? 1000) / 1000);
 };
 setInterval(drawVersus, 250);
+const starter = makeStart(), locked = () => multi && starter.phase !== 'play';
+let waited = 0, fightUntil = 0;
+const rivalNow = () => (net?.list() ?? []).find(f => f.id && f.map === mapId);
+const stepStart = dt => {
+  if (!multi || !jaeger?.active) { starter.reset(); waited = 0; versus.count(''); return; }
+  const f = rivalNow(); waited = f ? waited + dt : 0;
+  const cue = starter.update(dt, !!f && (waited > 45 || (f.ready && (coarse || !!net.foe(f.peer)?.model)))); // 45 dtk: model lawan gagal dimuat pun pertandingan tetap jalan
+  if (cue === '3') { newRound(); vital.hp = 1000; }
+  if (cue) { versus.count(cue === 'fight' ? 'FIGHT!' : cue); if (cue === 'fight') { fightUntil = time + 1; audio?.play('voFight', { volume: 2 }); audio?.play('bassDrop', { volume: 1.2 }); } else audio?.play('vo' + cue, { volume: 2 }); }
+  else if (starter.phase === 'wait') versus.count(f ? 'Lawan sedang bersiap…' : 'Menunggu lawan…', true);
+  else if (starter.phase === 'play' && time > fightUntil) versus.count('');
+};
+const eyeSpace = new THREE.Vector3();
+const pointFoe = () => {
+  const f = multi && jaeger?.active ? rivalNow() : null, foe = f && net.foe(f.peer);
+  if (!foe) return versus.arrow(null);
+  eyeSpace.copy(foe.at).setY(foe.at.y + tallOf(f.id) / 2); const far = Math.round(Math.hypot(foe.at.x - jaeger.x, foe.at.z - jaeger.z));
+  eyeSpace.applyMatrix4(camera.matrixWorldInverse);
+  const at = edgeArrow(eyeSpace.x, eyeSpace.y, eyeSpace.z, Math.tan(camera.fov * Math.PI / 360), camera.aspect, innerWidth, innerHeight);
+  versus.arrow(at && [...at, `${nameOf(f.id)} ${far} m`]);
+};
 function startRoom(code, host, pass) {
   leaveRoom(); const mine = ticket; roomCode = code; roomHost = host; roomPass = pass; roomState = 'Menghubungkan…'; setLobby(true); /* pemilik: supaya room-nya terlihat; tamu: memeriksa apakah room-nya ada dan dikunci, sampai bertemu pemiliknya */
   if (!host) setTimeout(() => { if (ticket === mine && !withHost() && rooms.some(r => r.code === code && r.locked)) denied(code, pass); }, 20000);
@@ -1423,8 +1448,8 @@ renderer.setAnimationLoop(() => {
   // yang sedang dipakai diperbarui paling akhir: skill karakter lain yang diam tidak boleh menimpa efek layarnya
   for (const f of Object.values(fighters)) if (f !== jaeger) f.update(dt, {}, time);
   input.face = follow + view.yaw; // arah pandang kamera: karakter yang maju menghadap ke sini
-  jaeger?.update(dt, jaeger.active && !watching && vital.phase !== 'out' ? input : {}, time);
-  if (multi && jag && vital.update(dt, jaeger.mode === 'rag' || jaeger.mode === 'getup')) newRound();
+  jaeger?.update(dt, jaeger.active && !watching && vital.phase !== 'out' && !locked() ? input : {}, time);
+  if (multi && jag && vital.update(dt, jaeger.mode === 'rag' || jaeger.mode === 'getup')) { newRound(); starter.reset(); } // ronde baru: hitungan lagi
   stepDrone(d, piloting && !watching && !droneWreck.active ? input : {}, dt, Math.max(ground2, waterAt(d.x, d.z)), car);
   if (mapId === 'city' && !d.landed) { const q = { x: d.x, z: d.z }; if (city.resolve(q, 1.6, d.y)) { d.x = q.x; d.z = q.z; d.vx *= 0.25; d.vz *= 0.25; } } // drone menabrak gedung, bisa lewat di atas atap
   drone.position.set(d.x, d.y, d.z);
@@ -1539,6 +1564,7 @@ renderer.setAnimationLoop(() => {
     if (atSun) P.copy(jaeger.focus).addScaledVector(sky_.dir, 1000); else P.set(goal.x, goal.y, goal.z).addScaledVector(ray.ray.direction, Math.min(8, camera.position.distanceTo(goal) * 0.004)) /* sedikit menembus titik bidik: sasaran jauh di tepi atap tetap kena walau muncung lebih rendah dari kamera */;
     if (vital.phase === 'out') firing = nukeRequested = false;
     const tap = jaeger.skill?.list?.[0]?.tap; // Iron Man: klik kiri = repulsor cepat dari telapak (bukan roket)
+    if (locked()) firing = false;
     if (firing && tap) { if (!jaeger.skill.busy || jaeger.skill.active === jaeger.skill.list[0]) tap(); }
     else if (firing && !jaeger.hammer) { const punched = jaeger.melee(); if (!punched) jaeger.fire(P, { toSun: atSun }); if (multi && net) { net.push(); net.act([-1, punched ? 'melee' : 'fire']); } } // karakter berkombo (Goku, Naruto) memukul, Thor melempar palu (Shift + klik): keduanya tidak menembak
     if (nukeRequested || input.nuke) jaeger.fire(P, { nuke: true, toSun: atSun });
@@ -1641,7 +1667,8 @@ renderer.setAnimationLoop(() => {
       drift.emit(P, W.set(-sx * rnd(38, 48), rnd(0, 1.5), -sz * rnd(38, 48)), rnd(3, 4.5), rnd(7, 16), 0.5, ground);
     }
   }
-  if (star.age === null && moon.age === null) orbit += dt * DAY_RATE; // matahari dan bulan beredar pelan (satu hari penuh 6 menit, senja dan fajar masing-masing ±40 detik); berhenti selama salah satunya meledak
+  if (multi) orbit = (Date.now() / 1000 * DAY_RATE) % (Math.PI * 2); // shortcut: dari jam perangkat, bisa beda kalau jamnya salah; kirim jam pemilik room kalau perlu
+  else if (star.age === null && moon.age === null) orbit += dt * DAY_RATE; // matahari dan bulan beredar pelan (satu hari penuh 6 menit, senja dan fajar masing-masing ±40 detik); berhenti selama salah satunya meledak
   if (star.age === null) { skyArc(orbit, SUN_DIR); skyArc(orbit + Math.PI + 0.3, MOON_DIR); SKY.day.value = Math.max(0.03, THREE.MathUtils.smoothstep(SUN_DIR.y, -0.3, 0.32)); oasis.water.material.uniforms.sunDirection.value.copy(SUN_DIR); } // terang mengikuti tinggi matahari
   const day = SKY.day.value;
   sun.intensity = (mapId === 'city' ? 2.9 : 3.4) * day * (1 + star.flare * 1.5);
@@ -1721,7 +1748,7 @@ renderer.setAnimationLoop(() => {
   sunPass.enabled = planet.space < 0.3;
   document.body.classList.toggle('space', planet.space > 0.5);
   document.body.classList.toggle('rewind', planet.rewind);
-  net?.update(dt, time); stepBout(dt);
+  net?.update(dt, time); stepBout(dt); stepStart(Math.min(elapsed, 0.25)); pointFoe();
   composer.render();
 
   frames++;

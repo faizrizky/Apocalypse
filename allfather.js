@@ -82,6 +82,7 @@ export function makeAllFather(host, world) {
     forks.forEach((f, i) => { const a = i / forks.length * 6.28 + rnd(-0.3, 0.3); f.set(Math.cos(a) * rnd(0.35, 1), rnd(1.1, 1.6), Math.sin(a) * rnd(0.35, 1)).multiplyScalar(h * 8); });
   };
   const powerDown = () => { self.gold = false; hum?.stop(1.2); hum = null; hush(3.5); };
+  self.setForm = on => { if (on) self.gold = true; else powerDown(); }; // tanpa animasi: menyamakan model lawan (net.js)
   self.stopped = () => { if (!self.gold) hush(1.5); sky.visible = false; for (const m of parts) m.visible = false; after = 9; };
   const kill = self.kill;
   self.kill = () => { kill(); hush(1.2); powerDown(); sfx.kill(); odin.kill(); aura = 0; hammer.gold = hammer.charge = 0; eyes.kill(); host.flare.color = null; host.flare.k = 0; for (const m of [sky, body, ...parts, ...shells]) m.visible = false; sparks.update(1e9); };

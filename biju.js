@@ -190,6 +190,7 @@ export function makeBiju(host, world, gltf, doubles) {
     for (const d of doubles) { for (const o of d.base) o.visible = !self.gold; d.form.holder.visible = self.gold; }
   };
   const settle = gold => { self.gold = gold; host.gold = gold; revert = -1; swap(false); wipe.u.wLine.value = gold ? 1e6 : -1e6; wipe.u.wHeat.value = wipe.u.wDark.value = 0; if (gold) { hum?.stop(0.2); hum = world.audio()?.hold('jubah', { volume: 0.55, fade: 1.2 }) ?? null; } else { hum?.stop(1); hum = null; } };
+  self.setForm = settle; // wujud tanpa animasi perubahan: menyamakan model lawan (net.js)
   const hideFx = () => { host.flare.color = undefined; world.screen.ember = 0;  for (const m of [seal, ...walls, halo, wave, ...tails]) m.visible = false; };
 
   self.press = () => { if (host.ride) return; if (self.gold) { if (revert < 0 && !host.skill?.busy) { revert = 0; hum?.stop(1.2); hum = null; swap(true); world.audio()?.whoosh(1); } } else if (revert < 0) self.start(); };

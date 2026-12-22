@@ -69,6 +69,32 @@ export function lineGap(p, ax, ay, az, bx, by, bz) {
   return ballGap(p, ax + X * u, ay + Y * u, az + Z * u);
 }
 
+// mulai pertandingan: diam menunggu sampai kedua pemain siap, lalu 3, 2, 1, FIGHT. update() mengembalikan aba-aba baru ('3' '2' '1' 'fight') atau null
+export function makeStart() {
+  const self = { phase: 'wait' };
+  let t = 0, last = null;
+  self.reset = () => { self.phase = 'wait'; t = 0; last = null; };
+  self.update = (dt, ready) => {
+    if (!ready) { self.reset(); return null; }
+    if (self.phase === 'play') return null;
+    if (self.phase === 'wait') { self.phase = 'count'; t = 0; } else t += dt;
+    const cue = t >= 3 ? 'fight' : String(3 - Math.floor(t));
+    if (cue === 'fight') self.phase = 'play';
+    if (cue === last) return null;
+    return last = cue;
+  };
+  return self;
+}
+// posisi panah penunjuk lawan di tepi layar. (x, y, z) = lawan di ruang kamera (z negatif = depan); null = masih kelihatan di layar
+export function edgeArrow(x, y, z, tanY, aspect, width, height, margin = 44) {
+  const depth = Math.max(-z, 1e-3), sx = x / (depth * tanY * aspect), sy = y / (depth * tanY);
+  if (z < 0 && Math.abs(sx) < 0.95 && Math.abs(sy) < 0.95) return null;
+  let dx = x * height / 2 / tanY, dy = -y * height / 2 / tanY; // arah di layar, piksel
+  if (Math.hypot(x, y) < 1e-3) { dx = 0; dy = 1; } // tepat di belakang
+  const k = Math.min((width / 2 - margin) / (Math.abs(dx) || 1e-9), (height / 2 - margin) / (Math.abs(dy) || 1e-9));
+  return [width / 2 + dx * k, height / 2 + dy * k, Math.atan2(dy, dx)];
+}
+
 // kiriman pemain lain tidak dipercaya
 export function readHit(d) {
   if (!d || typeof d !== 'object' || !Number.isInteger(d.cast) || ![d.dmg, d.x, d.z].every(Number.isFinite) || d.dmg <= 0) return null;

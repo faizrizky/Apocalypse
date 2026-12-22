@@ -138,6 +138,8 @@ import { packKeys, openKeys, readState, readRoom } from './netstate.js';
   const ids = ['goku'], maps = ['desert'], good = { id: 'goku', map: 'desert', host: true, x: 1, y: 2, z: 3, heading: 0.5, energy: 700, tx: 1, ty: 2, tz: 3, hp: 400, downs: 2, keys: packKeys({ up: true, brake: true }), mode: 'fly' }, s = readState(good, ids, maps);
   assert(s.clash === null && readState({ ...good, clash: 'kame' }, ids, maps).clash === 'kame' && readState({ ...good, clash: 'toString' }, ids, maps).clash === null, 'jurus yang bisa beradu terbaca');
   assert(s.ride === 0 && readState({ ...good, ride: 73 }, ids, maps).ride === 73 && readState({ ...good, ride: 1e9 }, ids, maps).ride === 120, 'tunggangan lawan terbaca dan dibatasi');
+  assert(s.form === false && readState({ ...good, form: true }, ids, maps).form === true, 'wujud lawan (Super Saiyan, All Father, Biju) terbaca');
+  assert(readAct([-1, 'recall']).what === 'recall' && readAct([-1, 'evil']) === null, 'panggil palu lawan terbaca');
   assert(s.hp === 400 && s.downs === 2 && readState({ ...good, hp: 1e9 }, ids, maps).hp === 1000, 'darah lawan terbaca dan dibatasi');
   assert(s.x === 1 && s.mode === 'fly' && openKeys(s.keys).up && openKeys(s.keys).brake && !openKeys(s.keys).down, 'kiriman pemain lain terbaca utuh');
   assert(readState({ ...good, x: NaN }, ids, maps) === null && readState({ ...good, map: '../x' }, ids, maps) === null && readState(null, ids, maps) === null, 'kiriman rusak dibuang');
@@ -193,3 +195,17 @@ assert(box.centre()[0] > 10, 'terdorong menjauhi ledakan');
 const chain = makeBody({ points: [[0, 5, 0], [0, 4, 0], [0, 3, 0]], radius: [0.2, 0.2, 0.2], links: [[0, 1], [1, 2]], mins: [[0, 2, 0.8]] });
 for (let i = 0; i < 300; i++) chain.step(1 / 60, flat);
 assert(Math.hypot(...chain.p[0].map((v, i) => v - chain.p[2][i])) > 0.6, 'sendi tidak terlipat tembus');
+
+// aba-aba mulai dan panah penunjuk lawan
+import { makeStart, edgeArrow } from './pvp.js';
+{
+  const s = makeStart(), cues = [];
+  assert(s.update(1, false) === null && s.phase === 'wait', 'belum ada lawan: diam menunggu');
+  for (let i = 0; i < 40; i++) { const c = s.update(0.1, true); if (c) cues.push(c); }
+  assert(cues.join() === '3,2,1,fight' && s.phase === 'play', 'hitungan 3 2 1 fight sekali saja');
+  s.update(0.1, false); assert(s.phase === 'wait', 'lawan pergi: menunggu lagi');
+  const at = (x, y, z) => edgeArrow(x, y, z, 0.6, 1.5, 900, 600);
+  assert(at(0, 0, -10) === null, 'lawan di depan: tanpa panah');
+  assert(at(50, 0, -10)[0] > 800 && at(-50, 0, -10)[0] < 100, 'panah di tepi kanan dan kiri');
+  assert(at(3, 0, 10)[0] > 800 && at(0, 0, 10)[1] > 500, 'lawan di belakang: kanan tetap kanan, tepat di belakang di bawah');
+}
