@@ -1040,7 +1040,7 @@ function drawRooms() {
   listEl.replaceChildren(...rooms.map(r => { const li = document.createElement('li'), b = document.createElement('button'), code = document.createElement('b'), info = document.createElement('span'); b.type = 'button'; b.dataset.code = code.textContent = r.code; b.setAttribute('aria-pressed', r.code === picked); info.textContent = `${r.locked ? '🔒 ' : ''}${MAPS[r.map]} · ${r.players} pemain`; b.append(code, info); b.addEventListener('click', () => { pickRoom(r.code, r.locked); if (r.locked) joinPass.focus(); }); li.append(b); return li; }));
   if (focus) listEl.querySelector(`[data-code="${focus}"]`)?.focus(); // daftar digambar ulang: fokus keyboard tidak hilang
   if (roomCode && !roomHost && !roomPass && !withHost() && rooms.some(r => r.code === roomCode && r.locked)) { denied(roomCode, ''); return; }
-  if (rooms.length) noteEl.textContent = rooms.length + ' room tersedia. Pilih salah satu.'; else if (!noteTimer) noteEl.textContent = 'Belum ada room yang dibuat.';
+  if (rooms.length) noteEl.textContent = rooms.length + ' room tersedia. Pilih salah satu.'; else noteEl.textContent = noteTimer ? 'Mencari room…' : 'Belum ada room yang dibuat.';
 }
 const showRooms = on => {
   roomsEl.hidden = !on; modeEl.querySelector('.pick').hidden = on; modeEl.querySelector('h2').textContent = on ? 'Multiplayer' : 'Pilih mode'; errEl.textContent = '';
