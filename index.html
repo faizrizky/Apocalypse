@@ -467,14 +467,14 @@ const weapons = makeWeapons({ scene, heightAt: solidHeight, dust, launchSound: (
   audio?.play('nuclear', { volume: 1.2, wet: 0.3 }); // suara ledakan nuklir ditambah di atas suara yang sudah ada
   detonateNuke(at);
 }, onSun: () => skyBody().hit() });
-function detonateNuke(at, quiet = false) { // quiet: tanpa kilat putih penuh, supaya tepukan tetap kelihatan
+function detonateNuke(at, quiet = false, safe = false) { // quiet: tanpa kilat putih penuh, supaya tepukan tetap kelihatan · safe: gelombangnya tidak melempar karakter (jurus: lukanya dihitung skillWorld.blast)
   // tanpa batas: kalau semua slot terpakai, awan tertua diganti
   const free = nukes.find(n => !n.active) ?? nukes.reduce((a, b) => a.age > b.age ? a : b);
   if (mapId === 'city' && !quiet) city.damage(at.x, at.z, 2000 * FX.k, 3.2, { delay: d => d / (SHOCK_SPEED * FX.k) }); // gedung roboh berurutan mengikuti gelombang kejut
   BLAST.ruinBefore.value = BLAST.ruin.value; // yang sudah roboh tetap roboh
   free.detonate(at.x, at.z); nuke = free;
   // kilat penuh paling cepat tiap 4 detik supaya tidak berkedip-kedip
-  free.quiet = quiet; // gelombangnya tidak melempar pemain: tepukan Abhaya punya gelombang sendiri
+  free.safe = safe; free.quiet = quiet; // gelombangnya tidak melempar pemain: tepukan Abhaya punya gelombang sendiri
   free.bright = !quiet && time - lastFlash > 4;
   if (free.bright) lastFlash = time;
   BLAST.blastOrigin.value.copy(free.origin);
@@ -666,6 +666,7 @@ const skillWorld = {
   turn: (yaw, pitch) => { view.yaw = yaw - follow; view.pitch = pitch; }, // hadapkan kamera pemain ke sana
   solid: solidHeight, range: aimRange, reach: () => mapId === 'city' ? 4 : 1, mapScale: () => mapId === 'city' ? city.K : 1,
   blast: (x, z, r, power, y = heightAt(x, z)) => { wreckCity(x, z, r, power); harm(caster(), f => ballGap(f, x, y, z), Math.min(r * 0.55, (jaeger.ride ? 120 : 35) + 0.25 * Math.hypot(x - jaeger.x, z - jaeger.z)), power); }, // gelombang kejut skill: merusak gedung di sekitar
+  nuke: at => detonateNuke(at, false, true), // jurus rudal nuklir: ledakan yang sama dengan bencana nuklir
   beam: (ax, az, bx, bz, r, power, ay = jaeger.focus.y, by = heightAt(bx, bz)) => { wreckLine(ax, az, bx, bz, r, power); harm(caster(), f => lineGap(f, ax, ay, az, bx, by, bz), r * 0.55, power); }, // sinar Kamehameha menyapu gedung di jalurnya
   body: (p, step) => foesNow().some(f => inside(p, step, f)), // sinar tertahan badan lawan
   foe: at => net?.nearest(at.x, at.z) ?? null, rival: () => { const f = multi && net ? rivalNow() : null; return f ? net.foe(f.peer)?.model ?? null : null; }, // rival: model lawan untuk gambar jurus poor: () => manaShort(), // sasaran super dash; mana kurang
@@ -695,7 +696,7 @@ const HUMANOIDS = {
   ironman: { name: 'IRON MAN', face: 0.09, url: './assets/ironman.glb', size: 0.14, build: 0.77, boosters: true, gait: 'armor', skill1: 'Repulsor', skill2: 'Unibeam', skill3: 'Rudal Nuklir', skill4: 'Clean Slate', moves: {} }
 };
 // model kedua: jurus, suara, dan ukuran karakternya sama, hanya berkas modelnya yang lain (kecuali jurus 3 Mark 50: senjata nanonya)
-HUMANOIDS.ironman2 = { ...HUMANOIDS.ironman, base: 'ironman', url: './assets/ironman2.glb', build: 1, toe: 2.2, skill3: 'Nano Cannon' };
+HUMANOIDS.ironman2 = { ...HUMANOIDS.ironman, base: 'ironman', url: './assets/ironman2.glb', build: 1, toe: 2.2, splay: 0.11, skill3: 'Nano Cannon' };
 HUMANOIDS.thor2 = { ...HUMANOIDS.thor, base: 'thor', url: './assets/thor2.glb' };
 const baseOf = id => HUMANOIDS[id]?.base ?? id;
 const tallOf = id => 14 * (HUMANOIDS[id]?.size ?? 1); // meter
@@ -721,7 +722,7 @@ const ironStep = run => { // zirah menapak: hentakan logam kiri-kanan bergantian
   const k = ironFoot ^= 1; audio?.play('ironStep', { offset: k * 0.5, until: k * 0.5 + 0.38, volume: 0.85 + 0.45 * run, rate: 0.96 + 0.08 * Math.random() + 0.08 * run, wet: 0.08 });
   if (run < 0.6) audio?.play('ironStep', { offset: k ? 1 : 1.7, until: k ? 1.52 : 2.1, volume: 0.5 * (1 - run), delay: 0.12, rate: 1.1 });
 };
-const makeFighter = (id, onBytes) => { const before = sceneLights(); return loadJaeger(HUMANOIDS[id].url, { onBytes, scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, build: HUMANOIDS[id].build, gaitStyle: HUMANOIDS[id].gait, toe: HUMANOIDS[id].toe, collide: (p, r, y) => mapId === 'city' && city ? city.resolve(p, r, y) : false, ambientDust: () => mapId !== 'city', onCue: (cue, at_) => {
+const makeFighter = (id, onBytes) => { const before = sceneLights(); return loadJaeger(HUMANOIDS[id].url, { onBytes, scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, build: HUMANOIDS[id].build, gaitStyle: HUMANOIDS[id].gait, toe: HUMANOIDS[id].toe, splay: HUMANOIDS[id].splay, collide: (p, r, y) => mapId === 'city' && city ? city.resolve(p, r, y) : false, ambientDust: () => mapId !== 'city', onCue: (cue, at_) => {
   const at = jaeger;
   if (mapId === 'city' && (cue === 'launch' || cue === 'boost' || cue === 'land')) city.damage(at.x, at.z, cue === 'boost' ? 320 : 170, cue === 'boost' ? 0.8 : 1.0);
   if (baseOf(id) === 'thor' && cue === 'prep') audio?.play('crackle', { volume: 1.4, rate: 1.2, loop: true, length: 2.4 }); // listrik di palu; suara putarannya dari hammer.whirl
@@ -731,6 +732,7 @@ const makeFighter = (id, onBytes) => { const before = sceneLights(); return load
   else if (cue === 'hurl') { audio?.play('blast', { rate: 0.6, volume: 1.6, wet: 0.6 }); shock = Math.max(shock, calm ? 0.2 : 3); }
   else if (cue === 'unsummon') { audio?.play('puffKurama', { volume: 2.4, wet: 0.4 }); audio?.play('rumble', { volume: 1.6, rate: 0.6, length: 3 }); shock = Math.max(shock, calm ? 0.2 : 6); } // Kurama lenyap dihantam bencana
   else if (cue === 'thud') { audio?.thud(6 + 16 * at_); audio?.play('shake', { volume: 0.5 + 1.2 * at_, rate: 0.7 }); shock = Math.max(shock, calm ? 0.05 : 1.6 * at_); }
+  else if (cue === 'getup' && baseOf(id) === 'ironman') ironStep(0);
   else if (cue === 'getup') audio?.play('charge', { volume: 0.7, rate: 0.6, wet: 0.2 });
   else if (cue === 'launch') {
     const boomLen = baseOf(id) === 'thor' ? 3.5 : undefined; // gemuruh panjangnya (15 detik) menutupi suara palu saat terbang
@@ -1269,12 +1271,12 @@ const hurlBody = (body, object, at, velocity, x, z, k, lift) => {
   const dx = at.x - x, dz = at.z - z, r = Math.hypot(dx, dz) || 1, nx = dx / r, nz = dz / r, spin = (1.6 + 2.6 * k) * rnd(0.7, 1.3);
   body.hurl(object.position, object.quaternion, velocity, [nx * (9 + 26 * k), lift * (0.6 + 0.4 * k), nz * (9 + 26 * k)], [nz * spin + rnd(-1, 1), rnd(-1.5, 1.5), -nx * spin + rnd(-1, 1)]);
 };
-const hurlAll = (x, z, reached, power = 1) => { // reached(titik) = jarak kalau gelombang baru saja melewatinya, selain itu 0
+const hurlAll = (x, z, reached, power = 1, safe = false) => { // reached(titik) = jarak kalau gelombang baru saja melewatinya, selain itu 0
   let r = reached(car);
   if (r && r < 480) { const k = (1 - r / 480) * power; hurlBody(wreck, truck, car, [Math.sin(car.heading) * car.speed, Math.max(0, car.vy || 0), Math.cos(car.heading) * car.speed], x, z, k, 19); car.speed = 0; audio?.thud(16); }
   r = reached(d);
   if (r && r < 480) hurlBody(droneWreck, drone, d, [d.vx, d.vy, d.vz], x, z, (1 - r / 480) * power, 17);
-  r = jaeger && jaeger.mode !== 'hidden' ? reached(jaeger) : 0;
+  r = !safe && jaeger && jaeger.mode !== 'hidden' ? reached(jaeger) : 0;
   if (r && r < 480) jaeger.hurl(x, z, (1 - r / 480) * power);
 };
 const sway = { pitch: 0, pitchV: 0, roll: 0, rollV: 0 };
@@ -1288,7 +1290,7 @@ const spawnRival = async id => {
   if (coarse || rivals[id]?.busy) return null;
   const slot = rivals[id] ??= {}; slot.busy = true;
   try {
-    if (!slot.model) { const before = sceneLights(); slot.model = await loadJaeger(HUMANOIDS[id].url, { scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, build: HUMANOIDS[id].build, gaitStyle: HUMANOIDS[id].gait, toe: HUMANOIDS[id].toe, ambientDust: () => mapId !== 'city', onCue: () => {} }); slot.model.id = id; slot.model.equip(await makeSkills(slot.model, id, rivalWorld)); for (const l of sceneLights()) if (!before.has(l)) l.removeFromParent(); }
+    if (!slot.model) { const before = sceneLights(); slot.model = await loadJaeger(HUMANOIDS[id].url, { scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, build: HUMANOIDS[id].build, gaitStyle: HUMANOIDS[id].gait, toe: HUMANOIDS[id].toe, splay: HUMANOIDS[id].splay, ambientDust: () => mapId !== 'city', onCue: () => {} }); slot.model.id = id; slot.model.equip(await makeSkills(slot.model, id, rivalWorld)); for (const l of sceneLights()) if (!before.has(l)) l.removeFromParent(); }
     return slot.model;
   } catch (e) { console.warn('model lawan tidak dimuat:', e); slot.busy = false; return null; }
 };
@@ -1646,7 +1648,7 @@ renderer.setAnimationLoop(() => {
     const reached = p => { const r = Math.hypot(p.x - x, p.z - z); return r > n.previous && r <= n.radius ? r : 0; };
     let r = reached(camera.position);
     if (r) { audio?.nuke(); shock = calm ? 0.2 : Math.max(1.2, 4.5 - r / 90); }
-    if (!n.quiet) hurlAll(x, z, reached); // truk, drone, dan Gipsy terlempar saat gelombang sampai
+    if (!n.quiet) hurlAll(x, z, reached, 1, n.safe); // truk, drone, dan Gipsy terlempar saat gelombang sampai
     for (const barrel of weapons.barrels) if (!barrel.dead && !barrel.fuse && reached(barrel)) barrel.fuse = 0.05;
   }
   for (let i = waves.length - 1; i >= 0; i--) { // gelombang tepukan Abhaya

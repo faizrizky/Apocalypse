@@ -121,14 +121,14 @@ function retarget(src, names, rig) {
 // takeoff = 'hammer': cara terbang Thor (putar palu dulu), 'none': tidak bisa terbang, selain itu kuda-kuda roket ala Gipsy
 // moves (opsional): awal nama klip bawaan model untuk idle/walk/run, combo = urutan klip pukulan per klik,
 // skills = { <kind skill>: [{ clip, hold, fire, up }] } klip yang menggantikan badan selama skill itu (hold = detik ditahan saat mengisi, fire = detik pose menembak, up = varian bidikan ke atas)
-export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust, onCue, boosters = true, takeoff = 'jet', moves = {}, size = 1, build = 1, gaitStyle, toe = 0, collide = null, ambientDust = () => true, onBytes }) {
+export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust, onCue, boosters = true, takeoff = 'jet', moves = {}, size = 1, build = 1, gaitStyle, toe = 0, splay = 0, collide = null, ambientDust = () => true, onBytes }) {
   const S = GIPSY * size * build /* build: model disamakan menurut pinggul, padahal panjang kaki dan badannya berbeda; pengali ini menyamakan tinggi sebenarnya */, pace = Math.sqrt(size); // size: tinggi relatif Gipsy (manusia ±0,14 = 1,9 m); langkah tidak ikut mengecil sebanyak badan supaya tetap enak dikendalikan
   const gltf = await new GLTFLoader().loadAsync(url, e => onBytes?.('model', e)), model = normalise(gltf.scene);
   model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; } });
   const pristine = moves.doubles ? cloneModel(model) : null; // salinan pose istirahat untuk bunshin, dibuat sebelum rangkanya digerakkan
   if (gaitStyle === 'armor') model.traverse(o => { if (o.isBone && /(Left|Right)Arm$/.test(o.name)) o.position.multiplyScalar(0.87); }); // pangkal lengan dirapatkan: bahu modelnya jauh lebih lebar daripada zirah di filmnya
   const REST = gaitStyle === 'armor' ? ARMOR : STAND;
-  const rig = makeRig(model), springs = makeSprings(), { R, L } = rig; rig.toe = toe; if (gaitStyle === 'armor') Object.assign(rig, { soft: true, fist: 1 });
+  const rig = makeRig(model), springs = makeSprings(), { R, L } = rig; rig.toe = toe; rig.splay = splay; if (gaitStyle === 'armor') Object.assign(rig, { soft: true, fist: 1 });
   // klip bawaan model (Thor): diam/jalan/lari dipakai saat berdiri bebas; membidik, skill, terbang, terpental tetap pose prosedural
   for (const b of [moves.borrow ?? []].flat()) gltf.animations.push(...retarget(await new GLTFLoader().loadAsync(b.url), b.clips, rig)); // borrow: satu atau beberapa sumber klip
   const clipNamed = key => !key ? null : typeof key === 'string' ? gltf.animations.find(a => a.name.startsWith(key)) : gltf.animations.find(a => key?.test(a.name));
@@ -261,7 +261,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       const k = hold['k' + s] = slew(hold['k' + s] ?? 0, at ? src.k * (src.arm ?? 1) : 0), p = hold['p' + s] = slew(hold['p' + s] ?? 0, turn ? src.k : 0);
       hold[s] = k > 0.001 ? spot[s] : null; hold.palm[s] = p > 0.001 ? facing2[s] : null; hold.k = Math.max(hold.k, k, p);
     }
-    if (src) hold.pole = src.pole;
+    if (src) { hold.pole = src.pole; hold.roll = src.roll; }
     hold.claw = slew(hold.claw, src?.claw ?? 0); hold.fist = src?.fist; hold.k = Math.max(hold.k, hold.claw);
     return hold.k > 0.001 ? hold : null;
   };
@@ -829,7 +829,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       if ((doll.calm > 0.4 && t > 1) || (t > 7 && doll.grounded)) standUp();
     }
     if (self.mode === 'getup') {
-      clip(getKeys, self.t, want);
+      clip(getKeys, self.t, want); if (getKeys.some(([at]) => at > 0 && at < GETUP && self.t >= at && self.t - dt < at)) onCue('stride', 0); // tiap tahap bangkit berbunyi seperti langkahnya (Iron Man)
       rig.offset.slerp(Q.identity(), 1 - Math.exp(-3.2 * dt));
       self.vx = self.vy = self.vz = 0; self.y = approach(self.y, floorAt(self.x, self.z), 8, dt);
       if (self.t > GETUP) to('stand');

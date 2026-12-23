@@ -25,9 +25,20 @@ const TINT = new THREE.Color(0.35, 0.9, 1.7); // biru-putih repulsor
 // ---- pose badan (kanal rig.js, ukuran Gipsy); tangan memakai IK (reach) ----
 const GUARD_L = { u: [0.32, -0.88, 0.32], f: [0.22, -0.2, 0.96], curl: 1.25, cu: 0.05 }; // tangan kiri mengepal di depan pinggang, siku ditekuk (kuda-kuda petarung)
 const READY = pose({ hy: -6, bp: 0.06, sp: 0.05, sy: -0.2, np: -0.05, curl: 0.2, hp: 0.5, R: { u: [0.25, -0.35, 0.9], f: [0.1, 0, 1], a: [11, ANKLE, -6], kn: 0.3, ty: 0.4 }, L: { ...GUARD_L, a: [10, ANKLE, 8], kn: 0.28, ty: 0.15 } });
+// repulsor menurut film (Iron Man 2008 di Gulmira, The Avengers di atas menara): satu tangan = badan menyamping, bahu penembak di depan, lengan lain terayun ke belakang bawah; dua tangan = badan lurus ke sasaran
+const LUNGE = { R: { a: [8, ANKLE, 8], kn: 0.25, ty: 0.1 }, L: { a: [9, ANKLE, -9], kn: 0.35, ty: 0.6 } }, SQUARE = { R: { a: [11, ANKLE, -5], kn: 0.35, ty: 0.35 }, L: { a: [11, ANKLE, 6], kn: 0.32, ty: 0.25 } };
+const WIND1 = pose({ hy: -4, by: -0.22, sy: -0.3, ny: 0.45, bp: 0.05, sp: 0.04, R: { ...LUNGE.R, u: [0.4, -0.8, -0.45], f: [0.1, -0.3, 0.95], curl: 0.5 }, L: { ...LUNGE.L, u: [0.4, -0.8, 0.4], f: [0.1, -0.5, 0.85], curl: 1 } });
+const AIM1 = pose({ hy: -3.6, hz: 1, by: 0.3, sy: 0.35, ny: -0.58, bp: 0.05, sp: 0.02, R: { ...LUNGE.R, cf: 0.2, u: [0.1, 0, 1], f: [0, 0, 1], curl: 0.06 }, L: { ...LUNGE.L, u: [0.55, -0.78, -0.35], f: [0.5, -0.8, 0.2], curl: 1.4 } });
+const KICK1 = pose({ hy: -4.2, hz: -1.5, by: 0.12, sy: 0.12, ny: -0.22, bp: -0.05, sp: -0.1, R: { ...LUNGE.R, u: [0.15, 0.2, 0.9], f: [0, 0.6, 0.8], curl: 0.12 }, L: { ...LUNGE.L, u: [0.6, -0.75, -0.2], f: [0.5, -0.7, 0.4], curl: 1.4 } });
+const AIM2 = pose({ hy: -4.5, bp: 0.08, sp: 0.02, cf: 0.12, u: [0.4, -0.5, 0.8], f: [0, 0, 1], curl: 0.06, ...SQUARE });
+const KICK2 = pose({ hy: -5.5, hz: -3.5, bp: -0.08, sp: -0.16, u: [0.3, 0, 0.9], f: [0, 0.6, 0.8], curl: 0.12, ...SQUARE });
 const FIRE = pose({ hy: -8.5, hz: -1, bp: 0.12, sp: 0.1, sy: -0.25, np: -0.1, curl: 0.15, hp: 0.8, R: { u: [0.25, -0.2, 0.95], f: [0.1, 0.05, 1], a: [12, ANKLE, -8], kn: 0.36, ty: 0.5 }, L: { ...GUARD_L, a: [11, ANKLE, 9], kn: 0.32, ty: 0.15 } });
-const WIDE = pose({ hy: -8, bp: -0.04, sp: -0.18, np: -0.1, curl: 0.3, hp: 0.6, cu: 0.15, u: [0.78, -0.5, -0.36], f: [0.86, -0.22, -0.18], R: { a: [12, ANKLE, -8], kn: 0.4, ty: 0.5 }, L: { a: [12, ANKLE, 9], kn: 0.4, ty: 0.45 } }); // lengan dibentang ke samping-belakang, telapak terbuka // kuda-kuda lebar, dada membusung untuk unibeam
-const OPEN = pose({ hy: -7, bp: -0.06, sp: -0.12, np: -0.14, curl: 0.6, hp: 0.4, u: [0.55, -0.8, -0.1], f: [0.5, -0.55, 0.45], R: { a: [12, ANKLE, -7], kn: 0.35, ty: 0.4 }, L: { a: [12, ANKLE, 8], kn: 0.35, ty: 0.3 } }); // dada terbuka, rudal dari bahu
+// unibeam menurut film (Iron Man vs Iron Monger, Endgame): lengan tergantung renggang, bahu naik dan badan condong sambil dada mengisi; saat menembak dada didorong ke depan, kaki terbuka lebar satu di depan, lengan terlempar ke samping dengan siku menekuk
+const SPREAD = { R: { a: [11, ANKLE, -10], kn: 0.45, ty: 0.7 }, L: { a: [11, ANKLE, 9], kn: 0.35, ty: 0.3 } };
+const UNI_LOAD = pose({ hy: -3.5, bp: 0.08, sp: 0.16, np: 0.02, cu: 0.05, u: [0.4, -0.9, -0.12], f: [0.22, -0.85, 0.45], curl: 1, ...SPREAD });
+const UNI_READY = pose({ hy: -6.5, hz: 1, bp: 0.16, sp: 0.14, sy: 0.12, by: 0.08, np: -0.12, cu: 0.32, curl: 1.4, R: { ...SPREAD.R, u: [0.6, -0.66, -0.45], f: [0.4, -0.72, 0.56] }, L: { ...SPREAD.L, u: [0.56, -0.74, -0.38], f: [0.36, -0.76, 0.54] } });
+const UNI_FIRE = pose({ hy: -8, hz: 2, bp: 0.02, sp: -0.3, np: 0.06, cu: 0.12, cf: -0.25, curl: 1.3, R: { ...SPREAD.R, u: [0.84, -0.32, -0.42], f: [0.7, -0.35, 0.62] }, L: { ...SPREAD.L, u: [0.8, -0.46, -0.38], f: [0.62, -0.5, 0.6] } });
+const UNI_SPENT = pose({ hy: -5.5, bp: 0.1, sp: 0.2, np: 0.08, u: [0.4, -0.9, 0.05], f: [0.25, -0.85, 0.45], curl: 0.8, ...SPREAD });
 const FLOAT = pose({ hy: -3, bp: -0.08, sp: -0.12, np: -0.1, curl: 0.35, hp: 0.6 });
 
 // ---- bahan visual ----
@@ -61,15 +72,14 @@ export function makeIronMan(host, world, nano = null) { // nano: senjata Mark 50
   const rings = Array.from({ length: 10 }, () => Object.assign(place(new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 96).rotateX(-Math.PI / 2), lineMat([1.8, 1.3, 0.8])), scene), { age: 9, R: 1 }));
   const coils = Array.from({ length: 14 }, () => place(new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 8, 48), lineMat([1.5, 3.2, 5])), scene)); // pilinan sepanjang sinar
   const muzzles = Array.from({ length: 3 }, () => place(new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 40), lineMat([1.6, 3.4, 5.5])), scene)); // cincin repulsor di depan telapak/dada
-  const fireballs = Array.from({ length: 28 }, () => Object.assign(place(new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), new THREE.ShaderMaterial({ uniforms: { k: { value: 0 }, time: { value: 0 }, age: { value: 0 } }, vertexShader: BALL, fragmentShader: FIREBALL_F, transparent: true, depthWrite: false, fog: false })), scene), { age: 9, R: 1, at: new THREE.Vector3() }));
+  const fireballs = Array.from({ length: 28 }, () => Object.assign(place(new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), new THREE.ShaderMaterial({ uniforms: { k: { value: 0 }, time: { value: 0 }, age: { value: 0 } }, vertexShader: BALL, fragmentShader: FIREBALL_F, transparent: true, depthWrite: false, fog: false })), scene), { age: 99, R: 1, slow: 1, at: new THREE.Vector3() }));
   const sparks = makeParticles({ max: 3000, color: 0x58d4ff, drag: 0.5, fire: true }), embers = makeParticles({ max: 3000, color: 0xffffff, drag: 0.6, gravity: -14, fire: true });
   const smoke = makeParticles({ max: 3000, color: 0x3a3532, drag: 1.2, grow: 4, swirl: 0.8, gravity: 0.6 });
   scene.add(sparks.mesh, embers.mesh, smoke.mesh);
   const missile = place(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 1, 10).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd9dade, metalness: 0.8, roughness: 0.35 })), scene); missile.layers.set(0); // rudal nuklir (badan logam), ekornya cahaya dan asap
 
   const v = () => new THREE.Vector3(), Sh = v(), P = v(), V = v(), N = v(), A = v(), B = v(), from = v(), to = v(), dir = v(), eye = v(), look = v(), chest = v(), palmL = v(), target = v();
-  // arah telapak sengaja TIDAK dikirim ke rig: model ini hanya punya satu ruas jari, arah telapaknya terbaca terbalik dan pergelangan terpelintir (tangan gepeng)
-  const handR = v(), handL = v(), reach = { k: 0, R: null, L: null, pole: [0.75, -1, -0.35] }; // R/L null = lengan mengikuti pose (alami), terisi = IK ke titik itu
+  const handR = v(), handL = v(), reach = { k: 0, R: null, L: null, pole: [0.75, -1, -0.35], palm: {}, roll: 0.75 }; // R/L null = lengan mengikuti pose (alami), terisi = IK ke titik itu
 
   // satu kerangka untuk keempat jurus
   const make = (code, spec) => {
@@ -88,7 +98,8 @@ export function makeIronMan(host, world, nano = null) { // nano: senjata Mark 50
     const muzzle = (i, at, d, size, k) => { const m = muzzles[i]; m.visible = k > 0.01; if (!m.visible) return; m.position.copy(at); m.lookAt(N.copy(at).add(d)); m.scale.setScalar(size * (1 + 0.08 * Math.sin(st.time * 37 + i))); m.material.opacity = k; };
     const helix = (a, b, radius, k, time) => { for (let i = 0; i < coils.length; i++) { const m = coils[i]; m.visible = k > 0.01; if (!m.visible) continue; const s = (((time * 0.9 + i / coils.length) % 1) + 1) % 1; m.position.copy(a).lerp(b, s); m.lookAt(b); m.scale.setScalar(radius * (1.3 + 0.4 * Math.sin(time * 9 + i * 1.7)) * (0.6 + s)); m.material.opacity = k * smoothstep(s, 0, 0.06) * (1 - smoothstep(s, 0.85, 1)); } };
     const ring = (at, R) => { const r = rings.reduce((x, y) => x.age > y.age ? x : y); r.age = 0; r.R = R; r.position.set(at.x, ground(at.x, at.z) + 0.3, at.z); };
-    const ball = (at, R, delay = 0) => { const f = fireballs.reduce((x, y) => x.age > y.age ? x : y); f.age = -delay; f.R = R; f.at.copy(at); };
+    const ball = (at, R, delay = 0, slow = 1) => { // slow: berapa kali lebih lama apinya menyala
+      const f = fireballs.reduce((x, y) => x.age > y.age ? x : y); f.age = -delay; f.R = R; f.slow = slow; f.at.copy(at); };
     // ledakan api: gumpalan api bertumpuk, bara berjatuhan, asap gelap membubung, cincin kejut, ledakan permainan (bekas gosong, kerusakan, tong)
     const explosion = (at, R, power = 1) => {
       weapons.explode(P.copy(at), clamp(R / (3 * h), 0.5, 4)); world.blast?.(at.x, at.z, R * 1.5, power, at.y); world.shake(Math.min(12, 1.5 + R * 0.12)); world.flash(Math.min(0.5, 0.05 + R * 0.006)); ring(at, R * 1.6);
@@ -103,7 +114,16 @@ export function makeIronMan(host, world, nano = null) { // nano: senjata Mark 50
     const fx = (k, o) => { const s = world.screen; s.center.set(0.5, 0.5); Object.assign(s, { chroma: k * (o?.chroma ?? 0.6), lines: k * (o?.lines ?? 0.5), vignette: k * (o?.vignette ?? 0.3) }); };
 
     // IK tangan, dalam kerangka root (satuan model): handTo = lengan lurus ke arah d; handFree = pergelangan di titik (kelipatan bahu dan panjang lengan)
-    const handTo = (side, d, arm = 0.93) => { const sh = rig.shoulder, L = rig.armLength, out = side === 'R' ? handR : handL; A.copy(d).applyAxisAngle(UP, -host.heading); out.set(side === 'R' ? sh.x : -sh.x, sh.y, sh.z).addScaledVector(A, L * arm); reach[side] = out; }; // siku sedikit menekuk, tidak terkunci lurus
+    const armTo = (side, d, arm) => { const out = side === 'R' ? handR : handL; rig[side].up.getWorldPosition(out); host.root.worldToLocal(out); reach[side] = out.addScaledVector(d, rig.armLength * arm); }; // d di kerangka root; diukur dari letak bahu sebenarnya: badan yang merendah atau memutar tidak membuat tangan naik ke atas kepala
+    const localDir = (d, out) => out.copy(d).applyAxisAngle(UP, -host.heading);
+    const handTo = (side, d, arm = 0.93) => armTo(side, localDir(d, A), arm); // siku sedikit menekuk, tidak terkunci lurus
+    // telapak repulsor: k 0..1 = dari samping pinggang sampai terjulur ke sasaran (telapak tegak menghadap sasaran, jari terbuka ke atas) · kick = hentakan melempar tangan ke atas
+    const palmTo = (side, d, k, { arm = 0.97, wide = 0, kick = 0 } = {}) => {
+      const x = side === 'R' ? -1 : 1, up = smoothstep(k, 0.72, 1), t = reach.palm[side] ??= { f: v(), n: v() }; localDir(d, A);
+      B.set(x * 0.45, -0.75, 0.15).lerp(P.copy(A).add(V.set(x * wide, -1.1 * wide + 1.1 * kick, 0)), k).normalize(); armTo(side, B, lerp(0.62, arm, k) * (1 - 0.12 * kick));
+      t.n.copy(A).addScaledVector(UP, -0.12 + 0.35 * kick); t.f.copy(UP).addScaledVector(A, 0.42 - A.y - 0.3 * kick); t.f.x += x * 0.12;
+      t.f.lerp(B, 1 - up); t.n.lerp(P.set(-x * 0.6, -0.5, 0.2), 1 - up); t.f.normalize(); t.n.normalize();
+    };
     const face = (dt, k = 12) => { const a = Math.atan2(target.x - host.x, target.z - host.z) - host.heading; host.heading += Math.atan2(Math.sin(a), Math.cos(a)) * (1 - Math.exp(-k * dt * smoothstep(self.t, 0, 0.2))); }; // badan mulai berputar pelan, tidak tersentak
     const chestAt = out => { rig.R.up.getWorldPosition(out); rig.L.up.getWorldPosition(Sh); return out.add(Sh).multiplyScalar(0.5).addScaledVector(UP, -0.12 * h).addScaledVector(self.F, 0.17 * h); }; // tepat di depan reaktor dada, dari tulang bahu frame ini (host.focus diperbarui belakangan dan dihaluskan: sinar tertinggal)
     const palmAt = (side, d, out) => rig.palm(side === 'R' ? rig.R : rig.L, out).addScaledVector(d, 0.1 * h); // tepat di depan telapak
@@ -112,14 +132,14 @@ export function makeIronMan(host, world, nano = null) { // nano: senjata Mark 50
     const ots = (push, fov, id, lookDir = dir, lift = 0) => { chestAt(chest); eye.copy(chest).addScaledVector(ax.F, -(3.5 - push) * h).addScaledVector(ax.L, -0.6 * h).addScaledVector(UP, (0.45 + lift) * h); look.copy(chest).addScaledVector(ax.L, -0.22 * h).addScaledVector(ax.F, 12 * h).addScaledVector(UP, -0.4 * h); void lookDir; /* pandangan mengikuti sumbu terkunci, BUKAN bidikan: bidikan berasal dari kamera, kalau kamera ikut bidikan keduanya saling mengejar (kamera berputar/menukik) */ self.shot(above(eye, 0.3), look, fov, id); };
 
     const dark = () => { for (const m of [...rays, ...glows, ...coils, ...muzzles]) m.visible = false; };
-    const ctx = { dark, self, st, h, ax, P, V, N, A, B, from, to, dir, eye, look, chest, palmL, target, ground, trace, aimDir, sky, glow, ray, muzzle, helix, ring, ball, explosion, crater, say, snd, fx, handTo, face, chestAt, palmAt, above, ots, sparks, embers, smoke, world, host, reach, get T() { return st.quick ? spec.quick : spec.T; }, get held() { return held; }, get charge() { return charge; }, get fired() { return fired; }, set fired(x) { fired = x; }, get beam() { return beam; }, set beam(x) { beam = x; }, get scar() { return scar; } };
+    const ctx = { dark, self, st, h, ax, P, V, N, A, B, from, to, dir, eye, look, chest, palmL, target, ground, trace, aimDir, sky, glow, ray, muzzle, helix, ring, ball, explosion, crater, say, snd, fx, handTo, palmTo, face, chestAt, palmAt, above, ots, sparks, embers, smoke, world, host, reach, get T() { return st.quick ? spec.quick : spec.T; }, get held() { return held; }, get charge() { return charge; }, get fired() { return fired; }, set fired(x) { fired = x; }, get beam() { return beam; }, set beam(x) { beam = x; }, get scar() { return scar; } };
 
     const reset = () => { held = true; charge = 0; fired = false; beam?.stop(0.1); beam = null; for (const k of Object.keys(st)) if (k !== 'time') delete st[k]; Object.assign(st, { age: 0, hitAge: 99 }); camera.getWorldDirection(ax.F).setY(0); if (ax.F.lengthSq() < 1e-4) ax.F.copy(self.F); ax.F.normalize(); /* arah pandang pemain saat tombol ditekan (bidikan host.target belum diperbarui di frame ini) */ ax.L.set(ax.F.z, 0, -ax.F.x); };
     self.start = () => { if (!self.begin()) return; reset(); spec.start?.(ctx); };
-    self.tap = () => { if (self.phase === 'on' && st.quick) { if (self.t < 0.22) return; self.t = 0; } else if (!self.begin()) return; reset(); held = false; st.quick = true; self.cast = cast(LIGHT.tap); }; // klik kiri: tembakan cepat, boleh beruntun
+    self.tap = () => { let chain = null; if (self.phase === 'on' && st.quick) { if (self.t < 0.22 || (st.bolt && !st.bolt.landed)) { st.again = true; return; } /* diingat, ditembakkan begitu tembakan ini mengenai sasaran */ self.resume(); chain = { out: st.out, kick: st.kick }; } else if (!self.begin()) return; reset(); held = false; st.quick = true; st.chain = chain; self.cast = cast(LIGHT.tap); }; // klik kiri: tembakan cepat, boleh beruntun
     self.release = () => { held = false; }; self.clash = () => self.phase === 'on' && spec.clash?.(ctx) || null;
     self.stopped = () => { for (const m of [...rays, ...glows, ...coils, ...muzzles]) m.visible = false; missile.visible = false; beam?.stop(0.2); beam = null; host.flare.k = 0; host.flare.color = undefined; self.rise = 0; reach.k = 0; fx(0); spec.stopped?.(); };
-    const kill = self.kill; self.kill = () => { kill(); self.stopped(); for (const r of [...rings, ...fireballs]) { r.visible = false; r.age = 9; } };
+    const kill = self.kill; self.kill = () => { kill(); self.stopped(); for (const r of [...rings, ...fireballs]) { r.visible = false; r.age = 99; } };
     self.pose = (want, dt, time) => {
       const out = self.drive(want, spec.keys(ctx), dt, self.air || spec.air); if (!out) { self.reach = null; return; }
       self.stiff = self.phase === 'on' ? 3.2 : 1.3; // pegas kaku: gerakan jurus sigap, tidak lamban
@@ -129,11 +149,11 @@ export function makeIronMan(host, world, nano = null) { // nano: senjata Mark 50
     self.update = (dt, time) => {
       st.time = time; st.age += dt; self.frameOf(); sparks.update(time); embers.update(time); smoke.update(time);
       for (const r of rings) { r.age += dt; r.visible = r.age < 1.2; if (r.visible) { const k = 1 - Math.exp(-r.age * 5); r.scale.setScalar(r.R * k); r.material.opacity = 1 - r.age / 1.2; } }
-      for (const f of fireballs) { f.age += dt; f.visible = f.age > 0 && f.age < 2.2; if (!f.visible) continue; const u = f.material.uniforms; f.scale.setScalar(f.R * (0.3 + 0.7 * (1 - Math.exp(-f.age * 5))) * (1 + 0.2 * f.age)); f.position.copy(f.at).addScaledVector(UP, f.R * (0.25 + 0.3 * f.age)); u.k.value = 1 - smoothstep(f.age, 0.8, 2.2); u.age.value = f.age; u.time.value = time; }
+      for (const f of fireballs) { f.age += dt; f.visible = f.age > 0 && f.age < 2.2 * f.slow; if (!f.visible) continue; const u = f.material.uniforms, old = f.age / f.slow; f.scale.setScalar(f.R * (0.3 + 0.7 * (1 - Math.exp(-f.age * 5))) * (1 + 0.2 * f.age)); f.position.copy(f.at).addScaledVector(UP, f.R * (0.25 + 0.3 * f.age)); u.k.value = 1 - smoothstep(old, 0.8, 2.2); u.age.value = old; u.time.value = time; }
       if (scar) { scar.depth = Math.min(scar.grow ?? 1, scar.depth + dt * (scar.grow ?? 1) * 0.8); scar.heat = Math.max(0, scar.heat - dt * 0.05); syncScars(); }
       spec.always?.(ctx, dt, time); // yang tetap berjalan walau jurus sudah selesai (rudal di udara)
       if (self.phase !== 'on') { if (lit) { lit = false; self.stopped(); } return; } // hanya jurus yang tadi menyala yang membersihkan: kolam efek dipakai bersama
-      lit = true; reach.k = self.enter; reach.R = reach.L = null; spec.update(ctx, dt, time);
+      lit = true; reach.k = self.enter; reach.R = reach.L = null; reach.palm = {}; spec.update(ctx, dt, time);
     };
     self.frame = () => { if (spec.frame && !st.quick && (self.phase === 'on' && self.t > 0.03 || spec.keepFrame?.(ctx))) spec.frame(ctx); }; // keepFrame: kamera tetap dipakai sesudah pose selesai (rudal masih terbang)
     self.tick = dt => { const filling = spec.holdAt !== undefined && !st.quick && held && self.t >= spec.holdAt && self.t < spec.holdAt + 0.1; if (filling) charge = Math.min(spec.maxCharge ?? 2, charge + dt); else self.t += dt; };
@@ -141,55 +161,60 @@ export function makeIronMan(host, world, nano = null) { // nano: senjata Mark 50
   };
 
   // ============ 1. REPULSOR (Ctrl+1 tahan = isi; klik kiri = tembakan cepat) ============
+  const aimMix = pose(), kickMix = pose();
   const repulsor = make('Digit1', {
-    T: { aim: 0.32, fire: 0.42, done: 1.3 }, quick: { aim: 0.08, fire: 0.12, done: 0.5 }, holdAt: 0.32, maxCharge: 2, air: false,
-    keys: c => [[c.T.aim * 0.8, READY], [c.T.fire, READY], [c.T.fire + 0.06, FIRE], [c.T.fire + 0.25, FIRE], [c.T.done, STAND]],
+    T: { aim: 0.32, fire: 0.42, done: 1.4 }, quick: { aim: 0.1, fire: 0.13, done: 0.72 }, holdAt: 0.32, maxCharge: 2, air: false,
+    keys: c => {
+      const { T, st } = c, k = smoothstep(st.two ?? 0, 0, 1), end = T.fire + (st.burst ?? 0.1); blend(aimMix, AIM1, AIM2, k); blend(kickMix, KICK1, KICK2, k); if (st.quick) blend(kickMix, aimMix, kickMix, 0.45);
+      return [...(st.quick ? [] : [[0.14, WIND1]]), [T.aim, aimMix], [end, aimMix], [end + 0.13, kickMix], [end + 0.24, kickMix], [T.done, STAND]];
+    },
     shake: c => c.charge * 0.6, clash: c => !c.st.quick && !c.held && !(c.fired && !c.st.bolt) && 'repulsor',
     start: c => { c.snd('ready', 0, 1.4); c.snd('charge', 1.1, 0.35); },
     update(c, dt, time) {
-      const { self, T, st, h } = c; self.tick(dt); const t = self.t, big = c.charge / 2, twin = c.charge > 1.2; c.target.copy(host.target); c.face(dt, 16);
-      c.aimDir(host.focus, c.dir); c.handTo('R', c.dir);
-      if (twin) c.handTo('L', c.dir); // terisi penuh: tangan kiri ikut diangkat; kalau tidak, mengepal di pinggang (pose)
+      const { self, T, st, h } = c, twin = c.charge > 0.9; self.tick(dt); st.burst ??= st.quick ? 0.1 : 0.22; // terisi: tangan kiri ikut diangkat
+      if (twin) st.two = Math.min(1, (st.two ?? 0) + dt / 0.35); if (twin && !c.fired && st.two < 0.9) self.t = Math.min(self.t, T.aim); // tidak menembak sebelum kedua tangan siap
+      const t = self.t, big = c.charge / 2, two = smoothstep(st.two ?? 0, 0, 1); c.target.copy(host.target); c.face(dt, 16);
+      c.aimDir(host.focus, c.dir);
+      const end = T.fire + st.burst, rise = st.quick ? smoothstep(t, 0, T.aim) : smoothstep(t, 0.1, 0.31), out = st.out = lerp(st.chain?.out ?? 0, 1, rise) * (1 - smoothstep(t, T.done - 0.42, T.done)), push = smoothstep(t, T.fire - 0.07, T.fire + 0.03), kick = st.kick = (st.chain?.kick ?? 0) * (1 - rise) + smoothstep(t, end - 0.02, end + 0.11) * (1 - smoothstep(t, end + 0.14, T.done - 0.12)) * (st.quick ? 0.4 : 0.9) * (1 - 0.8 * two); // dua tangan: hentakannya hanya mendorong mundur, telapak tetap di depan
+      const o = { arm: 0.97 - 0.24 * two * (1 - push), wide: 0.22 * two * (1 - 0.5 * push), kick }; // dua tangan: siku menekuk di depan dada selama mengisi, lalu didorong lurus
+      c.palmTo('R', c.dir, out, o); if (two > 0.001) c.palmTo('L', c.dir, two * out, o);
       c.palmAt('R', c.dir, c.from); c.palmAt('L', c.dir, c.palmL);
-      const k = smoothstep(t, 0, T.aim) * (c.fired ? 0 : 1);
-      c.glow(0, c.from, h * (0.16 + 0.22 * big) * (1 + 0.1 * Math.sin(time * 40)), k * (0.7 + 0.5 * big)); c.muzzle(0, c.from, c.dir, h * (0.07 + 0.06 * big), k);
-      c.glow(1, c.palmL, h * (0.14 + 0.18 * big), twin ? k : 0); c.muzzle(1, c.palmL, c.dir, h * 0.08, twin ? k : 0);
-      host.flare.k = h * (1.5 + 4 * big) * k; host.flare.at.copy(c.from); host.flare.color = 0x78d8ff;
-      if (k > 0.3 && !c.fired && !st.quick) for (let i = 0; i < 1 + 3 * big; i++) { const a = Math.random() * 6.28, d = h * rnd(0.2, 0.5) * (1 + big); c.sparks.emit(c.P.copy(c.from).add(c.V.set(Math.cos(a), rnd(-0.5, 0.5), Math.sin(a)).multiplyScalar(d)), c.V.copy(c.from).sub(c.P).multiplyScalar(3), 0.3, 0.04, 1); } // energi tersedot ke telapak
+      const k = smoothstep(t, T.aim * 0.4, T.aim), load = c.fired ? 0 : k, blaze = c.fired ? 1 - smoothstep(t, end - 0.04, end + 0.16) : 0, flick = 1 + 0.08 * Math.sin(time * 43), size = h * (load * (0.12 + 0.14 * big) + blaze * (0.3 + 0.1 * big)) * flick;
+      c.glow(0, c.from, size, load * (0.6 + 0.4 * big) + blaze); c.glow(1, c.palmL, size, two * (load * (0.6 + 0.4 * big) + blaze));
+      host.flare.k = h * ((1.5 + 4 * big) * load + 7 * blaze); host.flare.at.copy(c.from); host.flare.color = 0x78d8ff;
+      if (load > 0.3 && !st.quick) for (let i = 0; i < 1 + 3 * big; i++) { const at = two > 0.5 && i & 1 ? c.palmL : c.from, a = Math.random() * 6.28, d = h * rnd(0.15, 0.4) * (1 + big); c.sparks.emit(c.P.copy(at).add(c.V.set(Math.cos(a), rnd(-0.5, 0.5), Math.sin(a)).multiplyScalar(d)), c.V.copy(at).sub(c.P).multiplyScalar(3), 0.3, 0.035, 1); } // energi tersedot ke telapak
       if (!c.fired && t >= T.fire && !c.held) {
         c.fired = true; const R = h * (st.quick ? 1.1 : 1.6 + 3.5 * big), hit = c.trace(c.from, c.dir, world.range(), c.to), dist = c.from.distanceTo(c.to);
-        st.bolt = { start: c.from.clone(), p: c.from.clone(), dir: c.to.clone().sub(c.from).normalize(), to: c.to.clone(), left: c.palmL.clone(), hit, sun: !hit && c.sky(c.dir), R, r: h * (0.05 + 0.1 * big), twin, speed: Math.max(320, dist / 0.6), dist, go: 0, big };
-        c.snd(big > 0.35 ? 'full' : 'tap', 0.5, (st.quick ? 1.1 : 1.5) + big); host.kick({ hz: -14 - 20 * big, sp: -1.5 - 3 * big }); world.shake((st.quick ? 0.6 : 1.2) + 2.5 * big); if (!st.quick) world.flash(0.05 + 0.08 * big);
-        for (let i = 0; i < (st.quick ? 14 : 30); i++) c.sparks.emit(c.from, c.V.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).addScaledVector(c.dir, 2.2).multiplyScalar(rnd(4, 16)), rnd(0.15, 0.4), rnd(0.03, 0.07), 1);
+        st.bolt = { to: c.to.clone(), hit, sun: !hit && c.sky(c.dir), R, r: h * (0.045 + 0.045 * big), twin, speed: Math.max(320, dist / (st.quick ? 0.25 : 0.6)), dist, age: 0, big };
+        c.snd(big > 0.35 ? 'full' : 'tap', 0.5, (st.quick ? 1.1 : 1.5) + big); host.kick({ hz: -10 - 16 * big, sp: -1 - 2 * big }); world.shake((st.quick ? 0.6 : 1.2) + 2.5 * big); if (!st.quick) world.flash(0.05 + 0.08 * big);
+        for (const at of twin ? [c.from, c.palmL] : [c.from]) for (let i = 0; i < (st.quick ? 14 : 26); i++) c.sparks.emit(at, c.V.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).addScaledVector(c.dir, 2.2).multiplyScalar(rnd(4, 16)), rnd(0.15, 0.4), rnd(0.03, 0.07), 1);
       }
       const b = st.bolt;
-      if (b) { // peluru energi melesat: ekor sinar tipis, kepala bercahaya
-        b.go += dt * b.speed; const d = Math.min(b.go, b.dist); b.p.copy(b.start).addScaledVector(b.dir, d);
-        c.A.copy(b.p).addScaledVector(b.dir, -Math.min(d, Math.max(h * 4, b.speed * 0.05))); const kk = d < b.dist ? 1 : 0;
-        c.ray(0, c.A, b.p, b.r, kk); c.glow(2, b.p, h * (0.45 + 0.6 * b.big), kk);
-        if (b.twin) { c.B.copy(b.left).lerp(b.to, d / b.dist); c.V.copy(c.B).addScaledVector(b.dir, -Math.min(d, h * 4)); c.ray(1, c.V, c.B, b.r * 0.9, kk); c.glow(3, c.B, h * (0.4 + 0.5 * b.big), kk); }
-        if (b.go >= b.dist) {
+      if (b) { // pancaran menyambung dari telapak selama menyala, lalu ekornya melesat menyusul
+        b.age += dt; const head = Math.min(1, b.age * b.speed / b.dist), tail = Math.max(0, (b.age - st.burst) * b.speed / b.dist), on = tail < 1 ? 1 : 0;
+        for (const [i, at] of b.twin ? [[0, c.from], [1, c.palmL]] : [[0, c.from]]) { c.ray(i, c.A.lerpVectors(at, b.to, Math.min(1, tail)), c.B.lerpVectors(at, b.to, head), b.r * flick, on); c.glow(2 + i, c.B, h * (0.4 + 0.5 * b.big), on); }
+        if (head >= 1 && !b.landed) {
+          b.landed = true;
           if (b.hit) { st.hitAge = 0; st.hitAt = b.to.clone(); st.hitBig = b.big; c.explosion(b.to, b.R * (b.twin ? 1.4 : 1)); if (b.big > 0.3) c.crater(b.to, b.R, b.R * 0.12); }
           else if (b.sun) world.sun.hit();
-          st.bolt = null; rays[0].visible = rays[1].visible = glows[2].visible = glows[3].visible = false;
         }
+        if (!on) { st.bolt = null; rays[0].visible = rays[1].visible = glows[2].visible = glows[3].visible = false; }
       }
       st.hitAge += dt; if (st.hitAge < 0.3) c.glow(4, st.hitAt, h * (2 + 3 * st.hitBig) * (1 - st.hitAge / 0.3), 1 - st.hitAge / 0.3); else glows[4].visible = false;
       if (!st.quick) c.fx(st.hitAge < 0.35 ? 1 - st.hitAge / 0.35 : 0, { lines: 0.2, chroma: 0.6, vignette: 0.2 });
-      if (t >= T.done && !st.bolt) { self.finish(); self.stopped(); }
+      if (st.again && t >= 0.22 && (!b || b.landed)) self.tap(); else if (t >= T.done && !st.bolt) { self.finish(); self.stopped(); }
     },
     frame(c) { // di belakang bahu: mendekat selama mengisi, FOV menyentak saat menembak
-      const { self, st } = c, k = Math.min(1, c.charge / 2), punch = c.fired ? Math.exp(-(st.age - (st.firedAt ??= st.age)) * 6) : 0;
+      const { st } = c, k = Math.min(1, c.charge / 2), punch = c.fired ? Math.exp(-(st.age - (st.firedAt ??= st.age)) * 6) : 0;
       c.aimDir(host.focus, c.dir); c.ots(0.5 + 0.7 * k - 0.4 * punch, 52 - 8 * k + 10 * punch, 'aim');
-      void self;
     }
   });
 
   // ============ 2. UNIBEAM ============
   const unibeam = make('Digit2', {
     clash: c => (!c.held || c.fired) && c.self.t > c.T.go - SOON && c.self.t < c.T.end && 'unibeam',
-    T: { ready: 1, go: 1.33, end: 2.55, done: 3.25 }, holdAt: 0.95, maxCharge: 2, air: false, // waktunya = waktu rekaman filmnya: meledak di 1,33, habis di 2,6
-    keys: c => [[0.3, OPEN], [c.T.ready, WIDE], [c.T.go, WIDE], [c.T.end, WIDE], [c.T.done, STAND]],
+    T: { ready: 1, go: 1.33, end: 2.55, done: 3.45 }, holdAt: 0.95, maxCharge: 2, air: false, // waktunya = waktu rekaman filmnya: meledak di 1,33, habis di 2,6
+    keys: c => [[0.35, UNI_LOAD], [c.T.ready, UNI_READY], [c.T.go - 0.06, UNI_READY], [c.T.go + 0.12, UNI_FIRE], [c.T.end, UNI_FIRE], [c.T.end + 0.35, UNI_SPENT], [c.T.done, STAND]],
     shake: c => c.self.t > c.T.go && c.self.t < c.T.end ? 1.2 : smoothstep(c.self.t, 0.3, c.T.ready) * (0.6 + 0.5 * c.charge),
     start: c => { c.say('Unibeam.'); c.beam = world.audio()?.unibeam(0.75) ?? null; },
     update(c, dt, time) {
@@ -200,7 +225,7 @@ export function makeIronMan(host, world, nano = null) { // nano: senjata Mark 50
       if (t < T.end) c.face(dt, t < T.go ? 12 : 4);
       const wind = smoothstep(t, 0.1, T.go), on = t >= T.go && t < T.end;
       c.aimDir(c.chest, c.dir);
-      c.glow(0, c.chest, h * (0.12 + 0.2 * wind + 0.3 * big + (on ? 0.12 : 0)) * (1 + (0.08 + 0.06 * big) * Math.sin(time * 47)), 0.5 + 0.5 * wind + 0.3 * big); c.muzzle(2, c.chest, on ? c.dir : c.V.copy(self.F), h * (0.1 + 0.06 * wind + 0.05 * big), wind);
+      c.chest.addScaledVector(self.F, -0.05 * h); c.glow(0, c.chest, h * (0.08 + 0.13 * wind + 0.2 * big + (on ? 0.1 : 0)) * (1 + (0.08 + 0.06 * big) * Math.sin(time * 47)), (0.5 + 0.5 * wind + 0.3 * big) * (1 - smoothstep(t, T.end, T.end + 0.4)));
       host.flare.k = h * (1.5 + 4 * wind + 5 * big); host.flare.at.copy(c.chest); host.flare.color = 0x9ae6ff;
       if (t < T.go && c.charge > 0) { world.shake(0.8 * big); c.fx(big * 0.6, { lines: 0.3, chroma: 0.2, vignette: 0.5 }); }
       if (t < T.go) for (let i = 0; i < 2 + 4 * big; i++) { const a = Math.random() * 6.28, d = h * rnd(0.5, 1.4) * (1 - wind * 0.5) * (1 + big); c.sparks.emit(c.P.copy(c.chest).add(c.V.set(Math.cos(a), rnd(-0.6, 0.6), Math.sin(a)).multiplyScalar(d)), c.V.copy(c.chest).sub(c.P).multiplyScalar(3.5), 0.3, 0.04, 1); } // energi tersedot ke reaktor
@@ -249,8 +274,8 @@ export function makeIronMan(host, world, nano = null) { // nano: senjata Mark 50
       m.t += dt; const u = Math.min(1, m.t / m.flight); c.P.copy(m.from).lerp(m.to, u); c.P.y += Math.sin(Math.PI * u) * m.arc; c.V.copy(c.P).sub(m.pos).normalize(); m.pos.copy(c.P);
       missile.visible = u < 1; missile.position.copy(m.pos); missile.lookAt(c.N.copy(m.pos).add(c.V)); missile.scale.setScalar(h * 0.55); missile.scale.z = h * 1.6;
       if (u < 1) { c.glow(5, c.N.copy(m.pos).addScaledVector(c.V, -h * 0.9), h * 0.9, 1); for (let i = 0; i < 3; i++) c.smoke.emit(c.N.copy(m.pos).addScaledVector(c.V, -h * rnd(0.9, 2)), c.A.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)), rnd(1.4, 2.6), rnd(0.4, 0.9) * h, 0.55, m.pos.y - 9); c.embers.emit(m.pos, c.A.copy(c.V).multiplyScalar(-20), 0.25, 0.15, 1); }
-      if (u >= 1 && !m.done) { m.done = true; glows[5].visible = false; missile.visible = false; if (m.sun) world.sun.hit(); else nukeAt(c, m.to); m.boomAge = 0; }
-      if (m.done) { m.boomAge += dt; if (m.boomAge > 2.5) c.st.flying = null; }
+      if (u >= 1 && !m.done) { m.done = true; glows[5].visible = false; missile.visible = false; if (m.sun) world.sun.hit(); else { const R = h * 26; world.nuke(m.to); /* bencana nuklir sungguhan: awan jamur, langit merah, abu, palem dan gedung roboh */ world.shake(16); world.blast?.(m.to.x, m.to.z, R * 3, 3, m.to.y); c.crater(m.to, R * 0.8, R * 0.16); world.audio()?.play('nuclear', { volume: 1.6, wet: 0.4 }); world.audio()?.play('massive', { volume: 2.2, rate: 0.6, wet: 0.5 }); world.audio()?.play('bassDrop', { volume: 3, wet: 0.4 }); } m.boomAge = 0; }
+      if (m.done) { m.boomAge += dt; if (m.boomAge > (m.sun ? 0.6 : 5)) c.st.flying = null; }
     },
     update(c, dt) {
       const { self, T, st, h } = c; self.tick(dt); const t = self.t; c.target.copy(host.target); c.face(dt, 14);
@@ -258,9 +283,9 @@ export function makeIronMan(host, world, nano = null) { // nano: senjata Mark 50
       c.palmAt('R', c.dir, c.from); const pod = c.chestAt(c.P).addScaledVector(self.L, 0.3 * h).addScaledVector(UP, 0.4 * h);
       if (!st.go) { const k = smoothstep(t, 0, T.open); c.glow(0, c.from, h * 0.12 * k, k); c.glow(1, pod, h * 0.14 * k, k); host.flare.k = h * 2 * k; host.flare.at.copy(pod); host.flare.color = 0xffb060; }
       if (!st.go && t >= T.go) {
-        st.go = true; glows[0].visible = glows[1].visible = false; host.flare.k = 0; const from = pod.clone().addScaledVector(UP, 0.25 * h), sun = c.sky(c.dir); let to;
+        st.go = true; glows[0].visible = glows[1].visible = false; host.flare.k = 0; const far = Math.min(world.mapScale(), 5), from = pod.clone().addScaledVector(UP, 0.25 * h), sun = c.sky(c.dir); let to;
         if (sun) to = from.clone().addScaledVector(c.dir, 600);
-        else { c.trace(from, c.dir, world.range(), c.to); c.V.copy(c.to).sub(host.focus).setY(0); if (c.V.lengthSq() < 1) c.V.copy(self.F); c.V.setLength(clamp(c.V.length(), host.prey ? 0 : 140, 900)); to = host.focus.clone().add(c.V); to.y = c.ground(to.x, to.z); } // cukup jauh supaya Iron Man di luar ledakan
+        else { c.trace(from, c.dir, world.range(), c.to); c.V.copy(c.to).sub(host.focus).setY(0); if (c.V.lengthSq() < 1) c.V.copy(self.F); c.V.setLength(clamp(c.V.length(), host.prey ? 0 : 140 * far, 900 * far)); to = host.focus.clone().add(c.V); to.y = c.ground(to.x, to.z); } // cukup jauh supaya Iron Man di luar ledakan
         const flight = clamp(from.distanceTo(to) / 360, 0.7, 2);
         c.st.flying = { from, to, pos: from.clone(), t: 0, flight, arc: sun ? 0 : from.distanceTo(to) * 0.12, sun, done: false };
         world.audio()?.play('missile', { volume: 2 }); self.whoosh(1.6); world.shake(3); host.kick({ hz: -16, sp: -2 });
@@ -272,7 +297,7 @@ export function makeIronMan(host, world, nano = null) { // nano: senjata Mark 50
       const { st, h, ax } = c, m = st.flying;
       if (!m) { c.aimDir(host.focus, c.dir); c.ots(0.6, 50, 'aim'); return; }
       if (!m.done) { c.look.copy(m.pos).addScaledVector(c.V.copy(m.to).sub(m.from).normalize(), 12 * h); c.eye.copy(m.pos).addScaledVector(c.V, -10 * h).addScaledVector(ax.L, -2.5 * h).addScaledVector(UP, 2 * h); c.self.shot(c.above(c.eye), c.look, 66, 'chase!'); return; }
-      if (!m.sun) { const R = h * 26; c.eye.copy(m.to).addScaledVector(ax.F, -R * 5).addScaledVector(ax.L, R * 2.2).addScaledVector(UP, R * 1.2); c.look.copy(m.to).addScaledVector(UP, R * 1.3); c.self.shot(c.above(c.eye), c.look, 58, 'boom!'); }
+      if (!m.sun) { const R = h * 26 * Math.min(world.mapScale(), 5), back = smoothstep(m.boomAge, 0, 5); c.eye.copy(m.to).addScaledVector(ax.F, -R * lerp(6, 8, back)).addScaledVector(ax.L, R * 2.2).addScaledVector(UP, R * lerp(0.7, 1.6, back)); c.look.copy(m.to).addScaledVector(UP, R * lerp(0.8, 2, back)); c.self.shot(c.above(c.eye), c.look, 60, 'boom!'); } // mundur dan mendongak mengikuti awan jamur yang tumbuh
     }
   });
 

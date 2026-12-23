@@ -22,6 +22,20 @@ const markerOf = name => {
 };
 
 const APP = 'apocalypse-agora19', load = () => import('https://esm.sh/trystero@0.21.5/torrent');
+// Trystero tidak menutup sambungan cadangan yang tidak terpakai (browser hanya mengizinkan 500: menunggu lama di room = tidak ada yang bisa masuk),
+// dan sambungan lama yang baru ketahuan putus belakangan ikut memutus pemain yang sudah masuk lagi. Keduanya ditutup di sini.
+const SPARE = 120, spare = new Set(); // yang belum tersambung, urut dari yang tertua
+const peerClass = () => class extends RTCPeerConnection {
+  constructor(config) {
+    super(config); spare.add(this); if (spare.size > SPARE) spare.values().next().value.close();
+    this.addEventListener('connectionstatechange', () => { if (this.connectionState === 'connected') spare.delete(this); });
+    this.addEventListener('datachannel', e => this.tie(e.channel));
+  }
+  tie(channel) { channel.addEventListener('close', () => this.close()); return channel; }
+  createDataChannel(...a) { return this.tie(super.createDataChannel(...a)); }
+  close() { spare.delete(this); super.close(); }
+};
+let rtc = null; const config = more => ({ appId: APP, rtcPolyfill: rtc ??= peerClass(), ...more }); // dibuat saat dipakai: browser tanpa WebRTC tetap bisa Free Play
 let closing = Promise.resolve(); // keluar room butuh waktu; masuk lagi sebelum selesai akan mendapat sambungan (dan password) lama
 const close = net => { closing = Promise.all([closing, Promise.resolve(net.leave()).catch(() => {})]); return closing; };
 
@@ -29,7 +43,7 @@ const close = net => { closing = Promise.all([closing, Promise.resolve(net.leave
 // shortcut: semua pembuka daftar dan pemilik room saling tersambung langsung; di atas kira-kira 50 orang sekaligus perlu server daftar room
 export async function openLobby({ maps, mine, onList }) {
   const { joinRoom: join } = await load(); await closing;
-  const net = join({ appId: APP }, 'lobby'), [send, onRoom] = net.makeAction('room'), rooms = new Map(); // peerId -> room
+  const net = join(config(), 'lobby'), [send, onRoom] = net.makeAction('room'), rooms = new Map(); // peerId -> room
   const list = () => onList([...rooms.values()]);
   const push = peer => { const r = mine(); if (r) Promise.resolve(send(r, peer)).catch(() => {}); };
   net.onPeerJoin(push);
@@ -44,7 +58,7 @@ export async function openLobby({ maps, mine, onList }) {
 // spawn(id): model lawan (karakter jaeger.js, skill-nya tanpa kerusakan) atau null; free(model) saat tidak dipakai lagi. onChange(): lawan masuk, keluar, ganti karakter atau peta.
 export async function joinRoom({ scene, room, password, onDenied = () => {}, ids, maps, names, local, tall, spawn, free, act = () => {}, onHit = () => {}, onFoe = () => {}, onClash = () => {}, onChange = () => {} }) {
   const { joinRoom: join, selfId } = await load(); await closing;
-  const net = join({ appId: APP, ...(password && { password }) }, room, onDenied /* password salah */), [send, onPos] = net.makeAction('pos'), [sendAct, onAct] = net.makeAction('act'), [sendHit, onHurt] = net.makeAction('hit'), [sendClash, onBout] = net.makeAction('clash'), foes = new Map(); // peerId -> { peer, state, marker, model, to }
+  const net = join(config(password && { password }), room, onDenied /* password salah */), [send, onPos] = net.makeAction('pos'), [sendAct, onAct] = net.makeAction('act'), [sendHit, onHurt] = net.makeAction('hit'), [sendClash, onBout] = net.makeAction('clash'), foes = new Map(); // peerId -> { peer, state, marker, model, to }
   let gone = false;
   const strip = f => { if (f.marker) { scene.remove(f.marker); f.marker = null; } if (f.model) { free(f.model); f.model = null; } f.shown = null; };
   const dress = f => { // tampilkan karakter yang sedang dipakai lawan, hanya kalau petanya sama

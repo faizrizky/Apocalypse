@@ -10,7 +10,7 @@ const { smoothstep, clamp, lerp } = THREE.MathUtils, rnd = THREE.MathUtils.randF
 const LEGS = { R: { a: [12, ANKLE, -8], kn: 0.38, ty: 0.45 }, L: { a: [12, ANKLE, 9], kn: 0.38, ty: 0.3 } };
 const WIND = pose({ hy: -3, bp: -0.05, sp: -0.12, np: -0.05, cu: 0.1, u: [0.62, -0.78, -0.05], f: [0.42, -0.62, 0.66], curl: 1.2, hp: 0.5, ...LEGS }); // lengan dibuka rendah sebelum diayun ke depan
 const AIM = pose({ hy: -4.5, hz: -1, bp: 0.1, sp: 0.06, np: -0.1, curl: 1.3, hp: 0.7, ...LEGS, R: { ...LEGS.R, u: [0.3, -0.25, 0.9], f: [0.05, 0, 1] }, L: { ...LEGS.L, u: [0.3, -0.25, 0.9], f: [0.05, 0, 1] } });
-const T = { arms: 0.5, show: 1.35, go: 1.9, end: 3.15, close: 3.8, done: 5.1 }, SOUND = T.go - 1.33; // rekaman unibeam meledak di detik 1,33
+const T = { arms: 0.5, show: 1.35, go: 1.9, hit: 2.4, end: 3.15, close: 4.65, done: 5.95 }, SOUND = T.go - 1.33; // rekaman unibeam meledak di detik 1,33
 // di = jarak ke samping, up, back (tinggi badan) · size · on, off = detik mulai membuka dan menutup (bilah dalam dulu, seperti di filmnya)
 const SLOTS = [1, -1].flatMap(side => [{ side, di: 0.44, up: 0.03, back: 0.22, size: 1.35, on: 0.5, off: 0 }, { side, di: 0.68, up: 0, back: 0.32, size: 1.1, on: 0.66, off: 0.35 }]);
 
@@ -42,7 +42,24 @@ export function nanoCannon(nano, host, world) {
     return { side, o, skin, jaw, leaves, tip: v() };
   });
   const A = v(), B = v(), C = v(), home = v(), slot = v(), mid = v(), meet = v(), lead = v(), R = v();
-  const stopped = () => { for (const b of blades) b.o.visible = false; for (const a of arms) { a.o.visible = a.jaw.visible = false; rig[a.side].wrist.scale.setScalar(1); } };
+  // penutup: kubah energi, tiang cahaya, gumpalan api bertingkat, cincin kejut, dinding debu
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ uniforms: { k: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    vertexShader: 'varying vec3 n, e; void main(){ vec4 w = modelMatrix * vec4(position, 1.); n = normalize(mat3(modelMatrix) * normal); e = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: 'uniform float k; varying vec3 n, e; void main(){ float rim = pow(1. - abs(dot(normalize(n), normalize(e))), 3.); gl_FragColor = vec4((vec3(.5, 1.7, 3.2) * rim + vec3(.05, .16, .3)) * k, 1.); }' }));
+  dome.visible = dome.castShadow = false; dome.frustumCulled = false; dome.layers.set(1); scene.add(dome);
+  const nova = (c, at, r, big) => {
+    const { h } = c; world.weapons.explode(P.copy(at), 4); world.blast?.(at.x, at.z, h * 11 * (1 + 0.8 * big), 2 + big, at.y); world.flash(0.75); world.shake(14 + 4 * big); c.crater(at, r * 0.7, r * 0.14);
+    world.audio()?.play('massive', { volume: 1.8, rate: 0.75, wet: 0.4 }); world.audio()?.play('bassDrop', { volume: 2.2, wet: 0.3 });
+    for (let i = 0; i < 3; i++) setTimeout(() => c.ring(at, r * (1.6 + i * 0.9)), i * 130);
+    c.ball(P.set(at.x, at.y + r * 0.1, at.z), r * 0.62, 0, 1.7);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + rnd(-0.3, 0.3); c.ball(P.set(at.x + Math.cos(a) * r * 0.6, at.y, at.z + Math.sin(a) * r * 0.6), r * rnd(0.26, 0.42), 0.05 + i * 0.035, 1.5); } // melebar
+    for (let i = 1; i <= 7; i++) c.ball(P.set(at.x + rnd(-1, 1) * r * 0.16, at.y + r * 0.3 * i, at.z + rnd(-1, 1) * r * 0.16), r * (0.5 - 0.03 * i), 0.1 + i * 0.075, 1.5 + 0.12 * i); // menjulang
+    for (let i = 0; i < 150; i++) { const a = Math.random() * 6.28, y = Math.random(), s = rnd(0.1, 0.3) * r * (1.4 - y); c.smoke.emit(P.set(at.x + Math.cos(a) * s, at.y + y * r * 1.6, at.z + Math.sin(a) * s), c.V.set(Math.cos(a) * s * 0.7, r * rnd(0.3, 0.9), Math.sin(a) * s * 0.7), rnd(3, 6), rnd(0.1, 0.2) * r, 0.55, at.y); } // asap menggulung menggantikan apinya
+    for (let i = 0; i < 420; i++) { const a = Math.random() * 6.28, s = rnd(0.2, 1.1) * r * 1.6; c.embers.emit(P.set(at.x, at.y + 0.5, at.z), c.V.set(Math.cos(a) * s, rnd(0.5, 2.2) * r, Math.sin(a) * s), rnd(1, 2.8), rnd(0.12, 0.42), 1); }
+    for (let i = 0; i < 160; i++) { const a = Math.random() * 6.28, s = rnd(0.7, 1.2) * r * 2; world.dust.emit(P.set(at.x + Math.cos(a) * r * 0.4, at.y + 0.5, at.z + Math.sin(a) * r * 0.4), c.V.set(Math.cos(a) * s, rnd(1, 8), Math.sin(a) * s), rnd(1.6, 3.2), rnd(2.5, 6), 0.5, at.y); }
+  };
+  const P = v();
+  const stopped = () => { dome.visible = false; for (const b of blades) b.o.visible = false; for (const a of arms) { a.o.visible = a.jaw.visible = false; rig[a.side].wrist.scale.setScalar(1); } };
 
   const show = (c, dt, time, power) => { // power: nyala sel cahaya
     const { self, h, chest, dir } = c, t = self.t, F = self.F, L = self.L; R.crossVectors(UP, dir).normalize();
@@ -69,9 +86,6 @@ export function nanoCannon(nano, host, world) {
     });
   };
 
-  const level = (c, side) => { // lengan lurus ke bidikan dari letak bahu yang sebenarnya: badannya merendah, bahu berdiri di handTo membuat tangan naik ke atas kepala
-    c.handTo(side, c.dir); rig[side].up.getWorldPosition(A); host.root.worldToLocal(A); const s = rig.shoulder; c.reach[side].add(A.sub(B.set(side === 'R' ? s.x : -s.x, s.y, s.z)));
-  };
   return {
     T, holdAt: T.go - 0.38, maxCharge: 2, air: false, stopped,
     clash: c => (!c.held || c.fired) && c.self.t > T.go - SOON && c.self.t < T.end && 'nano',
@@ -84,9 +98,9 @@ export function nanoCannon(nano, host, world) {
       if (!st.sung && t >= SOUND) { st.sung = true; c.beam = world.audio()?.unibeam(0.8) ?? null; }
       if (c.held && c.charge > 0 && !st.hold) { st.hold = true; c.beam?.stop(0.25); c.beam = world.audio()?.unibeamHold(0.75) ?? null; }
       if (!c.held && st.hold) { st.hold = false; c.beam?.stop(0.12); c.beam = world.audio()?.unibeam(0.8 + 0.15 * big, 1, t - SOUND) ?? null; }
-      c.chestAt(chest); if (t < T.show + 0.1 && !host.prey && !world.free) c.target.copy(host.focus).addScaledVector(c.ax.F, 150); else c.target.copy(host.target); // selama kamera dari depan (dan beberapa frame sesudah dipotong) bidikan kursor tidak berlaku
+      c.chestAt(chest); if (t < T.show + 0.1 && !host.prey && !world.free) c.target.copy(host.focus).addScaledVector(c.ax.F, 150); else if (t < T.hit || !st.hit || host.prey) c.target.copy(host.target); /* sesudahnya kamera di samping sasaran: bidikan terkunci di titik terakhir */ // selama kamera dari depan (dan beberapa frame sesudah dipotong) bidikan kursor tidak berlaku
       if (t < T.end) { c.face(dt, t < T.go ? 12 : 4); c.V.copy(c.target).sub(chest); if (c.V.lengthSq() < 4) c.V.copy(self.F); c.V.normalize(); if (st.aimed) dir.lerp(c.V, 1 - Math.exp(-14 * dt)).normalize(); else dir.copy(c.V); st.aimed = true; }
-      if (t < T.close) { level(c, 'R'); level(c, 'L'); }
+      if (t < T.close) { c.handTo('R', dir); c.handTo('L', dir); }
       const wind = smoothstep(t, T.show - 0.3, T.go), cool = 1 - smoothstep(t, T.end, T.end + 0.35), power = (0.25 + 1.6 * wind + 1.5 * big * wind + (on ? 3 : 0)) * cool; self.shove = on ? Math.exp(-(t - T.go) * 4) : 0;
       show(c, dt, time, power);
       arms.forEach((a, i) => c.glow(4 + i, a.tip, h * (0.1 + 0.16 * wind + 0.12 * big + (on ? 0.12 : 0)) * (1 + 0.08 * Math.sin(time * 47 + i)), wind * cool)); c.muzzle(0, arms[0].tip, dir, h * 0.06, wind * cool); c.muzzle(1, arms[1].tip, dir, h * 0.06, wind * cool);
@@ -95,7 +109,7 @@ export function nanoCannon(nano, host, world) {
       if (t < T.go && c.charge > 0) { world.shake(0.8 * big); c.fx(big * 0.6, { lines: 0.3, chroma: 0.2, vignette: 0.5 }); }
       if (!st.go && t >= T.go) { st.go = true; st.firedAt = st.age; c.fired = true; world.audio()?.dim(0.1); c.snd('full', 0, 0.9); world.flash(0.18 + 0.15 * big); world.shake(6 + 4 * big); host.kick({ hz: -45 - 20 * big, sp: -5 }); st.due = st.puff = st.skyFor = 0; }
       if (on) {
-        const hit = c.trace(chest, dir, world.range(), c.to), grow = smoothstep(t, T.go, T.go + 0.12), r = h * (0.32 + 0.04 * Math.sin(time * 60)) * (1 + 0.9 * big) * grow;
+        const hit = c.trace(chest, dir, world.range(), c.to), grow = smoothstep(t, T.go, T.go + 0.12), r = h * (0.4 + 0.05 * Math.sin(time * 60)) * (1 + 0.9 * big) * grow;
         meet.copy(chest).addScaledVector(dir, Math.min(1.5 * h, chest.distanceTo(c.to) * 0.6)); // semua sinar bertemu di sini, lalu jadi satu
         c.ray(0, meet, c.to, r, 1); c.ray(1, meet, c.to, r * 2.2, 0.28); arms.forEach((a, i) => c.ray(2 + i, a.tip, meet, h * 0.05 * grow, 1)); blades.forEach((b, i) => c.ray(4 + i, b.o.position, meet, h * 0.04 * grow, 0.75));
         c.glow(6, meet, h * (0.55 + 0.4 * big) * grow, 0.8); c.helix(meet, c.to, r * 1.6, grow, time); st.hit = hit; st.at = (st.at ?? v()).copy(c.to); st.due -= dt; st.puff -= dt;
@@ -106,15 +120,23 @@ export function nanoCannon(nano, host, world) {
           if (st.due <= 0) { st.due = 0.2; c.explosion(c.to, h * 2.8 * (1 + 0.7 * big), 0.9 + 0.6 * big); world.beam?.(host.x, host.z, c.to.x, c.to.z, h * 1.4 * (1 + 0.6 * big), 0.55 + 0.3 * big, host.focus.y, c.to.y); if (!st.scar) { st.scar = true; c.crater(c.to, h * 2, h * 0.5); } }
         } else c.glow(7, c.to, 0, 0);
         world.shake(1.9); c.fx(0.8, { lines: 0.4, chroma: 0.5, vignette: 0.3 });
-      } else if (t >= T.end && !st.cut) { st.cut = true; world.audio()?.dim(0.4); c.dark(); c.fx(0); if (st.hit) c.explosion(st.at, h * 7.5 * (1 + 0.8 * big), 2 + big); }
+      } else if (t >= T.end && !st.cut) { st.cut = true; world.audio()?.dim(0.4); c.dark(); c.fx(0); if (st.hit) nova(c, st.at, h * 15 * (1 + 0.5 * big), big); }
+      if (st.cut && st.hit) { // sisa cahaya penutup
+        const a = t - T.end, r = h * 15 * (1 + 0.5 * big), pillar = Math.exp(-a * 2.6) * smoothstep(a, 0, 0.05); dome.visible = a < 1.1; dome.position.copy(st.at); dome.scale.setScalar(r * 2.6 * (1 - Math.exp(-a * 3.2)) + 0.1); dome.material.uniforms.k.value = 1.6 * (1 - smoothstep(a, 0.15, 1.1));
+        A.copy(st.at).addScaledVector(UP, r * 9); c.ray(0, st.at, A, r * 0.16 * (0.3 + pillar), pillar); c.ray(1, st.at, A, r * 0.42 * (0.3 + pillar), pillar * 0.35);
+        c.glow(7, B.copy(st.at).addScaledVector(UP, r * 0.25), r * (2.2 + a), Math.exp(-a * 3)); if (a < 1.4) { host.flare.at.copy(B); host.flare.k = h * 60 * Math.exp(-a * 2.2); }
+      }
       if (t >= T.done) { self.finish(); self.stopped(); }
     },
     frame(c) { // dari depan saat senjata membuka dan menutup; dari belakang bahu saat membidik; ke ledakannya sebentar (semua potong langsung)
       const { self, st, h, ax } = c, t = self.t; c.chestAt(c.chest);
       const front = (dist, side, up, fov, id) => { c.eye.copy(c.chest).addScaledVector(self.F, dist * h).addScaledVector(self.L, side * h).addScaledVector(UP, up * h); c.look.copy(c.chest).addScaledVector(UP, -0.08 * h); self.shot(c.above(c.eye, 0.3), c.look, fov, id); };
       if (t < T.show) front(lerp(2.5, 2.25, t / T.show), 0.75, 0.05, 48, 'open!');
-      else if (t < T.end) { const k = smoothstep(t, T.show, T.go), punch = st.go ? Math.exp(-(st.age - st.firedAt) * 5) : 0; c.ots(0.3 * k + (st.go ? 0 : 0.2 * c.charge) - 0.6 * punch - 0.5, 56 - 3 * k + 14 * punch, 'aim!'); }
-      else if (st.at && st.hit && t < T.close - 0.1) { c.eye.copy(st.at).addScaledVector(ax.F, -16 * h).addScaledVector(ax.L, 9 * h).addScaledVector(UP, 4.5 * h); c.look.copy(st.at).addScaledVector(UP, 2 * h); self.shot(c.above(c.eye), c.look, 58, 'hit!'); }
+      else if (t < T.end && !(st.hit && t > T.hit)) { // menyerong di atas bahu: dari tepat di belakang, sinarnya tertutup badan
+        const k = smoothstep(t, T.show, T.go), punch = st.go ? Math.exp(-(st.age - st.firedAt) * 5) : 0, back = 4.1 - 0.3 * k - (st.go ? 0 : 0.2 * c.charge) + 0.6 * punch;
+        c.eye.copy(c.chest).addScaledVector(ax.F, -back * h).addScaledVector(ax.L, -1.7 * h).addScaledVector(UP, 0.95 * h); c.look.copy(c.chest).addScaledVector(ax.F, 12 * h).addScaledVector(ax.L, 0.5 * h).addScaledVector(UP, -0.4 * h); self.shot(c.above(c.eye, 0.3), c.look, 56 - 3 * k + 14 * punch, 'aim!');
+      } else if (st.at && st.hit && t < T.end) { c.eye.copy(st.at).addScaledVector(ax.F, -9 * h).addScaledVector(ax.L, 13 * h).addScaledVector(UP, 4 * h); c.look.copy(st.at).addScaledVector(ax.F, -3 * h).addScaledVector(UP, 1.5 * h); self.shot(c.above(c.eye), c.look, 60, 'pour!'); } // sinar menghunjam sasaran, dilihat dari samping
+      else if (st.at && st.hit && t < T.close - 0.05) { const r = h * 15 * (1 + 0.25 * c.charge), k = smoothstep(t, T.end, T.close); c.eye.copy(st.at).addScaledVector(ax.F, -r * lerp(3, 4.2, k)).addScaledVector(ax.L, r * 1.6).addScaledVector(UP, r * lerp(0.6, 1.1, k)); c.look.copy(st.at).addScaledVector(UP, r * lerp(0.6, 1.1, k)); self.shot(c.above(c.eye), c.look, 60, 'hit!'); }
       else if (t < T.done - 0.12) front(1.9, 0.35, 0.02, 50, 'close!');
     }
   };

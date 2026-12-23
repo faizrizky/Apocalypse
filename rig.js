@@ -241,6 +241,7 @@ export function makeRig(model, names) {
       turn(A.clav, qS);
       ua.set(g('ux' + s) * A.sign, g('uy' + s), g('uz' + s)).normalize();
       fa.set(g('fx' + s) * A.sign, g('fy' + s), g('fz' + s)).normalize();
+      if (rig.splay) { const k = A.sign * rig.splay * smoothstep(-ua.y, 0.6, 0.95); ua.x += k; fa.x += k; ua.normalize(); fa.normalize(); } // lengan yang tergantung direnggangkan: pinggul dan paha model ini lebih lebar dari acuan posenya
       if (stoop || roll) for (const w of [ua, fa]) w.applyAxisAngle(KNEE, stoop).applyAxisAngle(FWD, -roll).applyQuaternion(bodyInv); // arah lengan tetap terhadap badan, bukan terhadap punggung yang ditegakkan
       if (aimK > 0.001) {
         q4.copy(rig.chest).invert();
@@ -287,6 +288,11 @@ export function makeRig(model, names) {
         } else { v3.copy(want.f).applyQuaternion(rootQ).normalize(); v4.copy(want.n).applyQuaternion(rootQ).normalize(); }
         orient(q4, v1, v2, v3, v4);
         q4.multiply(Wc); q3.copy(Wc).slerp(q4, k);
+        if (reach?.roll) { // puntiran tangan dibagi ke lengan bawah, seperti lengan sungguhan: kalau semuanya di pergelangan, pergelangannya terlihat terjepit
+          A.fore.getWorldPosition(v5); v5.subVectors(A.wrist.getWorldPosition(v3), v5).normalize(); q4.copy(q3).multiply(q2.copy(Wc).invert()); if (q4.w < 0) q4.set(-q4.x, -q4.y, -q4.z, -q4.w);
+          q4.setFromAxisAngle(v5, reach.roll * 2 * Math.atan2(v5.x * q4.x + v5.y * q4.y + v5.z * q4.z, q4.w)).multiply(A.fore.getWorldQuaternion(q2));
+          A.fore.quaternion.copy(A.fore.parent.getWorldQuaternion(q2).invert().multiply(q4));
+        }
         A.wrist.quaternion.copy(A.fore.getWorldQuaternion(q4).invert().multiply(q3));
       }
       if (A.curl) for (const b of A.fingers) { const c = g('curl' + s) + ((/Index|Middle/.test(b.name) ? 0 : 1.4) - g('curl' + s)) * rig.seal; turn(b, q4.setFromAxisAngle(A.curl.axis, c - A.curl.bend.get(b))); }

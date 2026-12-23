@@ -192,6 +192,7 @@ export function base(host, world, key, done) {
     if (air) { for (const i of LEGS) tmp[i] = AIR_LEGS[i]; tmp[C.air] = 1; tmp[C.hy] *= 0.2; }
     return tmp;
   };
+  self.resume = () => { self.t = 0; start.set(tmp); }; // jurus diulang tanpa jeda: gerakannya melanjutkan pose terakhir, bukan dari pose berdiri
   self.frameOf = () => {
     self.F.set(Math.sin(host.heading), 0, Math.cos(host.heading)); self.L.set(self.F.z, 0, -self.F.x);
     host.root.getWorldPosition(self.feet); host.rig.palm(host.rig.R, self.palm);
