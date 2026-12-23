@@ -217,6 +217,7 @@ export function makeDirector(host, world) {
   const polar = (p, out) => { const x = p.x - host.focus.x, z = p.z - host.focus.z; return out.set(Math.atan2(x, z), Math.hypot(x, z), p.y - host.focus.y); };
   let id = null, was = null, age = 9, length = 1, fov = 60, offFov = 0;
   return {
+    get id() { return was; }, // gambar yang sedang tampil, null = kamera permainan
     shot(name, at) { id = name; look.copy(at); },
     frame(dt) { // setelah kamera permainan dan kamera skill dipasang
       if (id === null) look.copy(camera.getWorldDirection(V)).multiplyScalar(camera.position.distanceTo(host.focus)).add(camera.position);

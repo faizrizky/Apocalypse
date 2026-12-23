@@ -166,6 +166,10 @@
   #aim { position: fixed; z-index: 1; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 4px #000; pointer-events: none; }
   #aim::after { content: ''; position: absolute; left: 15px; top: 15px; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
   #percent { position: fixed; z-index: 1; left: 0; right: 0; bottom: 16%; text-align: center; font-size: 44px; font-weight: 700; font-style: italic; color: #dff3ff; text-shadow: 0 0 14px #2f8cff, 0 0 3px #000; pointer-events: none; }
+  /* kamera jurus: UI menghilang supaya sinematik. aiming = pemain sedang membidik, jadi bidikan dan tombol sentuh tetap ada. Tombol sentuh hanya transparan: jari yang menahan jurus tidak terputus */
+  #back, #mute, #disasters, #menu, #aim, #extra, #vs .side, #vs .score, #vs .arrow { transition: opacity .35s; }
+  body.cine :is(#back, #mute, #disasters, #menu, #skills, #charge, #vs .side, #vs .score, #vs .arrow, #vs .hits), body.cine:not(.aiming) #aim { opacity: 0; pointer-events: none; transition: opacity .35s; }
+  body.cine:not(.aiming) :is(.pad, #extra) { opacity: 0; }
   #aim.hot { border-color: #ff3b2f; transform: scale(0.8); }
   #touch, #menu { display: none; }
   /* kontroler sentuh: muncul otomatis di HP/tablet. Sedikit kontrol, transparan, dan menu dilipat supaya layar tetap lega */
@@ -1121,6 +1125,15 @@ for (const t of selectEl.querySelectorAll('nav button')) t.addEventListener('cli
 });
 // menu skill: selalu tampil selama memakai karakter, redup; menyala saat Ctrl ditahan, lalu tekan angkanya
 const skillsEl = document.getElementById('skills');
+// UI disembunyikan selama kamera jurus tampil, dan muncul lagi saat jurus selesai atau kamera sudah 1 detik kembali ke pemain (jeda supaya tidak berkedip di antara dua gambar). Adu jurus punya layarnya sendiri
+let cine = false, filmed = -9;
+const film = moved => {
+  const skill = jaeger?.active ? jaeger.skill : null, id = skill ? jaeger.director?.id ?? null : null;
+  if (skill && (id !== null || (skill.busy && moved))) filmed = time;
+  cine = !!skill && !bout && (id !== null || (!!skill.busy && time >= filmed && time - filmed < 1));
+  document.body.classList.toggle('cine', cine);
+  document.body.classList.toggle('aiming', cine && (id?.endsWith('aim!') || (id === null && !skill.active?.setForm)));
+};
 let ctrlHeld = false, skillsHtml = '';
 const drawSkills = () => {
   const on = !!jaeger?.active && selectEl.hidden, ready = on && !jaeger.skill?.busy && (jaeger.mode === 'stand' || jaeger.mode === 'fly');
@@ -1552,7 +1565,7 @@ renderer.setAnimationLoop(() => {
   }
   if (!(piloting && fpv)) planet.frame(camera, jag ? jagSubject : truck, calm); // adegan planet mengambil alih kamera
   if (!(piloting && fpv)) abhaya.frame(camera, jag ? jagSubject : truck);       // dan adegan Abhaya Mudra
-  if (jag) { jaeger.skill?.frame(camera, dt); jaeger.director?.frame(dt); clashScene.frame(); }                                       // skill karakter (Kamehameha) paling akhir
+  if (jag) { W.copy(camera.position); jaeger.skill?.frame(camera, dt); const moved = W.distanceTo(camera.position) > 1; jaeger.director?.frame(dt); film(moved); clashScene.frame(); } else film(false);                                       // skill karakter (Kamehameha) paling akhir
   // awan setinggi ini tidak muat: sudut pandang melebar dan menengadah, arah kiri-kanan tetap milik pemain
   wide += ((nuke.active && nuke.age < 16 ? 1 : 0) - wide) * (1 - Math.exp(-1.2 * dt));
   nova += ((star.age !== null && star.age < 12 ? 1 : 0) - nova) * (1 - Math.exp(-1.5 * dt));
