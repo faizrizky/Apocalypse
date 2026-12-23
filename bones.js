@@ -17,7 +17,7 @@ export const PROFILES = {
     spine: ['Spine', 'Spine1', 'Spine2'], neck: ['Neck', 'Head'],
     clavicle: side('RightShoulder', 'LeftShoulder'), upperArm: side('RightArm', 'LeftArm'), forearm: side('RightForeArm', 'LeftForeArm'), hand: side('RightHand', 'LeftHand'),
     thigh: side('RightUpLeg', 'LeftUpLeg'), calf: side('RightLeg', 'LeftLeg'), ankle: side('RightFoot', 'LeftFoot'), sole: side('RightToeBase', 'LeftToeBase'),
-    finger: /Hand(Index|Middle|Ring|Pinky)/, notFinger: /4(_\d+)?$|_End/, thumb: /HandThumb1/
+    finger: /Hand(Index|Middle|Ring|Pinky)/, notFinger: /[a-z]4(_\d+)?$|_End/, thumb: /HandThumb1/, fold: /HandThumb[123](_\d+)?$/
   },
   hik: { // nama Mixamo/HumanIK tanpa awalan "mixamorig" (Naruto); nama diakhiri _<nomor>
     match: /(^| )Hips_\d+.*LeftUpLeg_\d+/,

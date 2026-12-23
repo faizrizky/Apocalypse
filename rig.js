@@ -77,6 +77,13 @@ export const VALVE = PROFILES.valve;
 // nama terpendek yang memuat kunci: 'LeftArm' memilih LeftArm_09, bukan LeftArmBend1 atau LeftArm_09_scaleCompensation
 export const shortest = (bones, key) => bones.filter(b => b.name.includes(key)).sort((a, b) => a.name.length - b.name.length)[0];
 
+const THUMB = [[1.1, 0.25], [0.3, 0.4], [0.2, 0.5]]; // lipatan tiap ruas ibu jari [ke telapak, menyilang jari] saat mengepal penuh
+
+// tangan mencakar (reach.claw): pangkal jari terbuka, ruas tengah dan ujung menekuk; SPLAY = jari merenggang
+// kepalan rapat (reach.fist): tekukan tiap ruas jari, lalu ibu jari [ke telapak, menyilang, memutar]
+export const FIST = { bend: [2.1, 1.9, 1.1], thumb: [[0.9, 0.2, 0.6], [1, 0, 0.2], [1, 0, 0]] };
+const CLAW = [0.02, 0.72, 0.6], SPLAY = { Index: -0.26, Middle: -0.06, Ring: 0.14, Pinky: 0.36 }, joint = b => /(Index|Middle|Ring|Pinky)(\d)/.exec(b.name) ?? [];
+
 export function makeRig(model, names) {
   model.updateMatrixWorld(true);
   let skinned; model.traverse(o => { if (o.isSkinnedMesh && (!skinned || o.skeleton.bones.length > skinned.skeleton.bones.length)) skinned = o; }); // rangka utama = yang tulangnya paling banyak
@@ -93,7 +100,7 @@ export function makeRig(model, names) {
   const side = s => {
     const clav = find(names.clavicle(s)), up = find(names.upperArm(s)), fore = find(names.forearm(s)), wrist = find(names.hand(s)), thigh = find(names.thigh(s)), calf = find(names.calf(s)), ankle = find(names.ankle(s)), sole = find(names.sole(s));
     const fingers = [], palms = [...fore.children].filter(b => b.isBone);
-    let thumb = null;
+    let thumb = null; const thumbs = names.fold ? bones.filter(b => names.fold.test(b.name) && fore.getObjectById(b.id)).sort((a, b) => a.name < b.name ? -1 : 1) : []; // ruas ibu jari yang dilipat saat mengepal
     fore.traverse(b => { if (b.isBone && names.finger.test(b.name) && !names.notFinger?.test(b.name)) fingers.push(b); if (!thumb && b.isBone && names.thumb?.test(b.name)) thumb = b; });
     // arah telapak saat istirahat: jari (pergelangan -> rata-rata jari) dan normal telapak (sisi dalam), dari posisi ibu jari
     let palmF = null, palmN = null;
@@ -102,9 +109,12 @@ export function makeRig(model, names) {
       const t = data.get(thumb).at.clone().sub(data.get(wrist).at); t.addScaledVector(palmF, -t.dot(palmF)).normalize();
       palmN = t.cross(palmF).multiplyScalar(s === 'R' ? 1 : -1).normalize();
     }
+    // sumbu tekuk jari = deretan buku jari (kelingking -> telunjuk), bukan dari ibu jari: normal telapak di atas bisa miring puluhan derajat
+    const knuckle = f => fingers.find(b => joint(b)[1] === f && joint(b)[2] === '1'), first = knuckle('Index'), last = knuckle('Pinky'), flex = palmN && first && last ? data.get(first).at.clone().sub(data.get(last).at) : null;
+    if (flex) { flex.addScaledVector(palmF, -flex.dot(palmF)).normalize(); if (flex.dot(palmF.clone().cross(palmN)) < 0) flex.negate(); }
     const a = data.get(up).at, b = data.get(fore).at, c = data.get(wrist).at, h = data.get(thigh).at, k = data.get(calf).at, f = data.get(ankle).at;
     return {
-      palmF, palmN, sign: s === 'R' ? -1 : 1, lift: names.hip ? 0 : f.y - ANKLE * u, clav, up, fore, wrist, palms, fingers, thigh, calf, ankle, sole,
+      palmF, palmN, flex, sign: s === 'R' ? -1 : 1, lift: names.hip ? 0 : f.y - ANKLE * u, clav, up, fore, wrist, palms, fingers, thumbs, thigh, calf, ankle, sole,
       uDir: b.clone().sub(a).normalize(), fDir: c.clone().sub(b).normalize(), uLen: a.distanceTo(b), fLen: b.distanceTo(c),
       tDir: k.clone().sub(h).normalize(), cDir: f.clone().sub(k).normalize(), tLen: h.distanceTo(k), cLen: k.distanceTo(f), hip: h.clone().sub(new THREE.Vector3(0, hipY, 0))
     };
@@ -250,7 +260,7 @@ export function makeRig(model, names) {
         t.sub(hip).applyQuaternion(inv).divideScalar(scale).applyQuaternion(q4.copy(rig.chest).invert());
         pole.set(A.sign * (reach.pole?.[0] ?? 0.6), reach.pole?.[1] ?? -1, reach.pole?.[2] ?? -0.2).applyQuaternion(q4);
         twoBone(v4.set(0, 0, 0), t, A.uLen, A.fLen, pole, ik1, ik2);
-        ua.lerp(ik1, reach.k).normalize(); fa.lerp(ik2, reach.k).normalize();
+        const k = reach.k * (reach.arm ?? 1); ua.lerp(ik1, k).normalize(); fa.lerp(ik2, k).normalize();
       }
       armDirs(A, ua, fa);
       q4.setFromEuler(e.set(0, 0, A.sign * g('hp' + s)));
@@ -274,7 +284,11 @@ export function makeRig(model, names) {
         A.wrist.quaternion.copy(A.fore.getWorldQuaternion(q4).invert().multiply(q3));
       }
       if (A.curl) for (const b of A.fingers) { const c = g('curl' + s) + ((/Index|Middle/.test(b.name) ? 0 : 1.4) - g('curl' + s)) * rig.seal; turn(b, q4.setFromAxisAngle(A.curl.axis, c - A.curl.bend.get(b))); }
-      else { q4.setFromEuler(e.set(0, 0, -A.sign * g('curl' + s))); for (const b of A.fingers) turn(b, q4); }
+      else {
+        const claw = reach?.claw ?? 0, fist = smoothstep(g('curl' + s), 0.7, 1.3), tight = A.flex ? (reach?.fist ?? 0) * fist * (1 - claw) : 0;
+        for (const b of A.fingers) { const [, f, n] = claw > 0.001 ? joint(b) : [], c = g('curl' + s); turn(b, q4.setFromEuler(e.set(0, f && n === '1' ? A.sign * SPLAY[f] * claw : 0, -A.sign * (f ? c + (CLAW[n - 1] - c) * claw : c)))); if (tight > 0.001 && joint(b)[2]) turn(b, q4.slerp(q3.setFromAxisAngle(A.flex, FIST.bend[joint(b)[2] - 1] * g('curl' + s) / 1.4), tight)); }
+        A.thumbs.forEach((b, i) => { const [x, y, z] = FIST.thumb[i], k = fist * (1 - claw), m = (i, to) => (THUMB[i[0]][i[1]] + (to - THUMB[i[0]][i[1]]) * tight) * k; turn(b, q4.setFromEuler(e.set(m([i, 0], x), m([i, 1], y) * A.sign, z * A.sign * tight * k, 'YXZ'))); });
+      }
 
       // kaki: sasaran pergelangan di kerangka tanah, di udara ikut kerangka badan
       foot.set(g('ax' + s) * A.sign * u, g('ay' + s) * u + A.lift, g('az' + s) * u * LK);

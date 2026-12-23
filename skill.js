@@ -35,8 +35,13 @@ import { cast, damageOf } from './pvp.js';
 // Mana: tiap skill memotong mana saat mulai, charge.js mengisinya. Kembali normal dari mode berubah (Super Saiyan, All Father, Biju) gratis.
 export const FULL = 1000, FILL = 7; // mana penuh · detik dari 0 sampai penuh
 export const refill = (mana, dt) => Math.min(FULL, mana + dt * FULL / FILL);
+// puncak charge (Goku): sekali per charge, saat mana penuh. Jeda awal supaya kuda-kuda mengisi sempat terlihat kalau mana sudah penuh
+export const PEAK = { after: 1.2 }; // detik
+export const peakStart = (t, mana, at) => at < 0 && t >= PEAK.after && mana >= FULL ? t : at;
 const COST = { Digit1: 150, Digit2: 250, Digit3: 300, Digit4: 400, Mjolnir: 50, MjolnirStorm: 100, Dash: 100 };
-export const price = skill => skill.gold || skill.blue ? 0 : COST[skill.key.code] ?? 0;
+export const worn = s => !!(s.gold || s.blue || s.ultra); // wujud yang sedang dipakai
+export const formOf = skill => 1 + (skill?.list ?? []).filter(s => s.setForm).findIndex(worn); // 0 = biasa, 1 = wujud pertama karakter (Super Saiyan Blue, All Father, Biju), 2 = kedua (Ultra Instinct)
+export const price = skill => worn(skill) ? 0 : COST[skill.key.code] ?? 0;
 // tekan skill dengan membayar: mana kurang = tidak jalan (false); dibayar hanya kalau skill benar-benar mulai
 export function pay(host, skill, code) {
   const cost = price(skill), idle = skill.phase === 'idle';

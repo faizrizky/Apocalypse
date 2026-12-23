@@ -2,6 +2,7 @@
 // Yang dikirim: karakter, peta, posisi, arah, gerakan, mana, darah, bidikan, tombol jurus, dan pukulan yang kena (aturannya di pvp.js).
 import * as THREE from 'three';
 import { openKeys, readAct, readRoom, readState } from './netstate.js';
+import { formOf, worn } from './skill.js';
 import { readClash, readHit } from './pvp.js';
 
 const RATE = 10, SILENT = 6000; // kirim 10 kali per detik, posisi di sisi penerima dihaluskan · ms tanpa kabar sebelum lawan dianggap keluar
@@ -92,15 +93,15 @@ export async function joinRoom({ scene, room, password, onDenied = () => {}, ids
         dress(f); if (!f.shown) continue;
         const s = f.state, m = f.model;
         if (!m) { f.marker.position.lerp(f.to, k); f.marker.rotation.y = s.heading; continue; }
-        m.target.set(s.tx, s.ty, s.tz); m.prey = s.lock; m.dashing = s.dash; m.strain = s.strain;
+        m.target.set(s.tx, s.ty, s.tz); m.energy = s.energy /* puncak charge lawan mengikuti mananya */; m.prey = s.lock; m.dashing = s.dash; m.strain = s.strain;
         if (f.mode !== s.mode) { f.mode = s.mode; if (s.mode === 'rag') { const me = local(); m.hurl(me.x ?? 0, me.z ?? 0, 0.45); } else m.sync(s.mode); f.since = time; }
         else if (s.mode !== 'rag' && m.mode !== s.mode && time - f.since > 1.2) { m.sync(s.mode); f.since = time; } // urutannya di sini bisa selesai sedikit lebih dulu; kalau tetap beda, disamakan
         const keys = openKeys(s.keys); if (m.mode === 'stand') keys.brake = false; // lepas landas mengikuti kiriman, bukan tombol
         m.update(dt, keys, time);
         // wujud (Super Saiyan, All Father, Biju) dan Kurama disamakan dengan kiriman: model ini bisa belum siap saat jurusnya ditekan, atau jurusnya terputus di sini
-        const form = m.skill?.list.find(k => k.setForm), change = !!form && s.form !== !!(form.gold || form.blue), seat = !!s.ride !== !!m.ride?.S || (!!m.ride?.S && m.ride.gold !== s.form);
+        const forms = m.skill?.list.filter(k => k.setForm) ?? [], change = forms.length > 0 && s.form !== formOf(m.skill), seat = !!s.ride !== !!m.ride?.S || (!!m.ride?.S && m.ride.gold !== !!s.form);
         if ((!change && !seat) || m.skill?.busy || s.mode === 'rag') f.odd = 0;
-        else if ((f.odd = (f.odd ?? 0) + dt) > 1.5) { f.odd = 0; if (change) form.setForm(s.form); if (seat) { m.ride?.quit(); if (s.ride) m.mount?.(); } }
+        else if ((f.odd = (f.odd ?? 0) + dt) > 1.5) { f.odd = 0; if (change) forms.forEach((k, i) => { if (worn(k) !== (i === s.form - 1)) k.setForm(i === s.form - 1); }); if (seat) { m.ride?.quit(); if (s.ride) m.mount?.(); } }
         const snap = m.mode === 'rag' ? 0 : f.to.distanceTo(f.marker.position) > 150 ? 1 : k;
         m.x += (f.to.x - m.x) * snap; m.y += (f.to.y - m.y) * snap; m.z += (f.to.z - m.z) * snap; m.heading += Math.atan2(Math.sin(s.heading - m.heading), Math.cos(s.heading - m.heading)) * k;
         f.marker.position.set(m.x, m.y, m.z);

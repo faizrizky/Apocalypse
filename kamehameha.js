@@ -318,6 +318,7 @@ export function makeKamehameha(host, world) {
 
     // --- mengumpulkan tenaga, pelan mengikuti suku kata ---
     if (state.phase === 'charge') charge = chargeAt(t);
+    if (state.phase === 'charge') host.mien?.show({ rage: 0.7, grit: 0.4, open: 0.4 * Math.max(0, Math.sin(t * 4.6)) }); else if (state.phase === 'fire') host.mien?.show({ open: 1, rage: 1 }); // mulut mengikuti suku kata, lalu "HA"
     self.progress = charge; // dipakai karakter berklip: pose mengisi ikut suku kata ka-me-ha-me
     const gather = state.phase === 'charge' ? charge : 0, ballR = armM * (0.04 + 0.3 * gather);
     orb.visible = (state.phase === 'charge' && charge > 0.02) || (state.phase === 'fire' && t < 0.3);

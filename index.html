@@ -336,13 +336,17 @@ import { makeStorm } from './storm.js';
 import { makeZeus } from './zeus.js';
 import { makeAbhaya } from './abhaya.js';
 import { makeKamehameha } from './kamehameha.js';
-import { bindSkills, skillSet, price } from './skill.js';
+import { bindSkills, skillSet, price, formOf } from './skill.js';
 import { makeSuperSaiyanBlue } from './ssb.js';
 import { makeHammerThrow, makeThunder } from './thor.js';
 import { makeAllFather } from './allfather.js';
 import { makeMjolnir } from './mjolnir.js';
 import { makeStormcall } from './stormcall.js';
 import { makeNarutoSkills } from './rasengan.js';
+import { makeGenkidama } from './genkidama.js';
+import { makeUltraInstinct } from './ultra.js';
+import { makeMien } from './wajah.js';
+import { paintHair } from './goku.js';
 import { makeIronMan } from './ironman.js';
 import { makeCharge } from './charge.js';
 import { joinRoom, openLobby } from './net.js';
@@ -649,14 +653,14 @@ const skillWorld = {
   blast: (x, z, r, power, y = heightAt(x, z)) => { wreckCity(x, z, r, power); harm(caster(), f => ballGap(f, x, y, z), Math.min(r * 0.55, (jaeger.ride ? 120 : 35) + 0.25 * Math.hypot(x - jaeger.x, z - jaeger.z)), power); }, // gelombang kejut skill: merusak gedung di sekitar
   beam: (ax, az, bx, bz, r, power, ay = jaeger.focus.y, by = heightAt(bx, bz)) => { wreckLine(ax, az, bx, bz, r, power); harm(caster(), f => lineGap(f, ax, ay, az, bx, by, bz), r * 0.55, power); }, // sinar Kamehameha menyapu gedung di jalurnya
   body: (p, step) => foesNow().some(f => inside(p, step, f)), // sinar tertahan badan lawan
-  foe: at => net?.nearest(at.x, at.z) ?? null, poor: () => manaShort(), // sasaran super dash; mana kurang
+  foe: at => net?.nearest(at.x, at.z) ?? null, rival: () => { const f = multi && net ? rivalNow() : null; return f ? net.foe(f.peer)?.model ?? null : null; }, // rival: model lawan untuk gambar jurus poor: () => manaShort(), // sasaran super dash; mana kurang
   flash: k => { zeusFlash = Math.max(zeusFlash, calm ? k * 0.25 : k); },
   shake: k => { shock = Math.max(shock, calm ? k * 0.1 : k); },
   sun: { get dir() { return skyBody().dir; }, ready: () => skyBody().ready, hit: () => skyBody().hit() } // sinar yang mengarah ke matahari mengenainya
 };
 // dunia untuk skill lawan: efeknya terlihat dan terdengar, tapi tidak melukai, tidak memakai kamera dan efek layar pemain ini
 const clashScene = makeClashScene(skillWorld);
-const rivalWorld = { ...skillWorld, free: true, screen: { chroma: 0, vignette: 0, lines: 0, center: new THREE.Vector2(), wave: new THREE.Vector4() }, blast: wreckCity, beam: wreckLine, foe: () => null, poor: () => {}, body: (p, step) => { if (!jaeger?.active) return false; const { ride, x, y, z } = jaeger, tall = 0.6 * (ride?.S ?? 0); return inside(p, step, tall ? { x, y: y + tall / 2, z, tall } : { ...jaeger.focus, tall: tallOf(jaeger.id) }); }, // menunggang Kurama: seluruh badannya, sama dengan targets di net.js
+const rivalWorld = { ...skillWorld, free: true, screen: { chroma: 0, vignette: 0, lines: 0, center: new THREE.Vector2(), wave: new THREE.Vector4() }, blast: wreckCity, beam: wreckLine, foe: () => null, rival: () => null, poor: () => {}, body: (p, step) => { if (!jaeger?.active) return false; const { ride, x, y, z } = jaeger, tall = 0.6 * (ride?.S ?? 0); return inside(p, step, tall ? { x, y: y + tall / 2, z, tall } : { ...jaeger.focus, tall: tallOf(jaeger.id) }); }, // menunggang Kurama: seluruh badannya, sama dengan targets di net.js
   flash: k => skillWorld.flash(k * 0.4), shake: k => skillWorld.shake(k * 0.4), sun: { get dir() { return skyBody().dir; }, ready: () => false, hit: () => {} } };
 // Gipsy Danger: terbang ala Iron Man (J). Gagal memuat tidak boleh merusak game.
 // di HP model (8,6 MB + tekstur) baru dimuat saat J ditekan pertama kali, supaya awal permainan ringan
@@ -668,7 +672,7 @@ const BORROW = { borrow: { url: './assets/kame.glb', clips: ['hit 6_', 'hit 8_']
 // face: tinggi wajah di atas tulang kepala, dalam tinggi badan (letak tulang itu berbeda di tiap model), untuk zoom wajah
 const HUMANOIDS = {
   jaeger: { name: 'GIPSY DANGER', face: 0.03, url: './assets/gipsy.glb', boosters: true, moves: BORROW },
-  goku: { name: 'GOKU', face: -0.03, url: './assets/goku.glb', size: 0.14, gait: 'hero', moves: { // urutan combo dipilih dari isi klipnya: pukulan ringan -> tendangan -> uppercut -> hantaman dua tangan sebagai penutup
+  goku: { name: 'GOKU', face: -0.03, skill3: 'Genkidama', skill4: 'Ultra Instinct', url: './assets/goku.glb', size: 0.14, gait: 'hero', moves: { // urutan combo dipilih dari isi klipnya: pukulan ringan -> tendangan -> uppercut -> hantaman dua tangan sebagai penutup
     idle: 'idle_', idleYaw: 1.2, walk: false, run: false, comboSpeed: 1.8, // diam: kuda-kuda menyamping; jalan dan lari: langkah prosedural Gipsy (gaya 'hero')
      combo: ['hit 4_', 'hit 2_', 'kick 1_', 'hit 10_', 'kick 2_', 'hit 5_', 'kick 4_', 'hit 1_', 'kick 3_', 'hit 7_', 'kick 5_', 'kick 6_', 'kick 7_', 'hit 9_', 'kick 8_', 'hit 3_'], skills: KAME, borrow: BORROW.borrow } },
   naruto: { name: 'NARUTO', face: 0.045, url: './assets/naruto.glb', size: 0.14, build: 0.575, takeoff: 'none', gait: 'hero', skill1: 'Odama Rasengan', skill2: 'Odama Rasen\u00ADshuriken', skill3: 'Biju Mode', skill4: 'Summon Kurama', gold1: 'Rasen Tarengan', gold2: 'Rasen\u00ADshuriken', rideGold2: 'Chou Biju Rasen\u00ADshuriken', moves: { doubles: true, idle: 'idle_', walk: false, run: 'run_', runAlways: true, jog: 11, dash: 30, cadence: 1, wind: true, comboSpeed: 1.45, combo: ['punch_', 'pocket knife kick_', 'pocket knife kick2_'] } },
@@ -678,8 +682,9 @@ const HUMANOIDS = {
 const tallOf = id => 14 * (HUMANOIDS[id]?.size ?? 1); // meter
 const fighters = {};
 const makeSkills = async (j, id, world, onBytes) => {
+  if (id === 'goku') { j.id = id; j.mien = makeMien(j); paintHair(j); }
   const [biju, kurama] = id === 'naruto' ? await Promise.all([loadBiju(onBytes), loadKurama(onBytes)]).catch(e => { console.warn('wujud Biju dan Kurama tidak dimuat:', e); return []; }) : [];
-  return skillSet([...(j.hammer ? [makeHammerThrow(j, world), makeThunder(j, world), makeAllFather(j, world), makeMjolnir(j, world), makeStormcall(j, world)] : id === 'naruto' ? makeNarutoSkills(j, world, biju, kurama) : id === 'ironman' ? makeIronMan(j, world) : [makeKamehameha(j, world), makeSuperSaiyanBlue(j, world)]), makeSuperDash(j, world), makeClashPose(j, world), makeCharge(j, world)]);
+  return skillSet([...(j.hammer ? [makeHammerThrow(j, world), makeThunder(j, world), makeAllFather(j, world), makeMjolnir(j, world), makeStormcall(j, world)] : id === 'naruto' ? makeNarutoSkills(j, world, biju, kurama) : id === 'ironman' ? makeIronMan(j, world) : [makeKamehameha(j, world), makeSuperSaiyanBlue(j, world), ...(id === 'goku' ? [makeGenkidama(j, world), makeUltraInstinct(j, world)] : [])]), makeSuperDash(j, world), makeClashPose(j, world), makeCharge(j, world)]);
 };
 // tombol jurus dikabarkan ke lawan supaya jurus yang sama digambar di layarnya
 const announce = set => {
@@ -1118,7 +1123,7 @@ const drawSkills = () => {
   const on = !!jaeger?.active && selectEl.hidden, ready = on && !jaeger.skill?.busy && (jaeger.mode === 'stand' || jaeger.mode === 'fly');
   skillsEl.classList.toggle('on', on); skillsEl.classList.toggle('armed', ready && ctrlHeld);
   if (!on) return;
-  const who = HUMANOIDS[jaeger.id], gold = !!jaeger.gold, list = jaeger.ride ? [['1', 'Kurama Odama Rasengan', '#2f7de1'], ['2', gold ? who.rideGold2 : 'Kurama Rasen\u00ADshuriken', '#17b3c8'], ['3', 'Bijuu\u00ADdama Rasen\u00ADshuriken', '#6a3fe0'], ['4', 'Bijuu\u00ADdama', '#8a1fb8'], ['5', 'Kurama pulang', '#d9541e']] : [['1', (gold ? who?.gold1 : null) ?? who?.skill1 ?? 'Kamehameha', '#2f7de1'], ['2', jaeger.skill?.list[1]?.blue ? 'Kembali normal' : (gold ? who?.gold2 : null) ?? who?.skill2 ?? 'Super Saiyan Blue', '#17b3c8'], ...(who?.skill3 ? [['3', jaeger.skill?.list[2]?.gold ? 'Kembali normal' : who.skill3, '#e0a41a']] : []), ...(who?.skill4 ? [['4', who.skill4, '#d9541e']] : [])];
+  const who = HUMANOIDS[jaeger.id], gold = !!jaeger.gold, list = jaeger.ride ? [['1', 'Kurama Odama Rasengan', '#2f7de1'], ['2', gold ? who.rideGold2 : 'Kurama Rasen\u00ADshuriken', '#17b3c8'], ['3', 'Bijuu\u00ADdama Rasen\u00ADshuriken', '#6a3fe0'], ['4', 'Bijuu\u00ADdama', '#8a1fb8'], ['5', 'Kurama pulang', '#d9541e']] : [['1', (gold ? who?.gold1 : null) ?? who?.skill1 ?? 'Kamehameha', '#2f7de1'], ['2', jaeger.skill?.list[1]?.blue ? 'Kembali normal' : (gold ? who?.gold2 : null) ?? who?.skill2 ?? 'Super Saiyan Blue', '#17b3c8'], ...(who?.skill3 ? [['3', jaeger.skill?.list[2]?.gold ? 'Kembali normal' : who.skill3, '#e0a41a']] : []), ...(who?.skill4 ? [['4', jaeger.skill?.list[3]?.ultra ? 'Kembali normal' : who.skill4, '#d9541e']] : [])];
   const html = `<small>${jaeger.hammer ? jaeger.hammer.away ? 'Klik kanan: panggil Mjolnir' : 'Tahan Shift + klik: putar & lempar' : ''}</small>${jaeger.hammer && !jaeger.hammer.away ? '<small>Tahan Shift + klik kanan: tarik petir</small>' : ''}<small>Shift + maju + Spasi: super dash</small><small>Tahan Ctrl + angka</small>` + list.map(([k, n, c]) => { const cost = Math.min(...jaeger.skill.list.filter(s => s.key.code === 'Digit' + k && !(jaeger.ride && s.setForm)) /* di atas Kurama, ubah wujud tidak berlaku: harga 0-nya jangan menyalakan label */.map(price)); return `<div${jaeger.energy < cost ? ' class="poor"' : ''}><b style="background: ${c}">${k}</b>${n}</div>`; }).join('') + (jaeger.ride ? '' : `<div><b class="key">${jaeger.mode === 'fly' ? '2× Spasi' : 'Spasi'}</b>Charge</div>`); // di udara: ketuk lalu tahan
   if (html !== skillsHtml) {
     skillsEl.innerHTML = skillsHtml = html;
@@ -1225,14 +1230,14 @@ const sway = { pitch: 0, pitchV: 0, roll: 0, rollV: 0 };
 // ---- multiplayer P2P (net.js) ----
 const versus = makeVersus(chargeEl, () => mash()), nameOf = id => CHARS.find(c => c.id === id)?.name ?? '', MAPS = { desert: 'Gurun', city: 'Jakarta' };
 let net = null, roomCode = '', roomHost = false, roomPass = '', roomState = '', ticket = 0; // ticket: nomor percobaan masuk; kabar dari percobaan lama diabaikan
-const meNow = () => { const j = selectEl.hidden && modeEl.hidden && jaeger?.active ? jaeger : null, base = { id: null, map: selectEl.hidden ? mapId : mapChoice, host: roomHost, hp: vital.hp, downs: vital.downs }; return j ? { ...base, id: j.id, x: j.x, y: j.y, z: j.z, heading: j.heading, mode: j.mode, keys: packKeys(j.skill?.busy ? {} : j.input), energy: j.energy, tx: j.target.x, ty: j.target.y, tz: j.target.z, lock: !!j.prey, dash: !!j.rush, strain: !!j.strain, ride: j.ride?.S ?? 0, ready: coarse || !!(net && rivalNow() && net.foe(rivalNow().peer)?.model), form: !!j.skill?.list.some(s => s.setForm && (s.gold || s.blue)), clash: j.skill?.active?.clash?.() ?? null } : base; };
+const meNow = () => { const j = selectEl.hidden && modeEl.hidden && jaeger?.active ? jaeger : null, base = { id: null, map: selectEl.hidden ? mapId : mapChoice, host: roomHost, hp: vital.hp, downs: vital.downs }; return j ? { ...base, id: j.id, x: j.x, y: j.y, z: j.z, heading: j.heading, mode: j.mode, keys: packKeys(j.skill?.busy ? {} : j.input), energy: j.energy, tx: j.target.x, ty: j.target.y, tz: j.target.z, lock: !!j.prey, dash: !!j.rush, strain: !!j.strain, ride: j.ride?.S ?? 0, ready: coarse || !!(net && rivalNow() && net.foe(rivalNow().peer)?.model), form: formOf(j.skill), clash: j.skill?.active?.clash?.() ?? null } : base; };
 // model lawan: karakter dan skill yang sama, tanpa kerusakan dan tanpa lampu (jumlah lampu tetap). HP: cukup penanda, demi memori
 const rivals = {};
 const spawnRival = async id => {
   if (coarse || rivals[id]?.busy) return null;
   const slot = rivals[id] ??= {}; slot.busy = true;
   try {
-    if (!slot.model) { const before = sceneLights(); slot.model = await loadJaeger(HUMANOIDS[id].url, { scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, build: HUMANOIDS[id].build, gaitStyle: HUMANOIDS[id].gait, ambientDust: () => mapId !== 'city', onCue: () => {} }); slot.model.equip(await makeSkills(slot.model, id, rivalWorld)); for (const l of sceneLights()) if (!before.has(l)) l.removeFromParent(); }
+    if (!slot.model) { const before = sceneLights(); slot.model = await loadJaeger(HUMANOIDS[id].url, { scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, build: HUMANOIDS[id].build, gaitStyle: HUMANOIDS[id].gait, ambientDust: () => mapId !== 'city', onCue: () => {} }); slot.model.id = id; slot.model.equip(await makeSkills(slot.model, id, rivalWorld)); for (const l of sceneLights()) if (!before.has(l)) l.removeFromParent(); }
     return slot.model;
   } catch (e) { console.warn('model lawan tidak dimuat:', e); slot.busy = false; return null; }
 };

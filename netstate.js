@@ -10,7 +10,7 @@ export function readState(d, ids, maps) {
   const s = { id: ids.includes(d.id) ? d.id : null, map: d.map, host: d.host === true, hp: Number.isFinite(d.hp) ? Math.min(LIFE, Math.max(0, d.hp)) : LIFE, downs: Number.isInteger(d.downs) ? Math.min(999, Math.max(0, d.downs)) : 0 };
   if (!s.id) return s;
   for (const k of ['x', 'y', 'z', 'heading', 'energy', 'tx', 'ty', 'tz']) { if (!Number.isFinite(d[k]) || Math.abs(d[k]) > 1e5) return null; s[k] = d[k]; }
-  return Object.assign(s, { keys: d.keys & 127, lock: d.lock === true, dash: d.dash === true, strain: d.strain === true, ready: d.ready === true /* model lawannya sudah termuat */, form: d.form === true /* Super Saiyan, All Father, Biju Mode */, ride: Number.isFinite(d.ride) ? Math.min(120, Math.max(0, d.ride)) : 0 /* ukuran Kurama yang ditunggangi, 0 = tidak */, clash: typeof d.clash === 'string' && Object.hasOwn(CLASHES, d.clash) ? d.clash : null, mode: MODES[d.mode] ?? 'stand' });
+  return Object.assign(s, { keys: d.keys & 127, lock: d.lock === true, dash: d.dash === true, strain: d.strain === true, ready: d.ready === true /* model lawannya sudah termuat */, form: d.form === 2 ? 2 : d.form ? 1 : 0 /* formOf di skill.js */, ride: Number.isFinite(d.ride) ? Math.min(120, Math.max(0, d.ride)) : 0 /* ukuran Kurama yang ditunggangi, 0 = tidak */, clash: typeof d.clash === 'string' && Object.hasOwn(CLASHES, d.clash) ? d.clash : null, mode: MODES[d.mode] ?? 'stand' });
 }
 // satu baris di daftar room (dikirim pemilik room lewat lobi)
 export function readRoom(d, maps) {

@@ -119,7 +119,7 @@ assert.equal(run_(['press', 'space', 'release', 'timeout', 'done']).phase, 'idle
 assert.equal(run_(['press', 'release', 'space']).hold, false, 'Spasi setelah 1 dilepas tidak berpengaruh');
 assert.equal(run_(['press', 'release', 'timeout', 'done']).phase, 'idle', 'tembakan sekali selesai sendiri');
 assert.equal(run_(['release', 'space']).phase, 'idle', 'tanpa menahan tidak terjadi apa-apa');
-import { pay, price, refill, FULL, FILL } from './skill.js';
+import { pay, price, refill, FULL, FILL, peakStart, PEAK } from './skill.js';
 {
   const make = (code, more = {}) => ({ key: { code }, phase: 'idle', press() { this.phase = 'on'; }, ...more }), host = { energy: 200 };
   assert(pay(host, make('Digit1')) && host.energy === 50, 'skill memotong mana');
@@ -127,6 +127,8 @@ import { pay, price, refill, FULL, FILL } from './skill.js';
   assert(pay(host, make('Digit2', { blue: true })) && host.energy === 50 && price(make('Digit3', { gold: true })) === 0, 'kembali normal gratis');
   pay(host, { key: { code: 'Mjolnir' }, phase: 'idle', press() {} }); assert.equal(host.energy, 50, 'skill yang tidak jadi mulai tidak dipotong');
   assert(refill(0, FILL) === FULL && refill(990, 1) === FULL, 'charge mengisi sampai penuh, tidak lebih');
+  assert(peakStart(0.5, FULL, -1) === -1 && peakStart(3, FULL - 1, -1) === -1, 'belum puncak: terlalu awal atau mana belum penuh');
+  assert(peakStart(PEAK.after, FULL, -1) === PEAK.after && peakStart(5, FULL, PEAK.after) === PEAK.after, 'puncak sekali per charge');
 }
 import { packKeys, openKeys, readState, readRoom } from './netstate.js';
 {
@@ -138,7 +140,7 @@ import { packKeys, openKeys, readState, readRoom } from './netstate.js';
   const ids = ['goku'], maps = ['desert'], good = { id: 'goku', map: 'desert', host: true, x: 1, y: 2, z: 3, heading: 0.5, energy: 700, tx: 1, ty: 2, tz: 3, hp: 400, downs: 2, keys: packKeys({ up: true, brake: true }), mode: 'fly' }, s = readState(good, ids, maps);
   assert(s.clash === null && readState({ ...good, clash: 'kame' }, ids, maps).clash === 'kame' && readState({ ...good, clash: 'toString' }, ids, maps).clash === null, 'jurus yang bisa beradu terbaca');
   assert(s.ride === 0 && readState({ ...good, ride: 73 }, ids, maps).ride === 73 && readState({ ...good, ride: 1e9 }, ids, maps).ride === 120, 'tunggangan lawan terbaca dan dibatasi');
-  assert(s.form === false && readState({ ...good, form: true }, ids, maps).form === true, 'wujud lawan (Super Saiyan, All Father, Biju) terbaca');
+  assert(s.form === 0 && readState({ ...good, form: 1 }, ids, maps).form === 1 && readState({ ...good, form: 2 }, ids, maps).form === 2 && readState({ ...good, form: 'x9' }, ids, maps).form === 1, 'wujud lawan (Super Saiyan, All Father, Biju) terbaca');
   assert(readAct([-1, 'recall']).what === 'recall' && readAct([-1, 'evil']) === null, 'panggil palu lawan terbaca');
   assert(s.hp === 400 && s.downs === 2 && readState({ ...good, hp: 1e9 }, ids, maps).hp === 1000, 'darah lawan terbaca dan dibatasi');
   assert(s.x === 1 && s.mode === 'fly' && openKeys(s.keys).up && openKeys(s.keys).brake && !openKeys(s.keys).down, 'kiriman pemain lain terbaca utuh');
@@ -172,6 +174,7 @@ import { readAct } from './netstate.js';
 import { detectProfile } from './bones.js';
 assert.equal(detectProfile(['ValveBiped.Bip01_Pelvis', 'R_UpperArm_12']).name, 'valve', 'rangka Gipsy dikenali');
 assert.equal(detectProfile(['mixamorigHips', 'mixamorigRightArm']).name, 'mixamo', 'rangka Mixamo dikenali');
+{ const { finger, notFinger } = detectProfile(['mixamorigHips']), used = n => finger.test(n) && !notFinger.test(n); assert(used('mixamorig_LeftHandRing1_024') && used('mixamorig_RightHandMiddle2_044') && !used('mixamorig_LeftHandRing4_027'), 'ruas jari bernomor akhir 4 tetap mengepal, hanya ujung jari (ruas 4) yang dilewati'); }
 assert.equal(detectProfile(['mixamorigHips']).upperArm('L'), 'LeftArm', 'nama tulang kiri/kanan Mixamo');
 assert.equal(detectProfile(['Hips_04', 'LeftUpLeg_0176']).name, 'hik', 'rangka Naruto (tanpa awalan mixamorig) dikenali');
 assert.equal(detectProfile(['pelvis_530', 'spine_01_429']).name, 'unreal', 'rangka Thor dikenali');

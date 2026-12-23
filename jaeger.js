@@ -863,7 +863,8 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     }
     root.updateMatrixWorld(true);
     windUpdate(dt, time);
-    self.skill?.update(dt, time);
+    self.skill?.update(dt, time); self.mien?.update(dt);
+    if (self.staged) { root.position.copy(self.staged.at); root.rotation.y = self.staged.heading; root.updateMatrixWorld(true); } // tampil di adegan jurus lawannya (genkidama.js); tempat sebenarnya tidak berubah
 
     if (queue.length && self.aim > 0.86 && aimAge > 0.22) { shootNow(); aimHold = Math.max(aimHold, 1.2); }
 
