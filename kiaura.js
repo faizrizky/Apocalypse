@@ -3,7 +3,7 @@
 //   makeMantle api sobek yang membungkus siluet badan (Ultra Instinct): selubung mesh badan yang digembungkan, hanya sisi belakangnya
 //   makeSwirl  pita-pita tenaga yang berputar mengelilingi badan lalu melebar (ledakan SSB dan Ultra Instinct)
 //   makeWisps  sobekan api lepas yang muncul dan terbang di sekitar badan
-//   COLUMN     peluru api cyan Ultra Instinct saat charge (isi lain untuk makeDome)
+//   COLUMN     tong api cyan Ultra Instinct saat charge, VEIL lapisan depannya (isi lain untuk makeDome)
 //   makeSheets lembaran cahaya berbentuk V yang memutar dan menembus langit (puncak)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -50,27 +50,36 @@ const DOME = `uniform float time, power, wild, hollow; uniform vec3 c0, c1, c2, 
     gl_FragColor = vec4(col, alpha * power * mix(.25, 1., foot));
   }`;
 
-// Aura charge Ultra Instinct (youtube.com/watch?v=qD93yCTqlvM detik 886-905, Sparking Zero): peluru tinggi yang rapat di badan; isinya cyan tembus pandang dengan lidah tegak
-// berinti putih dan lubang memanjang, bertepi putih, berpendar biru di luarnya. hollow = 1: puncak, kolomnya lurus menembus langit. Dipakai lewat makeDome({ frag: COLUMN })
-export const COLUMN = `uniform float time, power, hollow, high; varying vec2 p; ${NOISE}
+// Aura charge Ultra Instinct (youtube.com/shorts/bUohd6qFv1U detik 43,7-48): tong api raksasa yang menembus langit dengan badan kecil di dalamnya. Isinya cyan pucat, robek oleh celah tegak
+// yang panjang bertepi putih tebal, makin putih ke bawah; di tanah kiri-kanannya api terciprat keluar. hollow = 1 (mana penuh): celahnya menutup, tinggal cahaya pucat bergaris putih.
+// veil = 1: lapisan tipis di depan badan, badannya jadi tampak pucat di dalam api. Dipakai lewat makeDome({ frag }); wild 0 = tanpa cipratan (di udara)
+const column = veil => `uniform float time, power, hollow, high, broad, wild; varying vec2 p; ${NOISE}
   void main(){
-    float x = p.x * 1.25, v = .45 + p.y / 1.6, y = v * high; if (v < -.02) discard; // x: 1 = tepi badan aura, y: tinggi dalam satuan tinggi badan
-    float base = clamp(y / .5, 0., 1.), w = mix(.6, 1., sqrt(1. - (1. - base) * (1. - base))) * mix(1. - .5 * pow(clamp(v, 0., 1.), 1.5), 1., hollow);
-    float bx = x + .1 * (n2(vec2(x * 2., y * 1.3 - time * 2.)) - .5), e = abs(bx) / w;
-    float n = .5 * n2(vec2(bx * 4.6 + 20., y * 1.05 - time * 2.6)) + .32 * n2(vec2(bx * 10. + 40., y * 1.9 - time * 4.2)) + .18 * n2(vec2(bx * 27. + 70., y * 3.8 - time * 6.5));
-    float top = smoothstep(.35, 1., v), f = n - .24 - .5 * smoothstep(.72, 1.25, e) - .34 * top * (1. - .5 * hollow) + .1 * (1. - top) * (1. - smoothstep(.2, .8, e)) - .5 * smoothstep(.92, 1.2, v) - .45 * smoothstep(.1, -.02, y - .16 * e * e);
-    float core = .6 * n2(vec2(bx * 9. + 90., y * .8 - time * 3.4)) + .4 * n2(vec2(bx * 21. + 30., y * 1.7 - time * 5.2)), white = smoothstep(.64, .76, core) * smoothstep(.0, .3, e + top);
-    float glow = exp(min(f, 0.) * 17.) * (1. - smoothstep(1.35, 1.75, abs(x))) * smoothstep(0., .1, v + .02) * (1. - smoothstep(1.05, 1.35, v));
-    vec3 inside = mix(vec3(.0, .2, .98), vec3(.0, .56, 1.0), smoothstep(.04, .3, f)); inside = mix(inside, vec3(.95, 1.25, 1.35), max(white * .85, smoothstep(.075, .02, f)));
-    float solid = smoothstep(0., .012, f); vec3 col = mix(vec3(.02, .12, 1.1), inside, solid);
-    float a = mix(glow * .8, mix(.8, 1., max(white, smoothstep(.1, .03, f))), solid); if (a < .01) discard; gl_FragColor = vec4(col, a * power);
+    float x = p.x * 1.25, v = .45 + p.y / 1.6, y = v * high, X = x * broad, side = abs(x); // x: 1 = dinding tong; X, y: dalam satuan tinggi badan
+    if (y < -.12 || side > 1.9 ${veil ? '|| y > 3.4 || side > 1.' : '|| (side > 1.3 && y > 1.5)'}) discard;
+    float w = mix(.84, 1., smoothstep(0., 1.6, y)) - .1 * smoothstep(2.5, 6., y);
+    float jag = n2(vec2(X * 7., y * 3.2 - time * 9.)) - .5, bx = X + .42 * (n2(vec2(X * .9 + ${veil}.*31., y * .55 - time * 1.8)) - .5) + .16 * jag, e = abs(bx) / (broad * w);
+    float n = .6 * n2(vec2(bx * 3.9 + 40. + ${veil}.*17., y * .5 - time * 2.4)) + .4 * n2(vec2(bx * 8.6 + 80., y * 1.15 - time * 5.)) + .17 * jag;
+    float wall = smoothstep(.6, 1.12, e), f = n - mix(.37, .13, hollow) - .6 * wall * wall - .5 * smoothstep(.95, 1.3, v) - .55 * (1. - smoothstep(0., .8, power)); // padam: terurai jadi helai, bukan memudar rata
+    if (y < .5) { float foot = .26 * n2(vec2(X * 5. + 9., time * 3.)); f -= .8 * smoothstep(foot + .04, foot - .16, y); }
+    if (wild > .5 && y < 1.5 && side > .7) { // cipratan di tanah: lidah api runcing yang terlempar menjauh dari tong
+      float o = (side - .8) * broad, lick = n2(vec2(o * 2.2 - time * 6. + 40. * step(0., X), y * 1.6 - o * 1.4)) * .6 + .4 * n2(vec2(o * 6. - time * 11., y * 5. - o * 4.));
+      f = max(f, lick - .36 - .55 * smoothstep(0., 1.3 - .5 * (side - .8), y) - .6 * smoothstep(1.1, 1.75, side) - .5 * smoothstep(.95, .8, side) - .8 * smoothstep(.03, -.1, y));
+    }
+    float streak = n2(vec2(bx * 7.5 + 7., y * .2 - time * 2.6)), low = smoothstep(2.4, 0., y) * smoothstep(1., .15, e), edge = smoothstep(.15, .06, f);
+    vec3 col = mix(vec3(.0, .34, 1.0), vec3(.03, .7, 1.08), clamp(smoothstep(.06, .3, f) + .6 * hollow, 0., 1.)); col = mix(col, vec3(1., 1.3, 1.4), max(edge, clamp(streak * streak * streak * 1.2 + low * .4 + .15 * hollow, 0., .85)));
+    float solid = smoothstep(0., .014, f);
+    ${veil ? 'float a = solid * (.26 + .12 * hollow + .3 * edge * (1. - .7 * hollow)) * (1. - smoothstep(.8, 1., side)) * (1. - smoothstep(2., 3.4, y));'
+      : 'float halo = exp(min(f, 0.) * 8.) * (1. - smoothstep(1.4, 1.85, side)) * smoothstep(-.1, .1, y) * (1. - smoothstep(1.1, 1.4, v)) * (1. - smoothstep(.9, 1.5, y) * smoothstep(1.1, 1.3, side)); col = mix(mix(vec3(.02, .12, 1.1), vec3(.6, .85, 1.4), smoothstep(-.09, 0., f)), col, solid); float a = mix(halo * .8, mix(.84, 1., edge), solid);'}
+    if (a < .01) discard; gl_FragColor = vec4(col, a * smoothstep(0., .25, power));
   }`;
+export const COLUMN = column(0), VEIL = column(1);
 
 export function makeDome({ scene, camera }, h, { back = 0.4, order = 0, frag = DOME } = {}) {
-  const col = blankTone(), u = { time: { value: 0 }, power: { value: 0 }, wild: { value: 1 }, hollow: { value: 0 }, back: { value: back * h }, high: { value: 2 } }; col.forEach((c, i) => { u['c' + i] = { value: c }; });
+  const col = blankTone(), u = { time: { value: 0 }, power: { value: 0 }, wild: { value: 1 }, hollow: { value: 0 }, back: { value: back * h }, high: { value: 2 }, broad: { value: 1 } }; col.forEach((c, i) => { u['c' + i] = { value: c }; });
   // kedalamannya digeser ke belakang supaya karakter tampil di depan; bagian paling bawah justru ke depan supaya tidak terpotong tanah
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 1, 24), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, fragmentShader: frag,
-    vertexShader: 'uniform float back; varying vec2 p; void main(){ p = position.xy * 1.6; vec4 v = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * v; vec4 far = projectionMatrix * (v + vec4(normalize(v.xyz) * mix(-2. * back, back, smoothstep(-.6, -.36, position.y)), 0.)); gl_Position.z = far.z / far.w * gl_Position.w; }' }));
+    vertexShader: 'uniform float back; varying vec2 p; void main(){ p = position.xy * 1.6; vec4 v = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * v; vec4 far = projectionMatrix * (v + vec4(normalize(v.xyz) * mix(-2. * abs(back), back, smoothstep(-.6, -.36, position.y)), 0.)); gl_Position.z = far.z / far.w * gl_Position.w; }' }));
   mesh.layers.set(1); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = order; scene.add(mesh);
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4();
   return {
@@ -81,7 +90,7 @@ export function makeDome({ scene, camera }, h, { back = 0.4, order = 0, frag = D
       Y.copy(lean ?? THREE.Object3D.DEFAULT_UP); Z.copy(camera.position).sub(at); X.crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y); mesh.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z));
       const half = tall / 1.6; // isi kubah setinggi 0,8 satuan p ke atas dan ke bawah
       mesh.position.copy(at).addScaledVector(Y, half * 0.72); mesh.scale.set(wide / 0.8 * 1.6, half * 1.6, 1);
-      u.time.value = time; u.power.value = k; u.wild.value = wild; u.hollow.value = hollow; u.high.value = tall / h;
+      u.time.value = time; u.power.value = k; u.wild.value = wild; u.hollow.value = hollow; u.high.value = tall / h; u.broad.value = wide / h;
     },
     hide() { mesh.visible = false; }
   };
