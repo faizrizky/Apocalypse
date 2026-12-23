@@ -1,23 +1,25 @@
 // Pembukaan Iron Man (main bebas), mengikuti adegan masuk di youtube.com/watch?v=4LIIhSHgjTw detik 18-58, dipadatkan jadi 20 detik:
 //   0-1,3      gelap total, hanya deru pesawat
 //   1,3-5,2    kabin pesawat kargo: lampu jingga di dinding, Iron Man dari belakang; pintu belakang turun, lampu merah berkedip, kota malam terlihat
-//   5,2-8      ia berjalan ke ujung pintu dan menjatuhkan diri
+//   5,2-8      ia berjalan, berlari ke ujung pintu, lalu melompat
 //   8-10,2     jatuh di atas lautan lampu kota, pesawatnya lewat di atas; pendorong menyala
 //   10,2-18,2  menukik meliuk-liuk di antara kembang api, jejak cahaya di belakangnya
 //   18,2       superhero landing
 // Pesawat: "Antonov An-26 - full interior" oleh 42manako, CC BY 4.0 (assets/an26.glb, dibuat scripts/plane-glb.py: titik nol di engsel pintu, z ke ekor, meter)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { pose, blend } from './rig.js';
+import { pose, blend, ARMOR as HERO } from './rig.js';
 import { makeDirector } from './thor.js';
 import { put, tint, NOISE, FLAT, RING } from './bijuudama.js';
 import { VEIL_V } from './genkidama.js';
 import { SKY } from './atmosphere.js';
 
 const { smoothstep, lerp, clamp } = THREE.MathUtils, rnd = THREE.MathUtils.randFloat, UP = new THREE.Vector3(0, 1, 0);
-export const SHOW = { light: 1.3, open: 3, walk: 5.2, leap: 8, jet: 10.2, front: 15.4, ground: 16.9, hit: 18.2, done: 20.1 };
-const T = SHOW, K = 1.35 /* pesawat dibesarkan: kabin aslinya lebih rendah dari Iron Man */, RAMP = Math.atan(0.47), AWAY = 1450, HIGH = 900, NIGHT = -1.5; // NIGHT: sudut matahari, tengah malam
-const HERO = pose({ cu: 0.1, u: [0.5, -0.86, -0.08], f: [0.28, -0.9, 0.34], curl: 1.1, a: [8, 5.6, 0.5], ty: 0.25 });
+// open, jet, dan hit jatuh tepat di bunyi pintu, pendorong, dan hantaman pada ironman-entrance.m4a: ubah bersama potongan lagunya (CREDITS.md)
+export const SHOW = { light: 1.3, open: 3.2, walk: 5.2, leap: 8, jet: 10.2, front: 15.4, ground: 17, hit: 18.29, done: 20.2 };
+const T = SHOW, K = 1.35 /* pesawat dibesarkan: kabin aslinya lebih rendah dari Iron Man */, RAMP = Math.atan(0.47), AWAY = 1450, HIGH = 900, NIGHT = -2.55; // NIGHT: sudut matahari, awal malam: sesudah mendarat pun masih gelap hampir dua menit
+// video 24,9-25,6 dtk: kaki kanan lurus ke bawah, lutut kiri terangkat, kedua lengan terentang lurus ke samping, roket sepatu menyala sebentar
+const LEAP = pose({ air: 1, hy: 3, bp: 0.14, sp: -0.12, np: 0.05, cu: 0.2, u: [0.98, 0.08, -0.12], f: [0.93, -0.02, 0.3], curl: 0.5, R: { a: [4.5, 2, -4], tp: 1.1, kn: 0.1 }, L: { a: [6.5, 18, -3], tp: 0.9, kn: 0.35 } });
 const PLUNGE = pose({ air: 1, sp: -0.12, np: -0.35, cu: 0.1, u: [0.86, -0.38, -0.3], f: [0.8, -0.5, -0.1], curl: 0.2, hp: 0.4, R: { a: [5, 9, -3], tp: 0.9, kn: 0.2 }, L: { a: [5, 14, -8], tp: 1, kn: 0.25 } });
 const DART = pose({ air: 1, sp: -0.12, np: -0.95, cu: -0.1, cf: -0.2, u: [0.36, -0.9, -0.24], f: [0.24, -0.95, -0.2], curl: 0.1, hp: 0.15, a: [2.9, 4.6, -1.5], tp: 1.25 });
 const BRAKE = pose({ air: 1, bp: 0.1, sp: 0.25, np: 0.2, u: [0.75, -0.55, 0.25], f: [0.55, -0.6, 0.55], curl: 0.2, hp: 0.9, R: { a: [6, 14, 7], tp: 0.2, kn: 0.3 }, L: { a: [6, 9, -7], tp: 0.7, kn: 0.2 } });
@@ -71,13 +73,14 @@ export async function loadIntro(world, onBytes) {
   const veil = put(scene, new THREE.PlaneGeometry(2, 2), VEIL_V, MIST, { depth: { value: -0.999 }, tint: tint([0, 0, 0]), soft: { value: 0 } }, { order: 60 }), wave = put(scene, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), FLAT, RING, { tint: tint([1.4, 1, 0.6]) }, { order: 3, add: true });
 
   const D = v(), R = v(), L = v(), E = v(), edge = v(), at = v(), was = v(), eye = v(), look = v(), A = v(), B = v(), N = v(), X = v(), Y = v(), Z = v(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), upright = new THREE.Quaternion();
-  let host = null, curve = null, length = 1, t = 0, age = 0, roll = 0, sounds = [], skin = [], hip = 1, tilt = 0, landed = false;
+  let host = null, curve = null, length = 1, t = 0, age = 0, roll = 0, sounds = [], song = null, skin = [], hip = 1, tilt = 0, landed = false;
   const mark = (f, r, u, out = v()) => out.copy(L).addScaledVector(D, f).addScaledVector(R, r).addScaledVector(UP, u);
   const cabinAt = (x, y, z, out) => plane.localToWorld(out.set(x, y, z)), floor = z => z < 0 ? 0 : Math.tan(RAMP - tilt) * z; // lantai kabin lalu pintu miring, satuan pesawat
-  const step = () => lerp(-2.6, 4.1, smoothstep(t, T.walk, T.leap + 0.1)), run = x => { const u = clamp(x, 0, 1); return 0.16 * u + 0.84 * u ** 1.5; }, u = () => run((t - T.jet) / (T.hit - T.jet));
-  const play = (name, o) => { const s = world.audio()?.play(name, o); if (s) sounds.push(s); return s; };
-  const act = { at: v(), quat: new THREE.Quaternion(), vel: v(), heading: 0, hands: 0, feet: 0, walk: 0, stiff: 1, loose: 0, pose(want) {
-    want.set(HERO); if (t > T.leap - 0.05) blend(want, HERO, PLUNGE, smoothstep(t, T.leap - 0.05, T.leap + 0.45)); if (t > T.jet - 0.2) blend(want, PLUNGE, DART, smoothstep(t, T.jet - 0.2, T.jet + 0.25)); if (t > T.hit - 0.5) blend(want, DART, BRAKE, smoothstep(t, T.hit - 0.5, T.hit - 0.12));
+  const step = (s = t) => lerp(-3.4, 4.1, clamp((s - T.walk) / (T.leap - T.walk), 0, 1) ** 2.1), /* melangkah, lalu berlari makin cepat sampai lepas dari ujung pintu (video 23,2-24,9 dtk) */ run = x => { const u = clamp(x, 0, 1); return 0.16 * u + 0.84 * u ** 1.5; }, u = () => run((t - T.jet) / (T.hit - T.jet));
+  const play = (name, o) => { if (song) return; /* lagunya sudah memuat bunyi pintu, pendorong, dan hantaman */ const s = world.audio()?.play(name, o); if (s) sounds.push(s); return s; };
+  const whoosh = k => { if (!song) world.audio()?.whoosh(k); };
+  const act = { phase: 0.22 /* langkahnya jatuh pas: kaki kanan yang menolak di ujung pintu (T.leap) */, at: v(), quat: new THREE.Quaternion(), vel: v(), heading: 0, hands: 0, feet: 0, walk: 0, stiff: 1, loose: 0, pose(want) {
+    want.set(HERO); if (t > T.leap - 0.05) blend(want, HERO, LEAP, smoothstep(t, T.leap - 0.05, T.leap + 0.2)); if (t > T.leap + 0.6) blend(want, LEAP, PLUNGE, smoothstep(t, T.leap + 0.6, T.leap + 1.2)); if (t > T.jet - 0.2) blend(want, PLUNGE, DART, smoothstep(t, T.jet - 0.2, T.jet + 0.25)); if (t > T.hit - 0.5) blend(want, DART, BRAKE, smoothstep(t, T.hit - 0.5, T.hit - 0.12));
   } };
   const self = {
     get active() { return !!host; }, get t() { return t; }, night: NIGHT, plane,
@@ -90,16 +93,16 @@ export async function loadIntro(world, onBytes) {
       way.forEach((p, i) => { if (i && i < way.length - 2) p.y = Math.max(p.y, world.solid(p.x, p.z) + 45); }); // gedung di jalurnya dilewati dari atas
       curve = new THREE.CatmullRomCurve3(way, false, 'centripetal'); curve.arcLengthDivisions = 600; length = curve.getLength(); trail.geometry.dispose(); trail.geometry = new THREE.TubeGeometry(curve, 420, 0.2, 6); bursts.forEach(m => { m.at = 0; m.material.uniforms.age.value = 9; });
       plane.visible = lights.visible = true; act.hands = act.feet = act.walk = 0; host.perform(act); self.move(0);
-      play('rumble', { volume: 1.5, rate: 0.55, loop: true, length: 40, wet: 0.3 }); play('rumble', { volume: 0.8, rate: 0.9, loop: true, length: 40 });
+      song = null; sing(0); play('rumble', { volume: 1.5, rate: 0.55, loop: true, length: 40, wet: 0.3 }); play('rumble', { volume: 0.8, rate: 0.9, loop: true, length: 40 });
     },
-    skip() { if (host && t > 0.4 && t < T.hit - 1.1) { t = T.hit - 1.05; quiet(0.3); } },
-    stop() { if (!host) return; host.flare.k = 0; host.flare.color = undefined; host = null; quiet(0.4); for (const m of [plane, lights, gloom, trail, veil, wave, ...bursts]) m.visible = false; Object.assign(screen, { vignette: 0, lines: 0, chroma: 0, film: 0 }); },
+    skip() { if (host && t > 0.4 && t < T.hit - 1.1) { t = T.hit - 1.05; quiet(0.3); sing(t); } },
+    stop() { if (!host) return; host.flare.k = 0; host.flare.color = undefined; host = null; quiet(t >= T.done ? 2 : 0.4); for (const m of [plane, lights, gloom, trail, veil, wave, ...bursts]) m.visible = false; Object.assign(screen, { vignette: 0, lines: 0, chroma: 0, film: 0 }); },
     // tempat badan pada detik t
     move(dt) {
       was.copy(at);
-      if (t < T.leap) { const z = step(); cabinAt(0, floor(z), z, act.at); act.quat.copy(upright); at.copy(act.at).addScaledVector(UP, hip); act.walk = t > T.walk ? Math.min(4.2, (step() - lerp(-2.6, 4.1, smoothstep(t - 0.05, T.walk, T.leap + 0.1))) * K / 0.05) : 0; return; }
+      if (t < T.leap) { const z = step(); cabinAt(0, floor(z), z, act.at); act.quat.copy(upright); at.copy(act.at).addScaledVector(UP, hip); act.walk = t > T.walk ? (step() - step(t - 0.05)) * K / 0.05 : 0; return; }
       act.walk = 0;
-      if (t < T.jet) { const q = t - T.leap; fall(q, at); act.quat.setFromAxisAngle(R, 2.35 * smoothstep(q, 0.1, 1.9)).multiply(upright); }
+      if (t < T.jet) { const q = t - T.leap; fall(q, at); act.quat.setFromAxisAngle(R, 2.35 * smoothstep(q, 0.5, 2)).multiply(upright); }
       else {
         const s = u(), e = 6 / length; curve.getPointAt(s, at); curve.getPointAt(Math.max(0, s - e), A); curve.getPointAt(Math.min(1, s + e), B); Y.copy(B).sub(A).normalize(); N.copy(A).add(B).addScaledVector(at, -2);
         X.crossVectors(UP, Y); if (X.lengthSq() < 1e-3) X.copy(R); X.normalize(); const bend = clamp(N.dot(X) * 5.5, -1.25, 1.25), spin = Math.PI * 2 * (smoothstep(t, 12.1, 13.1) - smoothstep(t, 14.2, 15.1)); roll += (bend - roll) * (1 - Math.exp(-7 * dt)); // miring ke dalam tikungan, ditambah dua putaran penuh
@@ -108,26 +111,27 @@ export async function loadIntro(world, onBytes) {
       act.at.copy(at).addScaledVector(A.copy(UP).applyQuaternion(act.quat), -hip); if (dt > 0) act.vel.copy(at).sub(was).divideScalar(dt);
     },
     update(dt, time) {
-      const night = 1 - SKY.day.value; for (const m of skin) { m.metalness = 1 - 0.55 * night; m.roughness = m.userData.rough + 0.27 * night; } // logam murni hanya memantulkan langit: di malam hari zirahnya hitam total
+      const night = 1 - SKY.day.value; for (const m of skin) { m.metalness = 1 - 0.45 * night; m.roughness = m.userData.rough + 0.12 * night; } // logam murni hanya memantulkan langit: di malam hari zirahnya hitam total
       if (!host) return; if (!host.active || (host.mode !== 'scene' && !landed)) { self.stop(); return; }
-      const before = t, passed = x => before < x && t >= x; t += dt; age += dt; const audio = world.audio(), s = screen;
+      if (song) dt = clamp(song.at + song.from - t, dt * 0.5, Math.max(dt * 2, 0.02)); // gambar mengikuti jam lagunya, juga saat frame tersendat
+      const before = t, passed = x => before < x && t >= x; t += dt; age += dt; const s = screen;
       tilt = 0.8 * smoothstep(t, T.open, T.walk + 0.3); door.rotation.x = tilt; plane.position.copy(E).addScaledVector(UP, 0.05 * Math.sin(time * 2.3) + 0.012 * Math.sin(time * 31)); plane.updateMatrixWorld(true);
       cabin.lamp.value = smoothstep(t, T.light - 0.2, T.light + 0.5) * (0.93 + 0.07 * Math.sin(time * 23)); cabin.open.value = tilt / 0.8; cabin.red.value = t > T.open - 0.3 && t < T.leap + 2 ? 0.25 + 0.75 * smoothstep(Math.sin(time * 9), -0.2, 0.5) : 0;
       if (!landed) self.move(dt);
       for (const [m, k] of [[bulbs, cabin.lamp.value], [alarms, cabin.red.value], [lights, smoothstep(camera.position.y - L.y, 25, 140)]]) { const un = m.material.uniforms; un.k.value = k; un.time.value = time; un.px.value = innerHeight * 1.1; }
       gloom.show(A.copy(L).setY(L.y + 30), 9000, time, (world.reach() > 1 ? 0.85 : 1) * smoothstep(camera.position.y - L.y, 45, 170));
       lights.material.uniforms.shift.value = 70 * Math.min(t, T.leap + 1) + 35 * (1 - Math.exp(-Math.max(0, t - T.leap - 1))); if (t > T.jet + 3) plane.visible = false;
-      act.stiff = t > T.jet ? 1.6 : 1; act.loose = t > T.leap ? 0.6 : 0; const burn = smoothstep(t, T.jet, T.jet + 0.12); const afar = t > T.ground ? 1 : 0; act.feet = (0.24 + 0.7 * afar + 1.2 * Math.exp(-Math.max(0, t - T.jet) * 2)) * burn; act.hands = (0.08 + 0.6 * afar) * burn; if (t > T.hit - 0.45) { act.feet = 1; act.hands = 0.8; }
-      const f = host.flare; if (t < T.leap) { f.color = 0xff7a28; f.k = 34 * cabin.lamp.value; cabinAt(0.95, 1.5, step() - 0.5, f.at); } else if (t < T.jet) { f.color = 0x8fb4ff; f.k = 26; f.at.copy(at).addScaledVector(D, -1.6).y += 2; } else if (t < T.hit - 0.3) { f.color = 0xffb070; f.k = 55; f.at.copy(at).addScaledVector(Y, t < T.front ? -2 : 2).y += t < T.front ? 1.8 : 0.4; /* dari badannya, bukan dari kamera: kamera masih di tempat frame lalu, 3 m di belakang */ } else if (t > T.hit) { f.color = 0xffc48a; f.k = 20 + 40 * Math.exp(-(t - T.hit) * 2.2); mark(2.6, -2.4, 3, f.at); } else { f.color = undefined; f.k = 0; }
+      act.stiff = t > T.walk && t < T.leap + 0.6 || t > T.jet ? 1.6 : 1; act.loose = t > T.leap ? 0.6 : 0; const burn = smoothstep(t, T.jet, T.jet + 0.12); const afar = t > T.ground ? 1 : 0; act.feet = (0.24 + 0.7 * afar + 1.2 * Math.exp(-Math.max(0, t - T.jet) * 2)) * burn; act.hands = (0.08 + 0.6 * afar) * burn; if (t > T.leap && t < T.jet) act.feet = 0.6 * smoothstep(t, T.leap, T.leap + 0.1) * (1 - smoothstep(t, T.leap + 0.7, T.leap + 1.3)); if (t > T.hit - 0.45) { act.feet = 1; act.hands = 0.8; }
+      const f = host.flare; if (t < T.leap) { f.color = 0xffa868; f.k = (6 + 9 * smoothstep(t, T.walk + 1, T.leap - 0.3)) * cabin.lamp.value; cabinAt(0.95, 1.5, step() - 0.5, f.at); } else if (t < T.jet) { f.color = 0x8fb4ff; f.k = 14; f.at.copy(at).addScaledVector(D, -1.6).y += 2; } else if (t < T.hit - 0.3) { f.color = 0xffb880; f.k = t < T.front ? 40 : 16; /* dari depan: 55 menyilaukan wajahnya */ f.at.copy(at).addScaledVector(Y, t < T.front ? -2 : 2).y += t < T.front ? 1.8 : 0.4; /* dari badannya, bukan dari kamera: kamera masih di tempat frame lalu, 3 m di belakang */ } else if (t > T.hit) { f.color = 0xffc48a; f.k = 5 + 16 * Math.exp(-(t - T.hit) * 5) /* cukup menerangi zirahnya: lebih dari ini pasirnya jadi seterang siang */; mark(2.6, -2.4, 3, f.at); } else { f.color = undefined; f.k = 0; }
       trail.visible = t > T.jet && t < T.hit + 0.5; trail.material.uniforms.head.value = t < T.hit ? u() - 1.5 / length : 1; trail.material.uniforms.span.value = 210 / length; trail.material.uniforms.k.value = 1.2 * (1 - smoothstep(t, T.hit, T.hit + 0.45));
       // kembang api di kanan-kiri jalur terbangnya
       bursts.forEach((m, i) => { const when = [11.7, 12.9, 14.3, 15.2][i], un = m.material.uniforms; if (passed(when) && t < T.ground) { curve.getPointAt(Math.min(1, run((when + 0.5 - T.jet) / (T.hit - T.jet))), m.position).addScaledVector(R, i % 2 ? 40 : -40).addScaledVector(UP, 8); un.age.value = 0; play('blast', { volume: 0.7, rate: 1.4, wet: 0.7 }); } un.age.value += dt; un.px.value = innerHeight * 1.1; m.visible = un.age.value < 3; });
-      if (passed(T.open)) { play('shake', { volume: 1.3, rate: 0.45, length: 3 }); play('charge', { volume: 0.7, rate: 0.35, length: 3, wet: 0.5 }); } if (passed(T.open + 0.9)) { audio?.whoosh(2.2); play('rain', { volume: 0.35, rate: 0.5, length: 7 }); }
-      if (passed(T.leap)) { audio?.whoosh(3); play('bassDrop', { volume: 1.6, wet: 0.4 }); }
+      if (passed(T.open)) { play('shake', { volume: 1.3, rate: 0.45, length: 3 }); play('charge', { volume: 0.7, rate: 0.35, length: 3, wet: 0.5 }); } if (passed(T.open + 0.9)) { whoosh(2.2); play('rain', { volume: 0.35, rate: 0.5, length: 7 }); }
+      if (passed(T.leap)) { whoosh(3); play('bassDrop', { volume: 1.6, wet: 0.4 }); }
       if (passed(T.jet)) { host.kick({ hy: 20, sp: -3 }); world.shake(3); play('blast', { volume: 2.4, rate: 0.8, wet: 0.7 }); play('bassDrop', { volume: 2.6, wet: 0.3 }); quietPlane(); }
-      for (const x of [12.1, 14.2, T.front, T.ground + 0.3]) if (passed(x)) audio?.whoosh(2.6);
+      for (const x of [12.1, 14.2, T.front, T.ground + 0.3]) if (passed(x)) whoosh(2.6);
       if (passed(T.hit)) {
-        landed = true; act.hands = act.feet = 0; host.slam(L.x, L.z, act.heading); world.shake(9); world.flash(0.35); play('massive', { volume: 1.8, rate: 0.9, wet: 0.5 }); play('blast', { volume: 2.2, rate: 0.55, wet: 0.6 }); play('bassDrop', { volume: 2.6, rate: 0.8 });
+        landed = true; act.hands = act.feet = 0; host.slam(L.x, L.z, act.heading); world.shake(6); world.flash(0.2); play('massive', { volume: 1.8, rate: 0.9, wet: 0.5 }); play('blast', { volume: 2.2, rate: 0.55, wet: 0.6 }); play('bassDrop', { volume: 2.6, rate: 0.8 });
         for (let i = 0; i < 90; i++) { const a = rnd(0, 6.283), q = rnd(4, 17); world.dust.emit(A.set(L.x + Math.cos(a) * 0.8, L.y + 0.15, L.z + Math.sin(a) * 0.8), B.set(Math.cos(a) * q, rnd(0.3, 3), Math.sin(a) * q), rnd(0.7, 1.8), rnd(0.3, 1.1), 0.32, L.y); }
       }
       { const q = (t - T.hit) / 0.9; wave.show(A.copy(L).setY(L.y + 0.25), 1 + 15 * Math.sqrt(Math.max(q, 0)), time, q > 0 && q < 1 ? (1 - q) * 1.6 : 0); }
@@ -141,18 +145,19 @@ export async function loadIntro(world, onBytes) {
       if (!host) return; const go = (a, b) => smoothstep(t, a, b), sway = 0.012, hx = sway * Math.sin(age * 1.7), hy = sway * Math.sin(age * 2.3 + 1);
       const shot = (id, fov) => { camera.fov = fov; host.director.shot(id, look); camera.position.copy(eye); camera.lookAt(look); };
       if (t < T.walk + 0.2) { const k = go(T.light, T.walk); cabinAt(0.55 + hx, 1.08 + hy, step() - lerp(2.1, 1.75, k), eye); cabinAt(0.05, 0.9, step() + 2.2, look); shot('kabin!', 48); }
-      else if (t < T.leap + 0.05) { const z = step() - lerp(1.6, 2.1, go(T.walk, T.leap)); cabinAt(-0.3 + hx, 0.5 + floor(Math.max(z, 0)) + hy, z, eye); cabinAt(0, 0.62 + floor(step()), step(), look); shot('jalan!', 62); }
+      else if (t < T.leap + 0.05) { const z = step() - lerp(1.35, 2, go(T.walk, T.leap)); cabinAt(-0.3 + hx, 0.72 + floor(Math.max(z, 0)) + hy, z, eye); cabinAt(0, 0.62 + floor(step()), step(), look); shot('jalan!', 62); }
       else if (t < T.leap + 0.95) { const q = go(T.leap, T.leap + 0.9); cabinAt(0.25, floor(3.2) + 1.25, lerp(2.4, 3.9, q), eye); look.copy(at).lerp(A.copy(eye).addScaledVector(D, 6).addScaledVector(UP, -5), 0.35); shot('tepi!', 72); }
       else if (t < T.jet - 0.25) { eye.copy(edge).addScaledVector(D, 13).addScaledVector(R, 9).addScaledVector(UP, -9); look.copy(at).lerp(E, 0.55); shot('luar!', 72); }
       else if (t < T.jet + 0.75) { const k = go(T.jet - 0.25, T.jet + 0.75); eye.copy(at).addScaledVector(UP, lerp(3, 4.6, k)).addScaledVector(D, -2.4).addScaledVector(R, 1); look.copy(at); shot('nyala!', 70); }
       else if (t < T.front) { const s = u(), back = lerp(3.2, 4.4, go(T.jet, T.jet + 3)) / length; curve.getPointAt(Math.max(0, s - back), eye).addScaledVector(UP, 2.9); curve.getPointAt(Math.min(1, s + 5 / length), look).lerp(at, 0.6); shot('kejar!', 78); camera.rotateZ(-roll * 0.4); }
       else if (t < T.ground) { const s = u(); curve.getPointAt(Math.min(1, s + lerp(3.8, 2.7, go(T.front, T.ground)) / length), eye).addScaledVector(R, 1.5).addScaledVector(UP, -0.7); look.copy(at); shot('depan!', 66); camera.rotateZ(roll * 0.25); }
       else if (t < T.hit) { mark(12, 5.5, 1.1, eye); look.copy(at); shot('tanah!', lerp(38, 62, go(T.ground, T.hit - 0.1))); }
-      else { const k = go(T.hit, T.done); mark(lerp(3.6, 4.3, k), lerp(1.7, 0.9, k), 0.62, eye); mark(0, 0, lerp(0.62, 1.05, go(T.hit + 0.8, T.done)), look); shot('mendarat', 50); }
+      else { const k = go(T.hit, T.done); mark(lerp(3.7, 4.6, k), lerp(-0.5, 0, k), 1.05, eye); mark(0, 0, lerp(0.62, 1.05, go(T.hit + 0.8, T.done)), look); shot('mendarat', 50); }
       eye.copy(camera.position); if (t > T.leap + 1 && eye.y < world.heightAt(eye.x, eye.z) + 0.4) camera.position.y = world.heightAt(eye.x, eye.z) + 0.4;
     }
   };
-  const fall = (q, out) => out.copy(edge).addScaledVector(UP, hip + 0.7 * q - 5.6 * q * q).addScaledVector(D, 3.6 * q);
-  const quiet = s => { for (const x of sounds) x.stop?.(s); sounds = []; }, quietPlane = () => { for (const x of sounds.slice(0, 2)) x.stop?.(1.2); };
+  const fall = (q, out) => out.copy(edge).addScaledVector(UP, hip + 2.4 * q - 5.6 * q * q).addScaledVector(D, 5.5 * q);
+  const sing = from => { song = world.audio()?.play('entrance', { volume: 2, offset: from }) ?? null; if (song) { song.from = from; sounds.push(song); } };
+  const quiet = s => { for (const x of sounds) x.stop?.(s); sounds = []; }, quietPlane = () => { if (!song) for (const x of sounds.slice(0, 2)) x.stop?.(1.2); };
   return self;
 }

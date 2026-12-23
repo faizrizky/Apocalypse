@@ -71,7 +71,7 @@ function makeJutsu(host, world, stage, BASE) {
 
   const rootPoint = (out, f, l, u) => host.root.worldToLocal(out.copy(self.feet).addScaledVector(self.F, f * h).addScaledVector(self.L, l * h).addScaledVector(UP, u * h));
   const burstPoof = (x, y, z, n, size = 1) => { for (let i = 0; i < n; i++) { V.randomDirection(); poof.emit(P.set(x + V.x * 0.18 * h, y + h * rnd(0.1, 0.95), z + V.z * 0.18 * h), V.multiplyScalar(h * rnd(0.6, 2.2) * size), rnd(0.5, 1.1), h * rnd(0.04, 0.12) * size, rnd(0, 0.08)); } };
-  const hum = kind => { loop?.stop(0.35); loop = kind ? world.audio()?.hold(kind) ?? null : null; }; // suara mengisi: menyambung terus dari bola terbentuk sampai dilempar
+  const hum = kind => { loop?.stop(0.7); loop = kind ? world.audio()?.hold(kind) ?? null : null; }; // suara mengisi: menyambung terus dari bola terbentuk sampai dilempar
 
   self.press = () => { if (host.ride ? !host.ride.jog || (host.gold && wind) : host.gold && !wind) return; held = true; self.start(); }; /* Biju Mode punya jurusnya sendiri di tombol yang sama (bijuudama.js, chou.js) */ self.release = () => { held = false; };
   self.start = () => {

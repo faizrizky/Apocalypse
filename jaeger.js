@@ -4,10 +4,11 @@
 // "Gipsy Danger/Pacific Rim" oleh Elite Big Speakerman (CC-BY-4.0): https://sketchfab.com/3d-models/gipsy-dangerpacific-rim-efcc74441fe148ac9f2c5e56b2ed7455
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { makeFlame, makeParticles } from './fx.js';
+import { makeFlame, makeParticles, makeThruster } from './fx.js';
+import { SKY } from './atmosphere.js';
 import { clone as cloneModel } from 'three/addons/utils/SkeletonUtils.js';
 import { detectProfile } from './bones.js';
-import { makeRig, shortest, makeSprings, pose, blend, clip, C, HIP, ANKLE } from './rig.js';
+import { makeRig, shortest, makeSprings, pose, blend, clip, C, HIP, ANKLE, ARMOR } from './rig.js';
 import { makeBody } from './ragdoll.js';
 import { makeHammer, SPIN, spinWobble, GRIP } from './thor.js';
 import { LIMIT, FX } from './drive.js';
@@ -43,6 +44,13 @@ const FLARE = pose({ air: 0.9, bp: -0.16, sp: 0.2, np: 0.35, cu: 0.15, u: [0.8, 
 const SLAM = pose({ hy: -23, hz: -2, bp: 0.5, sp: 0.62, np: -0.25, R: { a: [8, ANKLE, 11], kn: 0.35, u: [0.2, -0.75, 0.62], f: [-0.05, -0.95, 0.3], curl: 1.3 }, L: { a: [8, 8.5, -13], tp: 1, kn: 0.2, u: [0.78, -0.3, -0.55], f: [0.6, -0.1, -0.8], curl: 0.2 } });
 const RISE = pose({ hy: -9, bp: 0.22, sp: 0.36, np: -0.2, R: { a: [7, ANKLE, 6], u: [0.35, -0.9, 0.2], f: [0.1, -0.85, 0.5], curl: 1 }, L: { a: [7, ANKLE, -6], tp: 0.2, u: [0.4, -0.9, -0.1] } });
 const TOUCH_KEYS = [[0, SLAM], [0.75, SLAM], [1.35, RISE], [2, STAND]];
+// Iron Man, video 58,3-59,3 dtk: lutut dan tinju kanan di lantai, kaki kiri menapak di depan, lengan kiri terentang ke samping atas, wajah ke depan; lalu berdiri sambil lengannya turun
+const HERO_SLAM = pose({ hx: 1, hy: -24, hz: -2, bp: 0.5, sp: 0.4, br: 0.2, sr: 0.22, np: -0.3, ny: 0.08, R: { a: [20, 12, -11], tp: 1.15, kn: 0.75, cu: -0.1, cf: 0.1, u: [0.37, -0.52, 0.77], f: [0.31, -0.54, 0.79], curl: 1.4 }, L: { a: [15.5, ANKLE, 10], kn: 0.75, ty: 0.45, cu: 0.35, u: [0.75, -0.34, -0.57], f: [0.93, -0.18, -0.33], curl: 0.1 } });
+// di puncak pendaratan: tinju kanan menapak persis di pasir dengan punggung tangan ke depan, telapak kiri terbuka lurus, lutut kanan ke tanah dengan ujung sepatu menumpu
+const SLAM_REACH = { k: 0, R: new THREE.Vector3(), pole: [0.2, -0.3, -1], knee: { R: [1, -0.9, 0.5] }, palm: { R: { f: new THREE.Vector3(0, -1, 0.1), n: new THREE.Vector3(0.4, 0, -0.9) }, L: { f: new THREE.Vector3(0.85, 0.5, -0.1), n: new THREE.Vector3(0.3, -0.6, -0.7) } } };
+const HERO_RISE = pose({ hy: -15, hz: -1, bp: 0.45, sp: 0.45, br: 0.1, sr: 0.12, np: -0.3, ny: 0.05, R: { a: [13, 8.5, -13], tp: 0.7, kn: 0.4, cu: -0.15, u: [0.27, -0.5, 0.82], f: [0.07, -0.49, 0.87], curl: 1.2 }, L: { a: [13, ANKLE, 8], kn: 0.45, ty: 0.35, cu: 0.1, u: [0.81, -0.49, 0.33], f: [0.31, -0.4, 0.86], curl: 0.8 } });
+const HERO_UP = pose({ hy: -6, hz: 1, bp: 0.22, sp: 0.28, br: 0.02, np: -0.25, R: { a: [8.5, 6.5, -7], tp: 0.25, kn: 0.25, u: [0.37, -0.79, 0.49], f: [-0.03, -0.69, 0.72], curl: 1 }, L: { a: [8.5, ANKLE, 5], kn: 0.25, ty: 0.25, u: [0.38, -0.82, 0.42], f: [0.03, -0.69, 0.72], curl: 0.9 } });
+const HERO_KEYS = [[0, HERO_SLAM], [0.85, HERO_SLAM], [1.2, HERO_RISE], [1.5, HERO_UP], [2, ARMOR]];
 // kuda-kuda menembak: kaki kiri di depan, badan menyerong, bahu naik, bungkuk sedikit; lengan diatur bidikan
 const GUN = pose({ hy: -8.5, hz: 1, bp: 0.2, by: -0.3, sp: 0.22, sy: -0.38, np: -0.16, ny: 0.62, cu: 0.42, curl: 0.2, R: { a: [10, ANKLE, -13], ty: 0.75, kn: 0.35, curl: 1.3, cf: 0.3 }, L: { a: [7, ANKLE, 13], ty: 0.1, kn: 0.2, curl: 0.95, cf: 0.85 } });
 const GUN_AIR = pose({ air: 1, by: -0.2, sy: -0.4, ny: 0.55, cu: 0.35, curl: 0.2, R: { curl: 1.3, cf: 0.3 }, L: { curl: 0.95, cf: 0.85 } });
@@ -117,7 +125,9 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   const gltf = await new GLTFLoader().loadAsync(url, e => onBytes?.('model', e)), model = normalise(gltf.scene);
   model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; } });
   const pristine = moves.doubles ? cloneModel(model) : null; // salinan pose istirahat untuk bunshin, dibuat sebelum rangkanya digerakkan
-  const rig = makeRig(model), springs = makeSprings(), { R, L } = rig;
+  if (gaitStyle === 'armor') model.traverse(o => { if (o.isBone && /(Left|Right)Arm$/.test(o.name)) o.position.multiplyScalar(0.87); }); // pangkal lengan dirapatkan: bahu modelnya jauh lebih lebar daripada zirah di filmnya
+  const REST = gaitStyle === 'armor' ? ARMOR : STAND;
+  const rig = makeRig(model), springs = makeSprings(), { R, L } = rig; if (gaitStyle === 'armor') Object.assign(rig, { soft: true, fist: 1 });
   // klip bawaan model (Thor): diam/jalan/lari dipakai saat berdiri bebas; membidik, skill, terbang, terpental tetap pose prosedural
   for (const b of [moves.borrow ?? []].flat()) gltf.animations.push(...retarget(await new GLTFLoader().loadAsync(b.url), b.clips, rig)); // borrow: satu atau beberapa sumber klip
   const clipNamed = key => !key ? null : typeof key === 'string' ? gltf.animations.find(a => a.name.startsWith(key)) : gltf.animations.find(a => key?.test(a.name));
@@ -169,7 +179,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   }
   // pose kunci dibuat untuk kaki Gipsy: karakter yang tungkainya lebih pendek (Thor) turun dan melangkah sebanding, supaya lututnya tidak terlipat habis
   const legK = clamp(1 - R.lift / rig.unit / (HIP - ANKLE), 0.6, 1), fit = keys => legK > 0.97 ? keys : keys.map(([t, p]) => { const q = p.slice(); for (const k of ['hy', 'azR', 'azL']) q[C[k]] *= legK; return [t, q]; });
-  const touchKeys = fit(TOUCH_KEYS), PRONE = fit([[0.75, PUSHUP], [1.6, KNEEL], [2.3, RISE], [2.8, DAZED]]), SUPINE = fit([[0.8, SITUP], [1.65, SQUAT], [2.3, RISE], [2.8, DAZED]]);
+  const touchKeys = fit(gaitStyle === 'armor' ? HERO_KEYS : TOUCH_KEYS), PRONE = fit([[0.75, PUSHUP], [1.6, KNEEL], [2.3, RISE], [2.8, DAZED]]), SUPINE = fit([[0.8, SITUP], [1.65, SQUAT], [2.3, RISE], [2.8, DAZED]]);
   let animK = 0, yawK = 0, haK = 0; const haGoal = [0, 0, 0];
   // IK dua ruas di ruang dunia: lengan atas lalu lengan bawah diputar dari arahnya sekarang ke arah sasaran (siku condong ke pole)
   const IK = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d1: new THREE.Vector3(), d2: new THREE.Vector3(), q: new THREE.Quaternion(), p: new THREE.Quaternion(), w: new THREE.Quaternion() };
@@ -211,6 +221,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   // ---- api, asap, cahaya ----
   const hot = new THREE.Color(3.6, 2.6, 1.6), cool = new THREE.Color(2.2, 0.7, 0.1);
   const nozzles = [['hand', R.fore, R.wrist], ['hand', L.fore, L.wrist], ['foot', R.calf, R.sole], ['foot', L.calf, L.sole]].map(([kind, from, to]) => { // api putih-panas di pangkal, jingga di ujung (bukan biru seperti api NOS truk)
+    if (gaitStyle === 'armor') { const flame = makeThruster(); scene.add(flame); return { kind, from, to, flame, limb: from === R.fore ? R : L, power: 0, dir: new THREE.Vector3(0, -1, 0) }; }
     const flame = makeFlame(2.2), pos = flame.geometry.attributes.position, col = flame.geometry.attributes.color, c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) { const t = pos.getY(i) / 2.2; c.copy(hot).lerp(cool, Math.min(1, t * 1.8)).multiplyScalar(1 - t * t); col.setXYZ(i, c.r, c.g, c.b); }
     scene.add(flame); return { kind, from, to, flame, power: 0, dir: new THREE.Vector3(0, -1, 0) };
@@ -232,6 +243,11 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   let yawRate = 0, edgeT = 0, phase = 0, walkV = 0, boostK = 0, windup = 0, boom = -9, thrustLoop = null, recoil = 0, aimHold = 0, aimAge = 0, speedWas = 0, surge = 0;
   const queue = [], done = new Set(), steps = [0, 0], want = pose(), tmp = pose(), from = pose(), aimDir = new THREE.Vector3(0, 0, 1);
   const P = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M = new THREE.Matrix4();
+  const slamReach = () => {
+    if (gaitStyle !== 'armor' || self.mode !== 'touch') return null;
+    const k = 1 - smoothstep(self.t, 0.8, 1.2), x = -16.5, z = 13, c = Math.cos(self.heading), s = Math.sin(self.heading); if (k <= 0) return null;
+    SLAM_REACH.k = k; SLAM_REACH.R.set(x, 4.9 + (floorAt(self.x + (c * x + s * z) * S, self.z + (c * z - s * x) * S) - self.y) / S, z).multiplyScalar(rig.unit); return SLAM_REACH;
+  };
   const floorAt = (x, z) => Math.max(heightAt(x, z), waterAt(x, z));
   const entry = pose(), entryV = pose(); // pose dan laju tiap sendi saat ganti gerakan: sasaran baru dibaurkan dari sini, supaya sendinya tidak tersentak
   const to = mode => { entry.set(springs.x); entryV.set(springs.v); self.mode = mode; self.t = 0; done.clear(); springs.cut = true; };
@@ -243,7 +259,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     if (self.mode !== 'hidden') return; // sudah ada di gurun (mungkin sedang tergeletak): tinggal ambil kendali
     Object.assign(self, { x, z, heading, y: floorAt(x, z), vx: 0, vy: 0, vz: 0 });
     self.focus.set(x, self.y + 9.8 * size, z); // kamera langsung menatap karakter, tidak menyusul dari tempat lama
-    springs.x.set(STAND); springs.v.fill(0);
+    springs.x.set(REST); springs.v.fill(0);
     to('stand');
   };
   // kembali ke menu karakter: karakter dimatikan apa pun keadaannya (terbang, terpental, memakai skill), lalu muncul baru saat dipilih lagi
@@ -256,8 +272,8 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     rig.offset.identity();
   };
   self.leave = () => { if (self.mode === 'stand' && !self.skill?.busy) { self.ride?.quit(); self.active = false; } };
-  self.perform = act => { self.act = act; to('scene'); }; // adegan (intro.js) memegang tempat, arah, dan pose badan
-  self.slam = (x, z, heading) => { Object.assign(self, { x, z, heading, y: floorAt(x, z), vx: 0, vy: 0, vz: 0, act: null }); walkV = 0; to('touch'); onCue('land'); springs.kick({ hy: -90, sp: 4 }); }; // superhero landing
+  self.perform = act => { self.act = act; phase = act.phase ?? phase; to('scene'); }; // adegan (intro.js) memegang tempat, arah, dan pose badan
+  self.slam = (x, z, heading) => { Object.assign(self, { x, z, heading, y: floorAt(x, z), vx: 0, vy: 0, vz: 0, act: null }); walkV = 0; if (gaitStyle === 'armor') { blend(springs.x, springs.x, HERO_SLAM, 0.9); springs.v.fill(0); } /* sudah merunduk saat dentumannya terdengar; sebelum to(), yang membaur dari pose terakhir */ to('touch'); onCue('land'); springs.kick({ hy: -90, sp: 4 }); }; // superhero landing
   self.ground = () => { to('stand'); self.y = floorAt(self.x, self.z); self.vx = self.vy = self.vz = 0; walkV = 0; }; // skill mendaratkan karakter yang sedang terbang
   self.canFly = takeoff !== 'none';
   self.soar = quiet => { if (self.mode !== 'fly') { to('fly'); self.y += 0.4; } if (quiet) return; /* baru ngeden, belum melesat */ onCue('dash'); springs.kick({ sp: -5, bp: 2.5, uzR: -9, uzL: -9 }); for (let i = 0; i < 70; i++) vapor.emit(P.copy(self.focus), V.set(rnd(-1, 1), rnd(-0.6, 1), rnd(-1, 1)).multiplyScalar(60 * size), rnd(0.3, 0.7), rnd(2, 5) * size, 0.2, -1e3); }; // super dash: langsung melesat, juga dari tanah
@@ -303,9 +319,19 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   let muzzle = 0;
 
   // ---- efek ----
+  const thruster = (dt, n, ground) => { // zirah: tanpa kepulan asap dan bunga api, cukup cahaya; pasir tersibak kalau dekat tanah
+    const foot = n.kind === 'foot', u = n.flame.material.uniforms, k = n.power * (0.92 + Math.random() * 0.16);
+    if (foot) { n.to.getWorldPosition(P); n.dir.copy(P).sub(n.from.getWorldPosition(V)).normalize(); n.flame.position.copy(P); }
+    else { rig.palm(n.limb, P); rig.palmDir(n.limb, n.dir); n.flame.position.copy(P).addScaledVector(n.dir, 1.6 * S); } // keluar dari telapak, bukan searah lengan
+    u.dir.value.copy(n.dir); u.time.value += dt; u.k.value = Math.min(1.25, 0.35 + k * 0.8);
+    u.ball.value = (foot ? 13 : 7.5) * S * (0.6 + 0.4 * k) * (1 + 0.35 * boostK); u.wide.value = (foot ? 5.2 : 3) * S * (1 + 0.3 * boostK); u.len.value = (foot ? 34 : 9) * S * k * (1 + 1.8 * boostK);
+    const above = P.y - ground;
+    if (foot && n.dir.y < -0.4 && above < 3) for (let i = Math.floor(dt * 60 * n.power * (1 - above / 3) + Math.random()); i > 0; i--) { const a = Math.random() * 6.28, sp = rnd(2, 7); dust.emit(N.set(P.x, ground + 0.05, P.z), V.set(Math.cos(a) * sp, rnd(0.2, 1.2), Math.sin(a) * sp), rnd(0.5, 1.1), rnd(0.2, 0.6), 0.25, ground); }
+  };
   const jet = (dt, n, ground) => { // api + percikan + asap dari satu nosel, searah lengan bawah / betisnya
     n.flame.visible = n.power > 0.02;
     if (!n.flame.visible) return;
+    if (gaitStyle === 'armor') return thruster(dt, n, ground);
     const foot = n.kind === 'foot', len = (foot ? 13 : 7) * size * n.power * (0.88 + Math.random() * 0.24) * (1 + 2.4 * boostK), wide = (foot ? 3 : 2) * size * (0.45 + n.power * 0.5) * (1 + 0.7 * boostK);
     n.to.getWorldPosition(P);
     n.dir.copy(P).sub(n.from.getWorldPosition(V)).normalize();
@@ -426,8 +452,9 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   };
 
   // ---- siklus langkah: telapak yang menapak bergerak mundur persis secepat badan maju, jadi tidak meluncur di pasir ----
-  // gaya langkah: bawaan (Gipsy, Iron Man) atau 'hero' (Goku, Naruto)
-  const G = gaitStyle === 'hero' // langkah Gipsy untuk badan manusia atletis: telapak selebar pinggul (bukan kaki robot), goyang dan lengan lebih rapat, langkah lebih ringan
+  // gaya langkah: bawaan (Gipsy, Thor), 'hero' (Goku, Naruto), atau 'armor' (Iron Man)
+  const G = gaitStyle === 'armor' ? { walk: 0.41 } // langkahnya sendiri: armorGait
+    : gaitStyle === 'hero' // langkah Gipsy untuk badan manusia atletis: telapak selebar pinggul (bukan kaki robot), goyang dan lengan lebih rapat, langkah lebih ringan
     ? { feet: [4.2, 3], sway: 1, roll: 0.03, hipYaw: 0.11, chest: -0.2, head: 0.11, armOut: 0.2, swing: [0.52, 0.75], elbow: [0.35, 1.35], hand: [0.06, -0.1], lift: 9, lean: 0.22, cycle: [1.02, 0.62], walk: 0.62 } // walk: jalan lebih pelan, supaya jangkauan langkah sebanding Gipsy (tidak mengangkang)
     : { feet: [5.6, 4], sway: 1.5, roll: 0.045, hipYaw: 0.13, chest: -0.3, head: 0.17, armOut: 0.26, swing: [0.38, 0.72], elbow: [0.3, 1.35], hand: [0.1, -0.12], lift: 8.5, lean: 0.2, cycle: [1.02, 0.62] };
   // model yang pose bind-nya jongkok (Naruto): kaki lebih panjang daripada tinggi pinggulnya, jadi pinggul dinaikkan ke tinggi berdiri dan digeser ke atas telapak
@@ -439,7 +466,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     const T = lerp(G.cycle[0], G.cycle[1], run) * size ** 0.25, /* badan kecil melangkah lebih cepat dan lebih pendek (Gipsy: size 1, tidak berubah) */ duty = lerp(0.62, 0.38, run), half = turning ? 0 : v / S * T * duty / 2;
     phase += dt / (turning ? 0.95 : T) * (walkV < 0 ? -1 : 1) * (turning || 1);
     const osc = (f, o) => Math.cos(Math.PI * 2 * (f * phase - o));
-    out.set(STAND);
+    out.set(REST);
     const set = (k, x) => { out[C[k]] = x; };
     let reach = 0; // pinggul hanya turun secukupnya supaya kaki yang menapak sampai ke tanah (lutut lurus di tengah pijakan)
     [['R', 0], ['L', 0.5]].forEach(([s, o], i) => {
@@ -460,6 +487,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       set('ux' + s, G.armOut); set('uy' + s, -Math.cos(swing)); set('uz' + s, Math.sin(swing));
       set('fx' + s, lerp(G.hand[0], G.hand[1], run)); set('fy' + s, -Math.cos(swing + elbow)); set('fz' + s, Math.sin(swing + elbow)); set('curl' + s, lerp(0.6, 1.3, run));
       if (n !== steps[i] && v > 1.5) { const foot = i ? L.sole : R.sole; foot.getWorldPosition(A); puffs(A.x, A.z, 12 + 26 * run, 8 + 14 * run, 4 + 4 * run); if (size >= 1) { onCue('step', run); springs.kick({ hy: -3 - 5 * run }); } } /* hentakan, gemuruh, dan getar layar hanya untuk raksasa (Gipsy); badan kecil cuma debu tipis */
+      if (n !== steps[i] && size < 1 && (v > 0.3 || turning > 0.25)) onCue('stride', run); // langkah badan kecil: hanya bunyi (Iron Man)
       steps[i] = n;
     });
     const mid = osc(2, duty), lead = osc(1, 0);
@@ -468,6 +496,40 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     set('bp', lerp(0.03, G.lean, run) * Math.sign(walkV || 1)); set('sp', lerp(0.04, 0.14, run)); set('np', lerp(-0.03, -0.24, run));
     return clamp(Math.max(v / (4 * pace), turning), 0, 1); // pace: badan kecil berjalan lebih pelan, pose jalannya tetap harus penuh
   };
+
+  // Iron Man (video pkUkgr8rL6w): langkah dibatasi sepanjang jangkauan kakinya dan temponya yang mengikuti kecepatan, jadi pinggul tidak pernah anjlok di antara jalan dan lari
+  const armorGait = (out, dt) => {
+    const v = Math.abs(walkV), run = smoothstep(v, 1.9, 4.2), turning = v < 0.4 ? Math.min(1, Math.abs(yawRate) / 0.9) : 0, amp = clamp(v / 1.3, 0, 1) ** 0.6;
+    const duty = lerp(0.6, 0.32, run) - 0.11 * smoothstep(v, 4.2, 8.5), front = lerp(14, 11.5, run) * amp, back = lerp(19.5, 20.5, run) * amp, toe = lerp(5, 6, run) * amp;
+    phase += dt * Math.max(v * duty / Math.max(0.05, (front + back) * S) * (walkV < 0 ? -1 : 1), turning);
+    out.set(REST);
+    const set = (k, x) => { out[C[k]] = x; }, osc = (f, o) => Math.cos(Math.PI * 2 * (f * phase - o));
+    [['R', 0], ['L', 0.5]].forEach(([s, o], i) => {
+      const n = Math.floor(phase + o), ph = phase + o - n; let z, y, tp;
+      if (ph < duty) { // menapak: tumit dulu, telapak rata, lalu tumit terangkat sampai ujung jari menolak
+        const p = ph / duty, roll = smoothstep(p, 0.55, 1), heel = (1 - smoothstep(p, 0, 0.22)) * amp;
+        z = lerp(front, -back, p); y = roll * toe + 0.6 * heel; tp = roll * 0.75 * amp - 0.3 * heel * (1 - 0.7 * run);
+      } else { // mengayun: kecepatan di kedua ujungnya sama dengan saat menapak, jadi telapaknya tidak menyentak
+        const u = (ph - duty) / (1 - duty), u2 = u * u, u3 = u2 * u, m = -(front + back) / duty * (1 - duty) * lerp(0.7, 0.45, run);
+        z = (2 * u3 - 3 * u2 + 1) * -back + (3 * u2 - 2 * u3) * front + (u3 - 2 * u2 + u) * m + (u3 - u2) * m;
+        y = toe * (1 - u) ** 2 * (1 + 2 * u) + 0.6 * amp * u2 + (lerp(1.6, 10, run) * amp + 2.4 * turning) * Math.sin(Math.PI * u ** 0.8) ** 2;
+        tp = lerp(0.75, -0.3 * (1 - 0.7 * run), smoothstep(u, 0.1, 0.9)) * amp + 0.3 * run * Math.sin(Math.PI * u);
+      }
+      set('ax' + s, lerp(3.9, 3, run)); set('ay' + s, ANKLE + y); set('az' + s, z); set('tp' + s, tp); set('ty' + s, 0.1); set('kn' + s, 0.12);
+      // lengan: jalan = hampir lurus, ayunan kecil dari bahu, siku menekuk sedikit saat ke depan; lari = siku menekuk dan terbuka
+      const c = Math.cos(Math.PI * 2 * (ph - 0.04)), fwd = (1 - c) / 2, swing = -c * lerp(0.3, 0.8, run) * lerp(amp, 1, run) - 0.02, bend = lerp(0.18 + 0.17 * fwd, 1.35 + 0.25 * fwd, run), wide = lerp(0.19, 0.55, run);
+      set('ux' + s, wide); set('uy' + s, -Math.cos(swing)); set('uz' + s, Math.sin(swing)); set('fx' + s, lerp(0.07, 0.22 - 0.4 * fwd, run)); set('fy' + s, -Math.cos(swing + bend)); set('fz' + s, Math.sin(swing + bend)); set('curl' + s, lerp(0.95, 1.2, run));
+      if (n !== steps[i] && v > 1) { (i ? L.sole : R.sole).getWorldPosition(A); puffs(A.x, A.z, 12 + 26 * run, 8 + 14 * run, 4 + 4 * run); }
+      if (n !== steps[i] && (v > 0.3 || turning > 0.25)) onCue('stride', run);
+      steps[i] = n;
+    });
+    const lead = osc(1, 0) * amp, over = osc(1, duty / 2) * amp; // over: berat di kaki kanan (+) atau kiri (-)
+    set('hy', lerp(-(1.75 + 1.35 * osc(2, duty - 0.5)) * amp, -3 - 1.5 * osc(2, duty), run)); // jalan: tertinggi saat satu kaki menapak; lari: tertinggi saat melayang
+    set('hx', -lerp(1.6, 0.7, run) * over); set('hz', 0); set('by', lerp(0.11, 0.15, run) * lead); set('sy', -lerp(0.21, 0.36, run) * lead); set('ny', lerp(0.1, 0.2, run) * lead);
+    set('br', 0.03 * over); set('sr', -0.045 * over); set('bp', lerp(0.03, 0.24, run) * Math.sign(walkV || 1)); set('sp', lerp(0, 0.12, run)); set('np', lerp(0, -0.26, run));
+    return Math.max(smoothstep(v, 0.05, 0.7), turning);
+  };
+  const stride = gaitStyle === 'armor' ? armorGait : gait;
 
   // ---- ragdoll ----
   let pelvisBone = R.thigh.parent; while (!rig.data.has(pelvisBone)) pelvisBone = pelvisBone.parent; // lewati simpul perantara (…_scaleCompensation)
@@ -553,7 +615,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     Q2.setFromAxisAngle(UP, -heading);
     rig.offset.copy(Q2).multiply(Q).multiply(Q2.setFromAxisAngle(V.set(1, 0, 0), -springs.x[C.bp]));
     from.set(springs.x);
-    getKeys = [[0, from], ...(prone ? PRONE : SUPINE), [GETUP, STAND]];
+    getKeys = [[0, from], ...(prone ? PRONE : SUPINE), [GETUP, REST]];
     to('getup');
     onCue('getup');
   };
@@ -640,14 +702,14 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       if (ride || waterAt(nx, nz) === -Infinity || waterAt(self.x, self.z) !== -Infinity) { self.x = nx; self.z = nz; } else walkV = 0; // tidak masuk danau
       self.y = approach(self.y, floorAt(self.x, self.z), 14, dt);
       self.vx = Math.sin(self.heading) * walkV; self.vz = Math.cos(self.heading) * walkV; self.vy = 0;
-      const moving = ride ? 0 : gait(tmp, dt);
-      want.set(STAND); ride?.stance?.(want);
-      want[C.hy] += 0.12 * noise(1.4, 0); want[C.sp] += 0.02 * noise(1.4, 0.6); want[C.hx] += 0.4 * noise(0.5, 2); want[C.ny] += 0.12 * noise(0.37, 1); want[C.cuR] = want[C.cuL] = 0.03 * noise(1.4, 0.9); // bernapas, berat badan berpindah
+      const moving = ride ? 0 : stride(tmp, dt);
+      want.set(REST); ride?.stance?.(want);
+      want[C.hy] += 0.12 * noise(1.4, 0); want[C.sp] += 0.02 * noise(1.4, 0.6); want[C.hx] += 0.4 * noise(0.5, 2); want[C.ny] += 0.12 * noise(0.37, 1); want[C.cuR] = want[C.cuL] = REST[C.cuR] + 0.03 * noise(1.4, 0.9); // bernapas, berat badan berpindah
       blend(want, want, GUN, self.aim);
       if (moving > 0.01) { const keep = self.aim; blend(want, want, tmp, moving); if (keep > 0.01) for (const k of ['sy', 'ny', 'cuR', 'cuL', 'cfR', 'cfL', 'curlR', 'curlL']) want[C[k]] = lerp(want[C[k]], GUN[C[k]] * (k === 'sy' ? 1.9 : 1), keep); }
       if (dashT < DASH) blend(want, want, RUNSET, smoothstep(dashT, 0, DASH * 0.7));
       want[C.br] -= yawRate * 0.07 * clamp(Math.abs(walkV) / 12, 0, 1); want[C.sy] += yawRate * 0.14; want[C.ny] += yawRate * 0.22; // kepala dan dada menoleh duluan ke arah belok
-      if (gaitStyle === 'hero') stiff = size ** -0.25; // tempo langkah badan kecil lebih cepat: pegas ikut dipercepat, kalau tidak ayunan lengan teredam dan tertinggal
+      if (gaitStyle) stiff = size ** -0.25; // tempo langkah badan kecil lebih cepat: pegas ikut dipercepat, kalau tidak ayunan lengan teredam dan tertinggal
       if (input.brake && self.aim < 0.3 && !self.skill?.list.some(s => s.held)) self.takeoff(); // Spasi ditahan = charge (charge.js), diketuk = terbang; stik HP langsung terbang
     } else if (self.mode === 'brace') {
       clip(hammer ? HAMMER_KEYS : BRACE_KEYS, t, want);
@@ -725,11 +787,11 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       self.vy = approach(self.vy, -Math.min(20, 7 + h * 0.8), 4, dt);
       loose = clamp(h / 10, 0, 1); hands = 0.5; feet = 0.8;
     } else if (self.mode === 'scene') {
-      const a = self.act; a.pose(want, dt, t); walkV = a.walk; const m = gait(tmp, dt); if (m > 0.01) blend(want, want, tmp, m);
+      const a = self.act; a.pose(want, dt, t); walkV = a.walk; const m = stride(tmp, dt); if (m > 0.01) blend(want, want, tmp, m);
       Object.assign(self, { x: a.at.x, y: a.at.y, z: a.at.z, vx: a.vel.x, vy: a.vel.y, vz: a.vel.z, heading: a.heading }); hands = a.hands; feet = a.feet; stiff = a.stiff; loose = a.loose;
     } else if (self.mode === 'touch') {
       clip(touchKeys, t, want);
-      stiff = lerp(2, 1, smoothstep(t, 0.1, 0.5));
+      stiff = lerp(gaitStyle === 'armor' ? 4 : 2, 1, smoothstep(t, 0.1, 0.5));
       if (t > 2) to('stand');
     } else if (self.mode === 'rag') {
       doll.step(Math.min(dt, 0.034), floorAt);
@@ -779,7 +841,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     if (self.ride) { const { seat } = self.ride; self.ride.step(dt, time, walkV, yawRate); root.position.copy(seat); } // step boleh mengakhiri tunggangan (Naruto mendarat)
     const s = Math.sin(self.heading), c = Math.cos(self.heading);
     const drop = self.ride || airborne() || self.mode === 'scene' || self.mode === 'rag' || rise > 0.05 ? null : (side, x, z) => clamp((floorAt(self.x + (c * x + s * z) * S, self.z + (c * z - s * x) * S) - self.y) / S, -9, 9); // telapak mengikuti kontur pasir
-    rig.apply(springs.x, lean, { drop, aim: self.aim > 0.001 ? { k: self.aim, dir: aimDir } : null, reach: self.mode === 'stand' || self.mode === 'fly' ? self.skill?.reach : null });
+    rig.apply(springs.x, lean, { drop, aim: self.aim > 0.001 ? { k: self.aim, dir: aimDir } : null, reach: slamReach() ?? (self.mode === 'stand' || self.mode === 'fly' ? self.skill?.reach : null) });
     if (mixer) { // klip menimpa pose prosedural, dibaurkan masuk-keluar
       // skill dengan klip sendiri (kamehameha): klip ditahan di pose mengisi selama tombol ditahan, lalu lanjut ke pose menembak
       const sk = self.skill?.active, list = sk && special[sk.kind];
@@ -881,11 +943,12 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     self.power = Math.max(nozzles[0].power, nozzles[2].power);
     muzzle = approach(muzzle, 0, 12, dt);
     if (muzzle > 0.05) light.position.copy(flashAt); else light.position.set(self.x, self.y + 4, self.z);
-    light.color.set(self.flare.k > 1 ? self.flare.color ?? 0x9cc8ff : 0xff9a40);
+    light.color.set(self.flare.k > 1 ? self.flare.color ?? 0x9cc8ff : gaitStyle === 'armor' ? 0xffcf96 : 0xff9a40);
     light.distance = 220 * Math.max(size, 0.2);
     light.intensity = size ** 1.5 * (1500 * self.power * (self.mode === 'brace' ? 0.35 : 1) + 1500 * muzzle + 5000 * Math.max(0, 1 - (time - boom) / 0.6) + 70000 * Math.max(0, 1 - (time - shockLight) / 0.35)) * (0.9 + Math.random() * 0.2);
 
     if (self.flare.k > 1) { light.position.copy(self.flare.at); light.intensity = self.flare.k; }
+    else if (gaitStyle === 'armor' && light.intensity < 1.6 * (1 - SKY.day.value)) { light.intensity = 1.6 * (1 - SKY.day.value); light.color.set(0xc4d6ff); light.position.set(self.x - Math.sin(self.heading - 0.6) * 1.8, self.y + 3, self.z - Math.cos(self.heading - 0.6) * 1.8); } // malam: cahaya bulan tipis dari belakang atas, kalau tidak zirah logamnya jadi siluet hitam
 
     // ledakan lepas landas: bola api, cincin kejut, tiang debu
     const b = time - boom, on = b >= 0 && b < 2.4;

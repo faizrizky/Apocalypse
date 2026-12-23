@@ -109,7 +109,7 @@ export function common(host, world, stage, code, T, { hue = GOLD, ready = () => 
   self.h = stage.h; const h = self.h, nova = makeNova(scene, camera, hue), target = v(), P = v(), V = v(); let boom = null, scar = null;
   Object.assign(self, { target, held: false, charge: 0, loop: null });
   self.power = () => 1 + 1.6 * fillOf(self.charge); /* pengali ledakan */ self.swell = () => 1 + 0.9 * fillOf(self.charge); // pengali bola
-  self.hum = kind => { self.loop?.stop(0.35); self.loop = kind ? world.audio()?.hold(kind) ?? null : null; }; // suara mengisi: menyambung terus dari bola terbentuk sampai dilempar
+  self.hum = kind => { self.loop?.stop(0.7); self.loop = kind ? world.audio()?.hold(kind) ?? null : null; }; // suara mengisi: menyambung terus dari bola terbentuk sampai dilempar
   const begin = self.begin; self.begin = () => { const ok = begin(); if (ok) self.reaimed = false; return ok; };
   self.press = () => { if (ready()) { self.held = true; self.start(); } }; self.release = () => { self.held = false; };
   self.tick = dt => { const filling = self.held && self.t >= T.full && self.t < T.full + 0.1; if (filling) { self.charge += dt; self.loop?.level(fillOf(self.charge)); } if (!self.reaimed && self.t >= T.full + 0.12 && self.phase === 'on') { self.reaimed = true; self.aim(self.R); } /* bidikan yang dipakai: yang terakhir, saat tombol dilepas */ const before = self.t; self.t += filling ? 0 : dt * (self.t < T.go - 0.1 ? 0.76 : 1); /* ancang-ancang lebih berat, lemparannya tetap cepat */ return x => before < x && self.t >= x; };

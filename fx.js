@@ -188,6 +188,29 @@ export function makeFlame(length = 2.2) {
   return mesh;
 }
 
+// pendorong zirah (Iron Man 2): bola cahaya putih-emas di sol atau telapak, dengan ekor kabur yang menipis. Dua bidang yang selalu menghadap kamera: ekor sepanjang dir, lalu bolanya.
+export function makeThruster() {
+  const geo = new THREE.BufferGeometry(), quad = [-1, 0, 1, 0, 1, 1, -1, 0, 1, 1, -1, 1];
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 1].flatMap(kind => Array.from({ length: 6 }, (_, i) => [quad[i * 2], quad[i * 2 + 1], kind]).flat()), 3));
+  const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    uniforms: { dir: { value: new THREE.Vector3(0, -1, 0) }, len: { value: 1 }, wide: { value: 1 }, ball: { value: 1 }, k: { value: 1 }, time: { value: 0 } },
+    vertexShader: `uniform vec3 dir; uniform float len, wide, ball; varying vec3 q;
+      void main(){ q = position; vec4 c = viewMatrix * vec4(modelMatrix[3].xyz, 1.); vec3 a = mat3(viewMatrix) * dir, toCam = normalize(-c.xyz);
+        if (position.z < .5) { vec3 s = cross(a, toCam); s /= max(length(s), .15); c.xyz += a * position.y * len + s * position.x * wide; }
+        else c.xyz += vec3(position.x, position.y * 2. - 1., 0.) * ball + toCam * ball * .22; // sedikit ke depan: silaunya meluber di atas zirah
+        gl_Position = projectionMatrix * c; }`,
+    fragmentShader: `uniform float k, time; varying vec3 q; float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1., 0.)), f.x), mix(hs(i + vec2(0., 1.)), hs(i + 1.), f.x), f.y); }
+      void main(){ vec3 hot = vec3(1., .93, .78), gold = vec3(1., .56, .16), col;
+        if (q.z < .5) { float t = clamp(q.y, 0., 1.) /* interpolasi bisa lewat 1 sedikit: pow() jadi NaN dan bloom menyebarkannya jadi kotak putih */, w = mix(.3, .8, smoothstep(0., .35, t)), d = q.x / w, n = .65 + .7 * vn(vec2(q.x * 2.5, t * 5. - time * 14.));
+          col = hot * 3.2 * exp(-d * d * 14.) * pow(1. - t, 5.) + gold * 1.1 * exp(-d * d * 4.) * pow(1. - t, 2.2) * n * smoothstep(1., .75, abs(q.x)); }
+        else { float r = length(vec2(q.x, q.y * 2. - 1.)); if (r > 1.) discard; float e = 1. - r;
+          col = hot * 7. * smoothstep(.27, .12, r) + mix(gold, hot, .25) * 1.6 * exp(-r * r * 14.) + gold * .3 * e * e; }
+        gl_FragColor = vec4(col * k, 1.); }`
+  }));
+  mesh.frustumCulled = false; mesh.visible = false; return mesh;
+}
+
 // efek layar ala anime untuk skill: tepi pelangi (chromatic aberration) dari titik pusat, pinggiran gelap kebiruan, garis kecepatan.
 // Nilai 0 = mati; pass dilewati seluruhnya kalau semuanya 0.
 export class ScreenPass extends Pass {

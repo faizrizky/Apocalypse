@@ -689,7 +689,7 @@ const HUMANOIDS = {
      combo: ['hit 4_', 'hit 2_', 'kick 1_', 'hit 10_', 'kick 2_', 'hit 5_', 'kick 4_', 'hit 1_', 'kick 3_', 'hit 7_', 'kick 5_', 'kick 6_', 'kick 7_', 'hit 9_', 'kick 8_', 'hit 3_'], skills: KAME, borrow: BORROW.borrow } },
   naruto: { name: 'NARUTO', face: 0.045, url: './assets/naruto.glb', size: 0.14, build: 0.575, takeoff: 'none', gait: 'hero', skill1: 'Odama Rasengan', skill2: 'Odama Rasen\u00ADshuriken', skill3: 'Biju Mode', skill4: 'Summon Kurama', gold1: 'Rasen Tarengan', gold2: 'Rasen\u00ADshuriken', rideGold2: 'Chou Biju Rasen\u00ADshuriken', moves: { doubles: true, idle: 'idle_', walk: false, run: 'run_', runAlways: true, jog: 11, dash: 30, cadence: 1, wind: true, comboSpeed: 1.45, combo: ['punch_', 'pocket knife kick_', 'pocket knife kick2_'] } },
   thor: { name: 'THOR', url: './assets/thor.glb', size: 0.14, takeoff: 'hammer', skill1: 'Lempar Mjolnir', skill2: 'Petir Mjolnir', skill3: 'All Father Strength' },
-  ironman: { name: 'IRON MAN', face: 0.09, url: './assets/ironman.glb', size: 0.14, build: 0.77, boosters: true, skill1: 'Repulsor', skill2: 'Unibeam', skill3: 'Rudal Nuklir', skill4: 'Clean Slate', moves: {} }
+  ironman: { name: 'IRON MAN', face: 0.09, url: './assets/ironman.glb', size: 0.14, build: 0.77, boosters: true, gait: 'armor', skill1: 'Repulsor', skill2: 'Unibeam', skill3: 'Rudal Nuklir', skill4: 'Clean Slate', moves: {} }
 };
 const tallOf = id => 14 * (HUMANOIDS[id]?.size ?? 1); // meter
 const fighters = {};
@@ -708,6 +708,11 @@ const announce = set => {
 // Jumlah lampu selalu sama untuk karakter mana pun, jadi shader yang sudah dikompilasi terus dipakai ulang.
 const sceneLights = () => { const out = new Set(); scene.traverse(o => { if (o.isLight) out.add(o); }); return out; };
 const useLightsOf = who => { for (const f of Object.values(fighters)) if (f?.lights) for (const l of f.lights) { if (f === who) { if (!l.parent) l.userData.home.add(l); } else l.removeFromParent(); } };
+let ironFoot = 0;
+const ironStep = run => { // zirah menapak: hentakan logam kiri-kanan bergantian, disusul dengung servo kaki yang mengayun (kalau berjalan)
+  const k = ironFoot ^= 1; audio?.play('ironStep', { offset: k * 0.5, until: k * 0.5 + 0.38, volume: 0.85 + 0.45 * run, rate: 0.96 + 0.08 * Math.random() + 0.08 * run, wet: 0.08 });
+  if (run < 0.6) audio?.play('ironStep', { offset: k ? 1 : 1.7, until: k ? 1.52 : 2.1, volume: 0.5 * (1 - run), delay: 0.12, rate: 1.1 });
+};
 const makeFighter = (id, onBytes) => { const before = sceneLights(); return loadJaeger(HUMANOIDS[id].url, { onBytes, scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, build: HUMANOIDS[id].build, gaitStyle: HUMANOIDS[id].gait, collide: (p, r, y) => mapId === 'city' && city ? city.resolve(p, r, y) : false, ambientDust: () => mapId !== 'city', onCue: (cue, at_) => {
   const at = jaeger;
   if (mapId === 'city' && (cue === 'launch' || cue === 'boost' || cue === 'land')) city.damage(at.x, at.z, cue === 'boost' ? 320 : 170, cue === 'boost' ? 0.8 : 1.0);
@@ -726,7 +731,7 @@ const makeFighter = (id, onBytes) => { const before = sceneLights(); return load
     shock = calm ? 0.4 : 10; sway.pitchV += 4; planetFlash = Math.max(planetFlash, calm ? 0.2 : 0.6);
     const away = Math.hypot(car.x - at.x, car.z - at.z) || 1;
     push.x += (car.x - at.x) / away * 26; push.z += (car.z - at.z) / away * 26;
-  } else if (cue === 'thrust') return audio?.play('rocket', { volume: 1.4, loop: true, loopStart: 3, loopEnd: 17, length: 900, wet: 0.15 }); // suara 1: roket meluncur, bagian tengah diulang
+  } else if (cue === 'thrust') return intro?.active ? null : audio?.play('rocket', { volume: 1.4, loop: true, loopStart: 3, loopEnd: 17, length: 900, wet: 0.15 }); // suara 1: roket meluncur, bagian tengah diulang; di pembukaan Iron Man sudah ada di lagunya
   else if (cue === 'charge') audio?.play('charge', { volume: 1.2, rate: 1.5, wet: 0.2 });
   else if (cue === 'boost') { // ledakan sonik: empat lapis ledakan + nuklir + dentuman rendah
     for (const [rate, delay, volume] of [[1.1, 0, 3], [0.6, 0.05, 3.2], [0.35, 0.18, 2.6], [1.6, 0.3, 1.6]]) audio?.play('blast', { rate, delay, volume, wet: 1 });
@@ -739,6 +744,7 @@ const makeFighter = (id, onBytes) => { const before = sceneLights(); return load
   else if (cue === 'dash') { audio?.play('blast', { rate: 1.3, volume: 1.8, wet: 0.6 }); audio?.whoosh(1.6); audio?.play('bassDrop', { volume: 1.4, wet: 0.3 }); shock = Math.max(shock, calm ? 0.1 : 2.5); } // super dash: lebih pendek dari ledakan sonik turbo
   else if (cue === 'swing') { punch(at); shock = Math.max(shock, calm ? 0.02 : 0.25); } // pukulan combo: tanpa suara, hanya getar kecil
   else if (cue === 'step') { audio?.play('shake', { volume: 0.5 + 1.3 * at_, rate: 0.7 - 0.2 * at_ }); shock = Math.max(shock, calm ? 0.02 : 0.1 + 0.9 * at_); }
+  else if (cue === 'stride') { if (id === 'ironman' && !intro?.active) ironStep(at_); }
   else if (cue === 'land') { audio?.play('blast', { rate: 0.5, volume: 1.4, wet: 0.8 }); shock = Math.max(shock, calm ? 0.2 : 3); }
 } }).then(async j => (fighters[id] = Object.assign(j.equip(announce(await makeSkills(j, id, skillWorld, onBytes))), { id, name: HUMANOIDS[id].name, lights: [...sceneLights()].filter(l => !before.has(l)).map(l => { l.userData.home = l.parent; return l; }) }))).then(async f => { if (id === 'ironman') intro = await loadIntro(skillWorld, onBytes).catch(e => { console.warn('pembukaan Iron Man tidak dimuat:', e); return null; }); return f; }).catch(e => { console.warn(HUMANOIDS[id].name, 'tidak dimuat:', e); return null; }); }; // skill dipasang di sini: plug n play
 let intro = null, orbitWas = null; // pembukaan Iron Man (intro.js); orbitWas: jam langit sebelum adegannya
@@ -1099,6 +1105,8 @@ const deployNow = async () => {
     jaeger = fighters[id];
     { const b = document.querySelector('#jfly .three'); b.hidden = !HUMANOIDS[id].skill3; for (const m of document.querySelectorAll('#jfly .mj')) m.hidden = !jaeger.hammer; b.querySelector('span').textContent = HUMANOIDS[id].skill3 ?? ''; document.querySelector('#jfly .four').hidden = !HUMANOIDS[id].skill4; }
     document.querySelector('#jfly .two span').textContent = HUMANOIDS[id].skill2 ?? 'Super Saiyan';
+    if (id === 'ironman' && intro && !multi && !calm) await audio?.preload('entrance'); // musik pembukaannya harus siap sebelum adegan mulai
+    if (id === 'ironman') for (const n of ['repulsorShot', 'ironStep']) audio?.preload(n);
     if (id === 'thor') for (const n of ['odin', 'mjolnir', 'hum', 'peal', 'bigThunder', 'clap', 'allfather']) audio?.preload(n); // palu, guntur, dan lagu Thor
     if (id === 'naruto') for (const n of ['powerup', 'puffKurama', 'tarengan', 'bijuuRasen', 'damaTembak', 'damaLedak', 'damaIsi', 'damaSinar', 'damaBumi', 'bijuBakar', 'bijuNyala', 'bijuJubah', 'kyuubiPendek', 'chouBijuu', 'bijuudamaTeriak', 'kuramaAuman', 'segel', 'jutsu', 'asap', 'kuchiyose', 'jubah', 'langkah', 'mampat', 'gemuruh', 'rasenganKlasik', 'rasenganHantam', 'rasenganMinato', 'fuuton', 'kyuubi', 'rasengan', 'rasenshuriken', 'shurikenBlast', 'kagebunshin', 'oodama']) audio?.preload(n);
     document.querySelector('#jfly .one span').textContent = HUMANOIDS[id].skill1 ?? 'Kamehameha'; // nama skill di tombol HP dan menu Ctrl
@@ -1499,12 +1507,12 @@ renderer.setAnimationLoop(() => {
   planet.lift(d.x, d.z, W); drone.position.add(W); drone.scale.setScalar(planet.shrink());
   if (!d.landed && !droneWreck.active) drone.position.y += Math.sin(time * 9) * 0.015; // getaran melayang
   const effort = Math.min(1, 0.45 + Math.hypot(d.vx, d.vz) / DRONE.sport * 0.5 + Math.max(0, d.vy) / DRONE.climb * 0.35);
-  const rpm = d.landed ? (piloting ? 0.15 : 0) : effort;
+  const rpm = !piloting ? 0 : d.landed ? 0.15 : effort; // drone yang tidak dipakai tidak ada di dunia: diam walau terlempar ledakan atau pulang sendiri
   spinSpeed += (rpm * 75 - spinSpeed) * Math.min(1, 4 * dt);
   rotors.forEach((r, i) => { r.rotation.y += spinSpeed * dt * (i ? -1 : 1); }); // berlawanan arah: saling meniadakan torsi
   // hembusan rotor mengaduk pasir saat terbang rendah
   const above = d.y - ground2;
-  if (!d.landed && above < 4) for (let n = Math.floor(dt * 90 * (1 - above / 4) + Math.random()); n > 0; n--) {
+  if (piloting && !d.landed && above < 4) for (let n = Math.floor(dt * 90 * (1 - above / 4) + Math.random()); n > 0; n--) {
     const a = Math.random() * 6.28, power = rnd(3, 7);
     P.set(d.x + Math.cos(a) * rnd(0.4, 1.4), ground2 + 0.1, d.z + Math.sin(a) * rnd(0.4, 1.4));
     W.set(Math.cos(a) * power, rnd(0.3, 1.5), Math.sin(a) * power);

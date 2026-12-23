@@ -33,6 +33,8 @@ export function pose(spec = {}) {
   return out;
 }
 export const blend = (out, a, b, w) => { for (let i = 0; i < out.length; i++) out[i] = a[i] + (b[i] - a[i]) * w; return out; };
+// berdiri khas Iron Man: dada dibusungkan, bahu turun, lengan tergantung di sisi paha dengan siku sedikit menekuk, jari setengah mengepal
+export const ARMOR = pose({ cu: -0.15, cf: 0.04, sp: -0.05, np: 0.03, u: [0.12, -0.98, -0.12], f: [-0.06, -0.95, 0.3], curl: 0.95, hp: -0.1, a: [5.4, ANKLE, 0.6], ty: 0.2 });
 // rangkaian pose kunci [[detik, pose], ...], dihaluskan dengan kurva Catmull-Rom (tidak berhenti di tiap kunci)
 export function clip(keys, t, out) {
   let i = 0;
@@ -209,6 +211,10 @@ export function makeRig(model, names) {
   // jangkauan lengan dan tinggi bahu saat berdiri (satuan model): skill memakai ini supaya pose tangannya pas di karakter mana pun
   rig.armLength = R.uLen + R.fLen;
   // titik tengah telapak (dunia): antara pergelangan dan pangkal jari, untuk efek yang harus pas di tangan
+  rig.palmDir = (A, out) => { // arah hadap telapak di dunia, condong ke arah lengan bawah (semburan pendorong Iron Man)
+    A.wrist.getWorldPosition(v5).sub(A.fore.getWorldPosition(v6)).normalize(); if (!A.palmN) return out.copy(v5);
+    return out.copy(A.palmN).applyQuaternion(A.wrist.getWorldQuaternion(q1).multiply(q3.copy(data.get(A.wrist).w).invert())).multiplyScalar(0.8).addScaledVector(v5, 0.6).normalize();
+  };
   rig.palm = (A, out) => { A.wrist.getWorldPosition(out); if (!A.fingers.length) return out; v5.set(0, 0, 0); for (const f of A.fingers) v5.add(f.getWorldPosition(v6)); return out.lerp(v5.divideScalar(A.fingers.length), 0.42); };
   rig.shoulder = data.get(R.up).at.clone();
   // x = kanal pose · lean = grup di pinggul · drop(side, x, z) = tinggi tanah di bawah telapak (satuan model) · aim = { k, dir } bidikan dua tangan (kerangka root)
@@ -285,7 +291,7 @@ export function makeRig(model, names) {
       }
       if (A.curl) for (const b of A.fingers) { const c = g('curl' + s) + ((/Index|Middle/.test(b.name) ? 0 : 1.4) - g('curl' + s)) * rig.seal; turn(b, q4.setFromAxisAngle(A.curl.axis, c - A.curl.bend.get(b))); }
       else {
-        const claw = reach?.claw ?? 0, fist = smoothstep(g('curl' + s), 0.7, 1.3), tight = A.flex ? (reach?.fist ?? 0) * fist * (1 - claw) : 0;
+        const claw = reach?.claw ?? 0, fist = smoothstep(g('curl' + s), 0.7, 1.3), tight = A.flex ? (reach?.fist ?? rig.fist ?? 0) * fist * (1 - claw) : 0;
         for (const b of A.fingers) { const [, f, n] = claw > 0.001 ? joint(b) : [], c = g('curl' + s); turn(b, q4.setFromEuler(e.set(0, f && n === '1' ? A.sign * SPLAY[f] * claw : 0, -A.sign * (f ? c + (CLAW[n - 1] - c) * claw : c)))); if (tight > 0.001 && joint(b)[2]) turn(b, q4.slerp(q3.setFromAxisAngle(A.flex, FIST.bend[joint(b)[2] - 1] * g('curl' + s) / 1.4), tight)); }
         A.thumbs.forEach((b, i) => { const [x, y, z] = FIST.thumb[i], k = fist * (1 - claw), m = (i, to) => (THUMB[i[0]][i[1]] + (to - THUMB[i[0]][i[1]]) * tight) * k; turn(b, q4.setFromEuler(e.set(m([i, 0], x), m([i, 1], y) * A.sign, z * A.sign * tight * k, 'YXZ'))); });
       }
@@ -299,6 +305,8 @@ export function makeRig(model, names) {
       const kn = g('kn' + s), ty = g('ty' + s);
       pole.set(A.sign * kn, 0.05, 1).applyQuaternion(q1.setFromEuler(e.set(0, g('by'), 0)));
       pole.lerp(v3.set(A.sign * kn, 0, 1).applyQuaternion(rig.leanQ), Math.max(air, 0.35)).normalize();
+      if (reach?.knee?.[s] && reach.k > 0.001) pole.lerp(v3.set(A.sign * reach.knee[s][0], reach.knee[s][1], reach.knee[s][2]), reach.k).normalize(); // berlutut: lutut ke tanah, bukan ke depan
+      if (rig.soft) { const d = v3.copy(foot).sub(hip).length(), len = A.tLen + A.cLen, a = len * 0.96, m = len * 0.995; if (d > a) foot.copy(hip).addScaledVector(v3, (a + (m - a) * (1 - Math.exp((a - d) / (m - a)))) / d); } // kaki yang hampir lurus melambat dulu, lututnya tidak mengunci mendadak
       twoBone(hip, foot, A.tLen, A.cLen, pole, ik1, ik2);
       const hinge = axis.crossVectors(ik1, ik2); // lutut menekuk ke belakang: sumbu +x
       if (hinge.length() < 0.02) hinge.crossVectors(Y, pole); else hinge.normalize();

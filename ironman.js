@@ -9,7 +9,7 @@
 // Matahari dan bulan bisa dihantam (bidik ke arahnya). Suara repulsor disintesis (audio.js), suara asisten memakai ucapan bawaan browser.
 import { cast, LIGHT, SOON } from './pvp.js';
 import * as THREE from 'three';
-import { pose, blend, C, ANKLE } from './rig.js';
+import { pose, blend, C, ANKLE, ARMOR } from './rig.js';
 import { makeParticles } from './fx.js';
 import { base, makeDirector, towardSun } from './thor.js';
 import { NOISE, BALL } from './bijuudama.js';
@@ -17,7 +17,7 @@ import { SCARS, syncScars } from './world.js';
 
 const rnd = THREE.MathUtils.randFloat;
 const { smoothstep, lerp, clamp } = THREE.MathUtils;
-const UP = new THREE.Vector3(0, 1, 0), STAND = pose();
+const UP = new THREE.Vector3(0, 1, 0), STAND = ARMOR;
 const TINT = new THREE.Color(0.35, 0.9, 1.7); // biru-putih repulsor
 
 // ---- pose badan (kanal rig.js, ukuran Gipsy); tangan memakai IK (reach) ----
@@ -142,7 +142,7 @@ export function makeIronMan(host, world) {
     T: { aim: 0.32, fire: 0.42, done: 1.3 }, quick: { aim: 0.08, fire: 0.12, done: 0.5 }, holdAt: 0.32, maxCharge: 2, air: false,
     keys: c => [[c.T.aim * 0.8, READY], [c.T.fire, READY], [c.T.fire + 0.06, FIRE], [c.T.fire + 0.25, FIRE], [c.T.done, STAND]],
     shake: c => c.charge * 0.6, clash: c => !c.st.quick && !c.held && !(c.fired && !c.st.bolt) && 'repulsor',
-    start: c => { c.snd('charge', 1.1, 0.8); },
+    start: c => { c.snd('ready', 0, 1.4); c.snd('charge', 1.1, 0.35); },
     update(c, dt, time) {
       const { self, T, st, h } = c; self.tick(dt); const t = self.t, big = c.charge / 2, twin = c.charge > 1.2; c.target.copy(host.target); c.face(dt, 16);
       c.aimDir(host.focus, c.dir); c.handTo('R', c.dir);
@@ -156,7 +156,7 @@ export function makeIronMan(host, world) {
       if (!c.fired && t >= T.fire && !c.held) {
         c.fired = true; const R = h * (st.quick ? 1.1 : 1.6 + 3.5 * big), hit = c.trace(c.from, c.dir, world.range(), c.to), dist = c.from.distanceTo(c.to);
         st.bolt = { start: c.from.clone(), p: c.from.clone(), dir: c.to.clone().sub(c.from).normalize(), to: c.to.clone(), left: c.palmL.clone(), hit, sun: !hit && c.sky(c.dir), R, r: h * (0.05 + 0.1 * big), twin, speed: Math.max(320, dist / 0.6), dist, go: 0, big };
-        c.snd('fire', 0.5, (st.quick ? 0.8 : 1.1) + big); host.kick({ hz: -14 - 20 * big, sp: -1.5 - 3 * big }); world.shake((st.quick ? 0.6 : 1.2) + 2.5 * big); if (!st.quick) world.flash(0.05 + 0.08 * big);
+        c.snd(big > 0.35 ? 'full' : 'tap', 0.5, (st.quick ? 1.1 : 1.5) + big); host.kick({ hz: -14 - 20 * big, sp: -1.5 - 3 * big }); world.shake((st.quick ? 0.6 : 1.2) + 2.5 * big); if (!st.quick) world.flash(0.05 + 0.08 * big);
         for (let i = 0; i < (st.quick ? 14 : 30); i++) c.sparks.emit(c.from, c.V.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).addScaledVector(c.dir, 2.2).multiplyScalar(rnd(4, 16)), rnd(0.15, 0.4), rnd(0.03, 0.07), 1);
       }
       const b = st.bolt;
