@@ -316,18 +316,18 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
   const player = new THREE.Vector3(), site = new THREE.Vector3(), tower = new THREE.Vector3(), P = new THREE.Vector3(), V = new THREE.Vector3(), Q = new THREE.Vector3(), look = new THREE.Vector3(), cam = new THREE.Vector3();
   const self = { age: null, power: 0, cinema: 0, site, stage: null };
   let K = 1; // skala bencana, terkunci saat mulai (kota 10x)
-  let pending = false, cloudY = 0, dustDue = 0, flightDue = 0, moteDue = 0, theme = null;
+  let pending = false, dropped = false, cloudY = 0, dustDue = 0, flightDue = 0, moteDue = 0, theme = null;
 
   self.start = (at, loadedHeading) => {
     if (self.age !== null || pending) return;
-    pending = true; K = FX.k; hand.scale.setScalar(HAND * K); statue.scale.setScalar(K); clouds.mesh.scale.setScalar(K);
+    pending = true; dropped = false; K = FX.k; hand.scale.setScalar(HAND * K); statue.scale.setScalar(K); clouds.mesh.scale.setScalar(K);
     player.set(at.x, heightAt(at.x, at.z), at.z);
     site.copy(player).addScaledVector(away, HAND_AWAY * K);
     site.y = heightAt(site.x, site.z);
     tower.copy(player).addScaledVector(away, STATUE_AWAY * K);
     tower.y = heightAt(tower.x, tower.z);
     cloudY = player.y + CLOUD * K;
-    Promise.all([loadStatue(), preload?.()]).then(() => { pending = false; self.age = 0; self.power = 0; slamK = -1; pick(aim, true); pick(nextAim); printN = 0; for (const p of prints) p.visible = false; onCue('start'); }).catch(e => { pending = false; loading = null; console.warn('Abhaya Mudra gagal dimuat, coba lagi:', e); }); // gagal muat tidak boleh membuat tombol 6 mati selamanya
+    Promise.all([loadStatue(), preload?.()]).then(() => { pending = false; if (dropped) return; self.age = 0; self.power = 0; slamK = -1; pick(aim, true); pick(nextAim); printN = 0; for (const p of prints) p.visible = false; onCue('start'); }).catch(e => { pending = false; loading = null; console.warn('Abhaya Mudra gagal dimuat, coba lagi:', e); }); // gagal muat tidak boleh membuat tombol 6 mati selamanya
   };
   // pemanasan di latar belakang: unduh patung dan musik, unggah tekstur satu per frame, kompilasi shader tanpa menahan frame
   self.warm = async (renderer, scene, camera) => {
@@ -344,7 +344,7 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
     if (self.age === null && !pending) parts.forEach((p, i) => { p.visible = was[i]; });
   };
   Object.defineProperty(self, 'pending', { get: () => pending }); // true selama patung dan musik (±17 MB) dimuat pertama kali
-  self.stop = () => { if (self.age !== null) { self.age = Math.max(self.age, ABHAYA.sink); quake.stop(); theme?.stop(3); } };
+  self.stop = () => { dropped = pending; /* masih dimuat: batal muncul */ if (self.age !== null) { self.age = Math.max(self.age, ABHAYA.sink); quake.stop(); theme?.stop(3); } };
 
   self.update = (dt, time, camera) => {
     if (self.age === null) return;

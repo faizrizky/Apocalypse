@@ -944,9 +944,17 @@ addEventListener('keydown', e => {
 
 // R: semua yang rusak kembali seperti semula: bencana dihentikan (mereda/memutar mundur), tong muncul lagi, parit dan kawah tertutup pelan
 let restoring = 0;
-const restoreWorld = () => {
-  restoring = 1.6;
+const restoreWorld = fresh => { // fresh: ganti karakter, semua bencana langsung hilang tanpa mereda dulu
+  restoring = fresh ? 0.001 : 1.6;
   for (const dz of Object.values(disasters)) dz.stop();
+  for (const n of nukes) n.stop();
+  if (fresh) {
+    const droneWas = droneWreck.active;
+    for (const dz of [tornado, quake, planet, storm, abhaya, star, moon]) if (dz.age !== null) { dz.age = 1e4; dz.update(0, time, dz === abhaya || dz === star || dz === moon ? camera : car, camera); } // lewat ujungnya: pembersihan milik tiap bencana sendiri yang berjalan
+    waves.length = 0; nukeRequested = false; stormLeft = shock = zeusFlash = planetFlash = slow = 0; moonBack = 1;
+    wreck.active = droneWreck.active = false; Object.assign(car, { y: heightAt(car.x, car.z), vy: 0, airborne: false }); push.x = push.z = 0; // tanah gempa kembali seketika: yang sedang terguling jangan ikut terlontar
+    if (droneWas) { Object.assign(d, makeDroneState()); placeDrone(); }
+  }
   audio?.fadeOut(2.5); // musik dan efek bencana mengecil halus
   life?.clear(); landmarks?.restore();
   for (const b of weapons.barrels) { b.dead = 0; b.fuse = 0; b.mesh.visible = true; }
@@ -1085,7 +1093,7 @@ const resetGame = () => {
   intro?.stop(); document.body.classList.remove('cine', 'film'); if (orbitWas !== null) { orbit = orbitWas; orbitWas = null; }
   audio?.duck(true); audio?.still(true); // di menu mesin truk diam; dinyalakan lagi hanya kalau truk yang dipilih
   weapons.clear();
-  restoreWorld();
+  restoreWorld(true);
   tenseCur = tenseHandle = null; tenseWas = new Set();
   audio?.stopAll(); audio?.dim(1); // ekor suara karakter dan bencana tidak ikut ke menu
 };
@@ -1314,6 +1322,7 @@ const foeChanged = (now, was) => {
   drawVersus();
 };
 function newRound() { // sesudah K.O.: kembali ke tempat masing-masing dengan darah dan mana penuh
+  for (const n of nukes) n.stop(); // langit merah rudal nuklir tidak terbawa ke ronde baru
   jaeger.kill(); net?.act([-1, 'kill']); const [x, z, a] = seatNow(); jaeger.enter(x, z, a);
   view.yaw = 0; follow = jaeger.heading; first = true; drawVersus();
 }

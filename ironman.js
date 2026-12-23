@@ -156,6 +156,7 @@ export function makeIronMan(host, world, nano = null) { // nano: senjata Mark 50
       lit = true; reach.k = self.enter; reach.R = reach.L = null; reach.palm = {}; spec.update(ctx, dt, time);
     };
     self.frame = () => { if (spec.frame && !st.quick && (self.phase === 'on' && self.t > 0.03 || spec.keepFrame?.(ctx))) spec.frame(ctx); }; // keepFrame: kamera tetap dipakai sesudah pose selesai (rudal masih terbang)
+    self.reset = () => { scar = null; if (st.flying) { st.flying = null; missile.visible = glows[5].visible = false; } }; // dunia dipulihkan: kawah tidak digali lagi, rudal yang masih terbang batal
     self.tick = dt => { const filling = spec.holdAt !== undefined && !st.quick && held && self.t >= spec.holdAt && self.t < spec.holdAt + 0.1; if (filling) charge = Math.min(spec.maxCharge ?? 2, charge + dt); else self.t += dt; };
     return self;
   };
@@ -268,7 +269,7 @@ export function makeIronMan(host, world, nano = null) { // nano: senjata Mark 50
     keys: c => [[0.25, READY], [c.T.go, FIRE], [c.T.go + 0.45, FIRE], [c.T.done, STAND]],
     shake: () => 0.2,
     keepFrame: c => !!c.st.flying,
-    start: c => { c.say('Nuclear missile, away.'); c.snd('charge', 0.5, 0.7); },
+    start: c => { c.say('Nuclear missile, away.'); c.snd('ready', 0, 1.4); },
     always(c, dt, time) { // rudal di udara dan kamera ledakan tetap berjalan walau pose sudah kembali normal
       const m = c.st.flying; if (!m) return; const { h } = c;
       m.t += dt; const u = Math.min(1, m.t / m.flight); c.P.copy(m.from).lerp(m.to, u); c.P.y += Math.sin(Math.PI * u) * m.arc; c.V.copy(c.P).sub(m.pos).normalize(); m.pos.copy(c.P);
@@ -288,7 +289,7 @@ export function makeIronMan(host, world, nano = null) { // nano: senjata Mark 50
         else { c.trace(from, c.dir, world.range(), c.to); c.V.copy(c.to).sub(host.focus).setY(0); if (c.V.lengthSq() < 1) c.V.copy(self.F); c.V.setLength(clamp(c.V.length(), host.prey ? 0 : 140 * far, 900 * far)); to = host.focus.clone().add(c.V); to.y = c.ground(to.x, to.z); } // cukup jauh supaya Iron Man di luar ledakan
         const flight = clamp(from.distanceTo(to) / 360, 0.7, 2);
         c.st.flying = { from, to, pos: from.clone(), t: 0, flight, arc: sun ? 0 : from.distanceTo(to) * 0.12, sun, done: false };
-        world.audio()?.play('missile', { volume: 2 }); self.whoosh(1.6); world.shake(3); host.kick({ hz: -16, sp: -2 });
+        c.snd('full', 0, 2); /* suara tembakan repulsor */ world.shake(3); host.kick({ hz: -16, sp: -2 });
         for (let i = 0; i < 24; i++) { const a = Math.random() * 6.28; c.smoke.emit(from, c.V.set(Math.cos(a) * rnd(2, 6), rnd(-1, 3), Math.sin(a) * rnd(2, 6)), rnd(1.5, 3), rnd(0.5, 1.1) * h, 0.6, self.feet.y); }
       }
       if (t >= T.done) { self.finish(); self.stopped(); missile.visible = !!c.st.flying && !c.st.flying.done; }

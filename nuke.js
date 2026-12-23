@@ -30,6 +30,11 @@ export function makeNuke({ scene, heightAt }) {
     Object.assign(state, { active: true, age: 0, radius: 0, previous: 0 });
   };
 
+  state.stop = () => {
+    state.active = fireball.visible = shell.visible = debris.visible = false;
+    state.glow = state.flash = 0;
+  };
+
   state.update = dt => {
     if (!state.active) return;
     const age = state.age += dt;
@@ -63,10 +68,7 @@ export function makeNuke({ scene, heightAt }) {
     state.glow = (9000 * Math.exp(-age / 2.6) + 900 * Math.max(0, 1 - age / 28)) * k * k;
     state.flash = age < 0.5 ? 1 : Math.max(0, 1 - (age - 0.5) / 3.2) ** 2; // satu kilat, meredup pelan
 
-    if (age >= NUKE_LIFE) {
-      state.active = fireball.visible = shell.visible = debris.visible = false;
-      state.glow = state.flash = 0;
-    }
+    if (age >= NUKE_LIFE) state.stop();
   };
   return state;
 }
