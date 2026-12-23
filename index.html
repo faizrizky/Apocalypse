@@ -111,6 +111,10 @@
   /* ruangan multiplayer di menu karakter */
   #room { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 7vw 8px; padding: 8px 14px; background: #2b2b2e; color: #fff; font: 13px var(--font); border-left: 4px solid var(--red); } #room b { font: 700 18px ui-monospace, monospace; letter-spacing: .2em; } #room span { flex: 1 1 160px; color: #d5d8dd; } #room.on span { color: #8ff0b4; }
   #room button { height: 32px; padding: 0 14px; border: 1px solid #ffffff50; background: none; color: #fff; font: 600 12px var(--font); cursor: pointer; }
+  /* tombol Mulai menempel di bawah layar: di atas gampang tertutup dan tidak kelihatan */
+  #select:not([hidden]) { display: flex; flex-direction: column; } #select > * { flex-shrink: 0; }
+  #select .go { position: sticky; bottom: 0; z-index: 3; display: flex; justify-content: center; margin-top: auto; padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #dcdce0 55%); }
+  #deploy { width: min(420px, 100%); height: 52px; border: 0; background: var(--red); color: #fff; font: italic 700 20px var(--font); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; box-shadow: 0 4px 18px #0005; } #deploy:hover:enabled { filter: brightness(1.15); }
   #deploy:disabled { opacity: .45; cursor: default; } #select .maps button:disabled { cursor: default; } #select .maps button:disabled:not([aria-pressed=true]) { opacity: .4; }
   /* ---- UI di dalam game, gaya yang sama ---- */
   #back { position: fixed; z-index: 2; left: 12px; top: 12px; border: 0; cursor: pointer; }
@@ -279,13 +283,14 @@
 <header><h1><button type="button" id="toMode" aria-label="Kembali ke pilihan mode">‹</button>Karakter</h1>
 <img class="logo" src="./assets/ui/favicon.png" alt="">
 <div class="maps" role="group" aria-label="Pilih peta"><span class="lbl">PETA</span><button type="button" data-map="desert" aria-pressed="true">Gurun</button><button type="button" data-map="city" aria-pressed="false">Jakarta</button></div>
-<div class="right"><button type="button" class="red" id="resetWorld">✦ Pulihkan</button><button type="button" id="deploy">◈ Mulai</button></div></header>
+<div class="right"><button type="button" class="red" id="resetWorld">✦ Pulihkan</button></div></header>
 <div id="room" hidden><b></b><span role="status"></span><button type="button">Salin tautan</button></div>
 <div class="sub"><span>Dimiliki<b>5</b><small>/5</small></span><nav aria-label="Filter karakter">
 <button type="button" data-f="all" aria-pressed="true">▦ Semua</button><button type="button" data-f="land" aria-pressed="false">Darat</button><button type="button" data-f="air" aria-pressed="false">Udara</button><button type="button" data-f="mecha" aria-pressed="false">Mecha</button></nav></div>
 <div class="points" aria-live="polite"></div>
   <div class="cards"></div>
 <div class="hint">KLIK KARTU UNTUK MEMILIH · KLIK DUA KALI ATAU ENTER UNTUK MULAI</div>
+<div class="go"><button type="button" id="deploy">◈ Mulai</button></div>
 </div>
 <dialog id="skins" aria-labelledby="skinsTitle"><h2 id="skinsTitle"></h2><div></div></dialog>
 <div id="enter" hidden role="status" aria-live="polite"><div class="art"><img alt=""></div><h2></h2><div class="row"><span></span><b>0%</b></div><div class="bar"><i></i></div><button class="retry" type="button" onclick="location.reload()" hidden>Coba lagi</button></div>
