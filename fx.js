@@ -193,11 +193,11 @@ export function makeFlame(length = 2.2) {
 export class ScreenPass extends Pass {
   constructor() {
     super();
-    this.uniforms = { tDiffuse: { value: null }, chroma: { value: 0 }, vignette: { value: 0 }, lines: { value: 0 }, dim: { value: 0 }, ember: { value: 0 }, time: { value: 0 }, aspect: { value: 1 }, center: { value: new THREE.Vector2(0.5, 0.5) }, wave: { value: new THREE.Vector4(0.5, 0.5, 0, 0) } };
+    this.uniforms = { tDiffuse: { value: null }, chroma: { value: 0 }, vignette: { value: 0 }, lines: { value: 0 }, dim: { value: 0 }, film: { value: 0 }, ember: { value: 0 }, time: { value: 0 }, aspect: { value: 1 }, center: { value: new THREE.Vector2(0.5, 0.5) }, wave: { value: new THREE.Vector4(0.5, 0.5, 0, 0) } };
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({
       uniforms: this.uniforms, vertexShader: VERT,
       fragmentShader: `
-        uniform sampler2D tDiffuse; uniform float chroma, vignette, lines, dim, ember, time, aspect; uniform vec2 center; uniform vec4 wave; varying vec2 vUv;
+        uniform sampler2D tDiffuse; uniform float chroma, vignette, lines, dim, film, ember, time, aspect; uniform vec2 center; uniform vec4 wave; varying vec2 vUv;
         float h(float x){ return fract(sin(x * 91.7) * 43758.5); }
         void main(){
           // gelombang kejut: cincin yang membiaskan layar seperti udara panas di ledakan nuklir (wave = pusat xy, jari-jari, kekuatan)
@@ -212,6 +212,9 @@ export class ScreenPass extends Pass {
           col = mix(col, mix(vec3(.02, .04, .14) + col * vec3(.25, .45, 1.1), col, smoothstep(.9, 2.2, l)), dim);
           // dunia meredup merah gelap (Biju Mode): hanya api yang tetap menyala
           col = mix(col, mix(vec3(.012, .001, .001) + col * vec3(.4, .15, .13), col, smoothstep(.45, 1.1, col.r - col.b)), ember);
+          // gradasi film: bayangan biru kehijauan, sorotan hangat, kontras dinaikkan, butiran halus
+          float g = dot(col, vec3(.3, .55, .15)); vec3 graded = pow(max(col, 0.), vec3(1.14)) * mix(vec3(.72, .95, 1.22), vec3(1.16, 1., .84), smoothstep(.01, .3, g)) + (h(dot(vUv, vec2(127.1, 311.7)) + fract(time) * 7.) - .5) * .012;
+          col = mix(col, max(graded, 0.), film);
           // garis kecepatan: jari-jari dari pusat yang mengalir keluar terus (tidak berganti tiba-tiba, jadi tidak berkedip)
           float r = length(d * vec2(aspect, 1.)), a = atan(d.y, d.x);
           float id = floor(a * 70.), on = step(.82, h(id)), thin = 1. - smoothstep(0., .35, abs(fract(a * 70.) - .5) * 2.);

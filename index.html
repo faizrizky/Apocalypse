@@ -169,6 +169,7 @@
   /* kamera jurus: UI menghilang supaya sinematik. aiming = pemain sedang membidik, jadi bidikan dan tombol sentuh tetap ada. Tombol sentuh hanya transparan: jari yang menahan jurus tidak terputus */
   #back, #mute, #disasters, #menu, #aim, #extra, #vs .side, #vs .score, #vs .arrow { transition: opacity .35s; }
   body.cine :is(#back, #mute, #disasters, #menu, #skills, #charge, #vs .side, #vs .score, #vs .arrow, #vs .hits), body.cine:not(.aiming) #aim { opacity: 0; pointer-events: none; transition: opacity .35s; }
+  #skip { position: fixed; z-index: 3; right: 20px; bottom: 16px; font-size: 13px; color: #fff; opacity: .6; pointer-events: none; } body:not(.film) #skip { display: none; }
   body.cine:not(.aiming) :is(.pad, #extra) { opacity: 0; }
   #aim.hot { border-color: #ff3b2f; transform: scale(0.8); }
   #touch, #menu { display: none; }
@@ -289,6 +290,7 @@
 <button type="button" data-d="abhaya" aria-pressed="false">6 · Abhaya Mudra</button>
 </div>
 <button id="mute" type="button" aria-pressed="false">Suara (M)</button>
+<div id="skip">Spasi atau ketuk untuk melewati</div>
 <div id="percent" aria-hidden="true" hidden></div>
 <div id="charge" aria-hidden="true"><div class="bar mana"><i></i></div></div>
 <div id="aim" aria-hidden="true"></div>
@@ -355,6 +357,7 @@ import { makeMien } from './wajah.js';
 import { paintHair } from './goku.js';
 import { makeIronMan } from './ironman.js';
 import { makeCharge } from './charge.js';
+import { loadIntro } from './intro.js';
 import { joinRoom, openLobby } from './net.js';
 import { packKeys } from './netstate.js';
 import { makeVersus } from './versus.js';
@@ -375,7 +378,7 @@ import { makeWeather } from './weather.js';
 
 // HP: tab dimatikan browser ("Aw, Snap!") bila memorinya habis, jadi model bertekstur besar diganti versi ringannya (scripts/mobile-glb.py)
 const coarse = matchMedia('(pointer: coarse)').matches;
-if (coarse) THREE.DefaultLoadingManager.setURLModifier(url => url.replace(/assets\/(ural|drone|zeus|gipsy|goku|thor|ironman|buddha|biju|kurama-biju)\.glb$/, 'assets/mobile/$1.glb'));
+if (coarse) THREE.DefaultLoadingManager.setURLModifier(url => url.replace(/assets\/(ural|drone|zeus|gipsy|goku|thor|ironman|buddha|biju|kurama-biju|an26)\.glb$/, 'assets/mobile/$1.glb'));
 const renderer = new THREE.WebGLRenderer({ antialias: !coarse }); // adegan digambar ke composer yang punya MSAA sendiri
 const maxRatio = Math.min(devicePixelRatio, 1.5);
 let ratio = Math.min(devicePixelRatio, 1.25), frames = 0, since = performance.now(), lowered = -1;
@@ -643,6 +646,8 @@ function stepBout(dt) {
   if (!bout.ending) { const r = bout.c.update(dt); versus.tug(bout.c.k(), bout.c.left()); if (r && net.first(bout.peer)) { net.clash(bout.peer, { what: 'end', result: flip(r) }); settleBout(r); } else if (bout.c.t > 9) endBout(); /* kabar hasilnya tidak pernah sampai */ }
   if (bout && clashScene.update(dt, time, handsOf(jaeger, jaeger.focus, tallOf(jaeger.id)), handsOf(foe.model, foe.at, tallOf(foe.state.id)), bout.c.k())) endBout();
 }
+addEventListener('keydown', e => { if (intro?.active && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); e.stopImmediatePropagation(); intro.skip(); } }, true);
+addEventListener('pointerdown', () => { if (intro?.active) intro.skip(); });
 addEventListener('keydown', e => { if (bout && !bout.ending && (e.code === 'Space' || e.code === 'Charge')) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) mash(); } }, true);
 const inside = (p, step, f) => Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z) < Math.max(f.tall * 0.6, step * 0.6);
 // kunci sasaran (multiplayer): lawan yang paling dekat dengan kursor; terkunci selama jurus berjalan, karena kamera jurus menggeser kursor dari sasarannya
@@ -735,7 +740,8 @@ const makeFighter = (id, onBytes) => { const before = sceneLights(); return load
   else if (cue === 'swing') { punch(at); shock = Math.max(shock, calm ? 0.02 : 0.25); } // pukulan combo: tanpa suara, hanya getar kecil
   else if (cue === 'step') { audio?.play('shake', { volume: 0.5 + 1.3 * at_, rate: 0.7 - 0.2 * at_ }); shock = Math.max(shock, calm ? 0.02 : 0.1 + 0.9 * at_); }
   else if (cue === 'land') { audio?.play('blast', { rate: 0.5, volume: 1.4, wet: 0.8 }); shock = Math.max(shock, calm ? 0.2 : 3); }
-} }).then(async j => (fighters[id] = Object.assign(j.equip(announce(await makeSkills(j, id, skillWorld, onBytes))), { id, name: HUMANOIDS[id].name, lights: [...sceneLights()].filter(l => !before.has(l)).map(l => { l.userData.home = l.parent; return l; }) }))).catch(e => { console.warn(HUMANOIDS[id].name, 'tidak dimuat:', e); return null; }); }; // skill dipasang di sini: plug n play
+} }).then(async j => (fighters[id] = Object.assign(j.equip(announce(await makeSkills(j, id, skillWorld, onBytes))), { id, name: HUMANOIDS[id].name, lights: [...sceneLights()].filter(l => !before.has(l)).map(l => { l.userData.home = l.parent; return l; }) }))).then(async f => { if (id === 'ironman') intro = await loadIntro(skillWorld, onBytes).catch(e => { console.warn('pembukaan Iron Man tidak dimuat:', e); return null; }); return f; }).catch(e => { console.warn(HUMANOIDS[id].name, 'tidak dimuat:', e); return null; }); }; // skill dipasang di sini: plug n play
+let intro = null, orbitWas = null; // pembukaan Iron Man (intro.js); orbitWas: jam langit sebelum adegannya
 let jaeger = null; // tidak ada karakter yang dimuat sebelum dipilih di menu (Gipsy juga)
 loading('Menyiapkan menu karakter…', 0.96);
 const manaShort = () => { chargeEl.classList.remove('poor'); void chargeEl.offsetWidth; chargeEl.classList.add('poor'); setTimeout(() => chargeEl.classList.remove('poor'), 900); };
@@ -1050,6 +1056,7 @@ const current = () => jaeger?.active ? jaeger.id : piloting ? 'drone' : 'truck';
 // kembali ke menu: dunia dipulihkan dan karakter dimatikan, supaya karakter apa pun bisa langsung dipilih (tidak tertahan karena sedang terbang/terpental)
 const resetGame = () => {
   if (jaeger?.active) { jaeger.kill(); view.yaw = -0.32; follow = car.heading; first = true; jaegerButton.setAttribute('aria-pressed', false); document.body.classList.remove('jag'); }
+  intro?.stop(); document.body.classList.remove('cine', 'film'); if (orbitWas !== null) { orbit = orbitWas; orbitWas = null; }
   audio?.duck(true); audio?.still(true); // di menu mesin truk diam; dinyalakan lagi hanya kalau truk yang dipilih
   weapons.clear();
   restoreWorld();
@@ -1079,7 +1086,7 @@ const deployNow = async () => {
     if (jaeger?.active && jaeger.id !== id) { await toggleJaeger(); if (jaeger.active) return; } // sedang terbang/terpental: belum bisa ditinggal
     if (!fighters[id]) { // dimuat saat pertama dipilih
       const button = document.getElementById('deploy'); deploying = true; button.textContent = '◈ Memuat…';
-      const got = {}, from = entering.k, files = id === 'naruto' ? 4 : 1; // tiap berkas menyumbang menurut byte-nya; ukuran total dibaca dari server
+      const got = {}, from = entering.k, files = id === 'naruto' ? 4 : id === 'ironman' ? 2 : 1; // tiap berkas menyumbang menurut byte-nya; ukuran total dibaca dari server
       const f = await makeFighter(id, (name, e) => { got[name] = [e.loaded, e.total || Math.max(e.loaded * 1.5, 12e6)]; const all = Object.values(got), k = all.reduce((s, [a]) => s + a, 0) / all.reduce((s, [, b]) => s + b, 0) * all.length / files; enterStep('MENGUNDUH MODEL', from + (0.72 - from) * k); });
       enterStep('MENYIAPKAN EFEK', 0.8); await new Promise(r => setTimeout(r, 60));
       useLightsOf(f); // susunan lampu sama seperti saat dimainkan, baru dipanaskan: shader yang dikompilasi langsung terpakai
@@ -1097,6 +1104,7 @@ const deployNow = async () => {
     document.querySelector('#jfly .one span').textContent = HUMANOIDS[id].skill1 ?? 'Kamehameha'; // nama skill di tombol HP dan menu Ctrl
     if (!jaeger.active) await toggleJaeger();
     if (!jaeger.active) return;
+    if (id === 'ironman' && intro && !multi && !calm) { orbitWas ??= orbit; orbit = intro.night; intro.start(jaeger); }
   }
   else {
     if (jaeger?.active) { await toggleJaeger(); if (jaeger.active) return; } // Gipsy sedang terbang/terpental: belum bisa ditinggal
@@ -1131,7 +1139,7 @@ const film = moved => {
   const skill = jaeger?.active ? jaeger.skill : null, id = skill ? jaeger.director?.id ?? null : null;
   if (skill && (id !== null || (skill.busy && moved))) filmed = time;
   cine = !!skill && !bout && (id !== null || (!!skill.busy && time >= filmed && time - filmed < 1));
-  document.body.classList.toggle('cine', cine);
+  document.body.classList.toggle('cine', cine); document.body.classList.toggle('film', !!intro?.active);
   document.body.classList.toggle('aiming', cine && (id?.endsWith('aim!') || (id === null && !skill.active?.setForm)));
 };
 let ctrlHeld = false, skillsHtml = '';
@@ -1473,6 +1481,7 @@ renderer.setAnimationLoop(() => {
 
   const ground2 = heightAt(d.x, d.z);
   // yang sedang dipakai diperbarui paling akhir: skill karakter lain yang diam tidak boleh menimpa efek layarnya
+  intro?.update(dt, time);
   for (const f of Object.values(fighters)) if (f !== jaeger) f.update(dt, {}, time);
   input.face = follow + view.yaw; // arah pandang kamera: karakter yang maju menghadap ke sini
   jaeger?.update(dt, jaeger.active && !watching && vital.phase !== 'out' && !locked() ? input : {}, time);
@@ -1565,7 +1574,7 @@ renderer.setAnimationLoop(() => {
   }
   if (!(piloting && fpv)) planet.frame(camera, jag ? jagSubject : truck, calm); // adegan planet mengambil alih kamera
   if (!(piloting && fpv)) abhaya.frame(camera, jag ? jagSubject : truck);       // dan adegan Abhaya Mudra
-  if (jag) { W.copy(camera.position); jaeger.skill?.frame(camera, dt); const moved = W.distanceTo(camera.position) > 1; jaeger.director?.frame(dt); film(moved); clashScene.frame(); } else film(false);                                       // skill karakter (Kamehameha) paling akhir
+  if (jag) { W.copy(camera.position); jaeger.skill?.frame(camera, dt); intro?.frame(); const moved = W.distanceTo(camera.position) > 1; jaeger.director?.frame(dt); film(moved); clashScene.frame(); } else film(false);                                       // skill karakter (Kamehameha) paling akhir
   // awan setinggi ini tidak muat: sudut pandang melebar dan menengadah, arah kiri-kanan tetap milik pemain
   wide += ((nuke.active && nuke.age < 16 ? 1 : 0) - wide) * (1 - Math.exp(-1.2 * dt));
   nova += ((star.age !== null && star.age < 12 ? 1 : 0) - nova) * (1 - Math.exp(-1.5 * dt));
@@ -1767,9 +1776,9 @@ renderer.setAnimationLoop(() => {
   drawSkills();
   document.body.classList.toggle('busy', !!(jag && jaeger.skill?.busy)); // tombol skill meredup selama skill berjalan
   const sp = screenPass.uniforms; // efek layar dari skill
-  sp.chroma.value = screenState.chroma; sp.vignette.value = screenState.vignette; sp.lines.value = calm ? 0 : screenState.lines; sp.dim.value = screenState.dim ?? 0; sp.ember.value = screenState.ember ?? 0;
+  sp.chroma.value = screenState.chroma; sp.vignette.value = screenState.vignette; sp.lines.value = calm ? 0 : screenState.lines; sp.dim.value = screenState.dim ?? 0; sp.film.value = screenState.film ?? 0; sp.ember.value = screenState.ember ?? 0;
   sp.center.value.copy(screenState.center); sp.wave.value.copy(screenState.wave); sp.time.value = time; sp.aspect.value = camera.aspect;
-  screenPass.enabled = screenState.chroma + screenState.vignette + screenState.lines + (screenState.dim ?? 0) + (screenState.ember ?? 0) + screenState.wave.w > 0.002;
+  screenPass.enabled = screenState.chroma + screenState.vignette + screenState.lines + (screenState.dim ?? 0) + (screenState.film ?? 0) + (screenState.ember ?? 0) + screenState.wave.w > 0.002;
   renderer.info.reset();
   // langit sudah jadi galaksi: tanpa kabut dan tanpa sinar matahari
   scene.fog.density = 0.0038 * (mapId === 'city' ? 0.3 : 1) * (1 - planet.space) * (1 - 0.65 * heaven); // kota: kabut tipis supaya gedung jauh tetap terlihat

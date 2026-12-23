@@ -256,6 +256,8 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     rig.offset.identity();
   };
   self.leave = () => { if (self.mode === 'stand' && !self.skill?.busy) { self.ride?.quit(); self.active = false; } };
+  self.perform = act => { self.act = act; to('scene'); }; // adegan (intro.js) memegang tempat, arah, dan pose badan
+  self.slam = (x, z, heading) => { Object.assign(self, { x, z, heading, y: floorAt(x, z), vx: 0, vy: 0, vz: 0, act: null }); walkV = 0; to('touch'); onCue('land'); springs.kick({ hy: -90, sp: 4 }); }; // superhero landing
   self.ground = () => { to('stand'); self.y = floorAt(self.x, self.z); self.vx = self.vy = self.vz = 0; walkV = 0; }; // skill mendaratkan karakter yang sedang terbang
   self.canFly = takeoff !== 'none';
   self.soar = quiet => { if (self.mode !== 'fly') { to('fly'); self.y += 0.4; } if (quiet) return; /* baru ngeden, belum melesat */ onCue('dash'); springs.kick({ sp: -5, bp: 2.5, uzR: -9, uzL: -9 }); for (let i = 0; i < 70; i++) vapor.emit(P.copy(self.focus), V.set(rnd(-1, 1), rnd(-0.6, 1), rnd(-1, 1)).multiplyScalar(60 * size), rnd(0.3, 0.7), rnd(2, 5) * size, 0.2, -1e3); }; // super dash: langsung melesat, juga dari tanah
@@ -313,7 +315,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     n.flame.material.color.setRGB(lerp(1, 0.3, boostK), lerp(1, 1.1, boostK), lerp(1, 4.5, boostK)); // turbo: api membiru seperti di video
     for (let i = Math.floor(dt * (foot ? 120 : 50) * n.power * (1 + 3 * boostK) + Math.random()); i > 0; i--) {
       V.copy(n.dir).multiplyScalar(rnd(14, 40) * n.power).add(N.set(rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)));
-      sparks.emit(P, V, rnd(0.2, 0.7), rnd(0.5, 1.5) * (0.6 + n.power), 0.8, -1e3);
+      sparks.emit(P, V, rnd(0.2, 0.7), rnd(0.5, 1.5) * (0.6 + n.power) * (self.act ? 0.3 : 1) /* adegan: kameranya dekat di belakang kaki */, 0.8, -1e3);
     }
     if (!foot) return;
     for (let i = Math.floor(dt * 40 * n.power + Math.random()); i > 0; i--) {
@@ -722,6 +724,9 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       self.vx = approach(self.vx, 0, 2, dt); self.vz = approach(self.vz, 0, 2, dt);
       self.vy = approach(self.vy, -Math.min(20, 7 + h * 0.8), 4, dt);
       loose = clamp(h / 10, 0, 1); hands = 0.5; feet = 0.8;
+    } else if (self.mode === 'scene') {
+      const a = self.act; a.pose(want, dt, t); walkV = a.walk; const m = gait(tmp, dt); if (m > 0.01) blend(want, want, tmp, m);
+      Object.assign(self, { x: a.at.x, y: a.at.y, z: a.at.z, vx: a.vel.x, vy: a.vel.y, vz: a.vel.z, heading: a.heading }); hands = a.hands; feet = a.feet; stiff = a.stiff; loose = a.loose;
     } else if (self.mode === 'touch') {
       clip(touchKeys, t, want);
       stiff = lerp(2, 1, smoothstep(t, 0.1, 0.5));
@@ -770,10 +775,10 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     self.bank = springs.x[C.br];
     const rise = self.mode === 'stand' || self.mode === 'fly' ? self.skill?.active?.rise ?? 0 : 0; // skill mengangkat badan dari tanah (lompatan)
     root.position.set(self.x, self.y + rise, self.z);
-    root.rotation.y = self.heading;
+    if (self.mode === 'scene') root.quaternion.copy(self.act.quat); else root.rotation.set(0, self.heading, 0);
     if (self.ride) { const { seat } = self.ride; self.ride.step(dt, time, walkV, yawRate); root.position.copy(seat); } // step boleh mengakhiri tunggangan (Naruto mendarat)
     const s = Math.sin(self.heading), c = Math.cos(self.heading);
-    const drop = self.ride || airborne() || self.mode === 'rag' || rise > 0.05 ? null : (side, x, z) => clamp((floorAt(self.x + (c * x + s * z) * S, self.z + (c * z - s * x) * S) - self.y) / S, -9, 9); // telapak mengikuti kontur pasir
+    const drop = self.ride || airborne() || self.mode === 'scene' || self.mode === 'rag' || rise > 0.05 ? null : (side, x, z) => clamp((floorAt(self.x + (c * x + s * z) * S, self.z + (c * z - s * x) * S) - self.y) / S, -9, 9); // telapak mengikuti kontur pasir
     rig.apply(springs.x, lean, { drop, aim: self.aim > 0.001 ? { k: self.aim, dir: aimDir } : null, reach: self.mode === 'stand' || self.mode === 'fly' ? self.skill?.reach : null });
     if (mixer) { // klip menimpa pose prosedural, dibaurkan masuk-keluar
       // skill dengan klip sendiri (kamehameha): klip ditahan di pose mengisi selama tombol ditahan, lalu lanjut ke pose menembak
@@ -890,7 +895,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       ring.position.copy(blastAt).y += 0.8; ring.scale.setScalar(Math.max(1, b * 150)); ring.material.opacity = Math.max(0, 1 - b / 2.4) ** 2;
       const w = 4 + b * 12; column.position.copy(blastAt).y += 60; column.scale.set(w, 120, w); column.material.opacity = Math.max(0, 1 - b / 1.4) ** 2 * 0.1;
     }
-    if (self.mode === 'fly' || self.mode === 'launch') { // suara dorong menyala selama terbang
+    if (self.mode === 'fly' || self.mode === 'launch' || (self.mode === 'scene' && self.act.feet > 0.5)) { // suara dorong menyala selama terbang
       if (boosters && !thrustLoop) thrustLoop = onCue('thrust');
     } else if (thrustLoop) { thrustLoop.stop?.(1.2); thrustLoop = null; }
     // kamera menatap titik berat badan, sedikit tertinggal
