@@ -63,12 +63,17 @@ export async function joinRoom({ scene, room, password, onDenied = () => {}, ids
   const strip = f => { if (f.marker) { scene.remove(f.marker); f.marker = null; } if (f.model) { free(f.model); f.model = null; } f.shown = null; };
   const dress = f => { // tampilkan karakter yang sedang dipakai lawan, hanya kalau petanya sama
     const s = f.state, want = s?.id && s.map === local().map ? s.id : null;
-    if (want === f.shown) return;
-    strip(f); f.shown = want; if (!want) return;
-    f.marker = markerOf(names[want]); f.marker.position.set(s.x, s.y, s.z); scene.add(f.marker);
+    if (want !== f.shown) {
+      strip(f); f.shown = want; f.retry = 0; if (!want) return;
+      f.marker = markerOf(names[want]); f.marker.position.set(s.x, s.y, s.z); scene.add(f.marker);
+    }
+    // model bisa belum jadi (slot karakter itu masih dipakai, unduhan gagal): diulang, bukan ditunggu selamanya
+    if (!want || f.model || f.loading || performance.now() < f.retry) return;
+    f.loading = true;
     spawn(want).then(m => {
+      f.loading = false; f.retry = performance.now() + 3000;
       if (!m) return;
-      if (gone || f.shown !== want || !foes.has(f.peer) || f.model) { free(m); return; }
+      if (gone || f.shown !== want || !foes.has(f.peer) || f.model) { free(m); f.retry = 0; return; }
       f.model = m; m.enter(f.state.x, f.state.z, f.state.heading); m.y = f.state.y; f.mode = null;
       const { body, beam, label } = f.marker.userData, tall = m.hip * m.scale * 1.65; body.visible = false; label.position.y = tall * 1.35; beam.position.y = tall * 1.5 + 30;
     });

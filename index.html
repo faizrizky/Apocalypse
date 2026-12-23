@@ -33,6 +33,7 @@
   /* ---- memuat karakter: menu menggelap, potret kartu dan bilah merah ---- */
   #enter { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; align-content: safe center; gap: clamp(8px, 2.6vh, 18px); overflow-y: auto; text-align: center; padding: max(14px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); color: #f2f2f4; background: #101013d9; backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); opacity: 0; transition: opacity .22s; }
   #enter.on { opacity: 1; }
+  .retry { position: relative; z-index: 1; padding: 10px 26px; border: 0; background: var(--red); color: #fff; font: italic 700 18px var(--font); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
   #enter::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, transparent 0 46px, #ffffff08 46px 47px); pointer-events: none; }
   #enter .art { position: relative; flex: none; height: min(300px, 42vh, 64vw); aspect-ratio: 7 / 10; overflow: hidden; background: #1a1512 url(./assets/ui/card-bg.webp) center / cover; outline: 3px solid var(--red); outline-offset: 3px; }
   #enter .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; transform: var(--fit, none); transform-origin: var(--fo, 50% 100%); }
@@ -246,7 +247,13 @@
 <img src="./assets/ui/logo.webp" alt="Apocalypse">
 <div class="bar"><i></i></div>
 <p>Memuat data…</p>
+<button id="retry" class="retry" type="button" onclick="location.reload()" hidden>Coba lagi</button>
 </div>
+<script>
+// penjaga layar muat, terpisah dari modul: unduhan macet atau modul/CDN gagal tidak boleh berakhir di layar yang diam
+{ const load = document.getElementById('load'); let timer; const watch = () => { clearTimeout(timer); timer = setTimeout(() => { if (load.isConnected) document.getElementById('retry').hidden = false; }, 20000); };
+  new MutationObserver(watch).observe(load.querySelector('p'), { childList: true }); watch(); }
+</script>
 <div id="mode" class="screen" hidden role="dialog" aria-label="Pilih mode">
 <img class="logo" src="./assets/ui/logo.webp" alt="Apocalypse">
 <h2>Pilih mode</h2>
@@ -281,7 +288,7 @@
 <div class="hint">KLIK KARTU UNTUK MEMILIH · KLIK DUA KALI ATAU ENTER UNTUK MULAI</div>
 </div>
 <dialog id="skins" aria-labelledby="skinsTitle"><h2 id="skinsTitle"></h2><div></div></dialog>
-<div id="enter" hidden role="status" aria-live="polite"><div class="art"><img alt=""></div><h2></h2><div class="row"><span></span><b>0%</b></div><div class="bar"><i></i></div></div>
+<div id="enter" hidden role="status" aria-live="polite"><div class="art"><img alt=""></div><h2></h2><div class="row"><span></span><b>0%</b></div><div class="bar"><i></i></div><button class="retry" type="button" onclick="location.reload()" hidden>Coba lagi</button></div>
 <button id="back" type="button" hidden aria-label="Pilih karakter"><b>‹</b>KARAKTER</button>
 <div id="skills" aria-hidden="true"></div>
 <div id="disasters" role="group" aria-label="Bencana">
@@ -435,9 +442,13 @@ const bootData = (name, mb) => {
   show(0, mb * 1e6);
   return e => show(e.loaded, Math.max(e.total || mb * 1e6, e.loaded));
 };
-const { truck, body, wheels } = await loadTruck('./assets/ural.glb', bootData('truk Ural', 27)).catch(e => { loadText.textContent = 'Gagal memuat truk: ' + e.message; throw e; });
-const { drone, rotors } = await loadDrone('./assets/drone.glb', bootData('drone', 15)).catch(e => { loadText.textContent = 'Gagal memuat drone: ' + e.message; throw e; });
-const zeus = await makeZeus({ scene, url: './assets/zeus.glb', onProgress: bootData('dewa petir Zeus', 15) }).catch(e => { loadText.textContent = 'Gagal memuat Zeus: ' + e.message; throw e; });
+// tiga kali percobaan (jaringan HP sering putus sesaat), baru menyerah dengan tombol "Coba lagi"
+const booting = async (what, make) => { for (let n = 1; ; n++) try { return await make(); } catch (e) {
+  if (n < 3) { await new Promise(r => setTimeout(r, 1500 * n)); continue; }
+  loadText.textContent = `Gagal memuat ${what}: ${e.message}`; document.getElementById('retry').hidden = false; throw e; } };
+const truckData = bootData('truk Ural', 27), { truck, body, wheels } = await booting('truk', () => loadTruck('./assets/ural.glb', truckData));
+const droneData = bootData('drone', 15), { drone, rotors } = await booting('drone', () => loadDrone('./assets/drone.glb', droneData));
+const zeusData = bootData('dewa petir Zeus', 15), zeus = await booting('Zeus', () => makeZeus({ scene, url: './assets/zeus.glb', onProgress: zeusData }));
 loading('Menyiapkan dunia: gurun, oasis, cuaca…', 0.92);
 scene.add(drone);
 const oasis = makeOasis(), tracks = makeTracks();
@@ -1013,7 +1024,7 @@ const setMap = async id => {
       { const dmg = city.damage; city.damage = (x, z, r, p, ...a) => { life.blast(x, z, Math.min(r, 700)); landmarks.hit(x, z, r, p); return dmg(x, z, r, p, ...a); }; } // ledakan dan runtuhan juga melempar kendaraan dan membuat orang lari
       await jaeger?.warm?.(renderer, scene, camera).catch(() => {});
     }
-  } catch (e) { console.warn('kota tidak dimuat:', e); mapChoice = mapId; syncMapButtons(); button.textContent = label; mapBusy = false; return false; }
+  } catch (e) { console.warn('kota tidak dimuat:', e); mapChoice = mapId; syncMapButtons(); button.textContent = '◈ Peta gagal dimuat · coba lagi'; mapBusy = false; return false; }
   if (jaeger?.active) { jaeger.kill(); jaegerButton.setAttribute('aria-pressed', false); document.body.classList.remove('jag'); }
   if (piloting) swap();
   restoreWorld();
@@ -1083,8 +1094,10 @@ const askSkin = id => { // memilih model langsung memulai permainan
 // layar memuat karakter di atas menu. Bilahnya mengikuti byte yang benar-benar terunduh, lalu tahap menyiapkan; tidak pernah mundur
 const enterEl = document.getElementById('enter'), entering = { k: 0 };
 const enterShow = (id, text) => { const c = charOf(id), img = enterEl.querySelector('img'); img.src = `./assets/ui/${id}.webp`; img.style.cssText = c.fit ? `--fit: ${c.fit}; --fo: ${c.fo ?? '50% 100%'}` : ''; enterEl.querySelector('h2').textContent = c.name; entering.k = 0; enterStep(text, 0.02); enterEl.hidden = false; enterEl.offsetWidth; enterEl.classList.add('on'); return new Promise(r => setTimeout(r, 240)); }; // tunggu sampai tampil: sesudah ini halaman bisa tertahan
-const enterStep = (text, k) => { entering.k = Math.max(entering.k, k); enterEl.querySelector('.row span').textContent = text; enterEl.querySelector('.row b').textContent = Math.round(entering.k * 100) + '%'; enterEl.querySelector('.bar i').style.transform = `scaleX(${entering.k})`; };
-const enterHide = () => { enterEl.classList.remove('on'); setTimeout(() => { if (!enterEl.classList.contains('on')) enterEl.hidden = true; }, 240); };
+// unduhan karakter/peta yang macet: 30 detik tanpa kemajuan = tawarkan muat ulang (room multiplayer ada di alamat, jadi ikut masuk lagi)
+let stall = 0;
+const enterStep = (text, k) => { const retry = enterEl.querySelector('.retry'); retry.hidden = true; clearTimeout(stall); stall = setTimeout(() => { retry.hidden = false; }, 30000); entering.k = Math.max(entering.k, k); enterEl.querySelector('.row span').textContent = text; enterEl.querySelector('.row b').textContent = Math.round(entering.k * 100) + '%'; enterEl.querySelector('.bar i').style.transform = `scaleX(${entering.k})`; };
+const enterHide = () => { clearTimeout(stall); enterEl.classList.remove('on'); setTimeout(() => { if (!enterEl.classList.contains('on')) enterEl.hidden = true; }, 240); };
 const drawPoints = p => { selectEl.querySelector('.points').innerHTML = p ? [['Nyawa', p.hp], ['Serangan', p.atk], ['Tahan pukulan', p.strike], ['Tahan tebasan', p.slash], ['Tahan jurus', p.special], ['Total poin', totalOf(p)]].map(([k, n]) => `<span>${k} <b>${n.toLocaleString('id-ID')}</b></span>`).join('') : ''; };
 const pick = id => { const c = baseOf(id); chosen = id; worn[c] = id; drawPoints(POINTS[id]); for (const b of cardsEl.children) { b.setAttribute('aria-pressed', b.dataset.id === c); if (b.dataset.id === c) b.querySelector('img').src = `./assets/ui/${id}.webp`; } };
 const current = () => jaeger?.active ? jaeger.id : piloting ? 'drone' : 'truck';
@@ -1126,7 +1139,7 @@ const deployNow = async () => {
       enterStep('MENYIAPKAN EFEK', 0.8); await new Promise(r => setTimeout(r, 60));
       useLightsOf(f); // susunan lampu sama seperti saat dimainkan, baru dipanaskan: shader yang dikompilasi langsung terpakai
       await f?.warm(renderer, scene, camera).catch(() => {}); if (f) f.warmed = true; enterStep('SIAP', 1);
-      deploying = false; button.textContent = '◈ Mulai';
+      deploying = false; button.textContent = f ? '◈ Mulai' : '◈ Unduhan gagal · tekan lagi';
     }
     if (!fighters[id]) return; // gagal dimuat: tetap di menu
     useLightsOf(fighters[id]);
