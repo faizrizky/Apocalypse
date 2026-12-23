@@ -5,7 +5,7 @@ import { openKeys, readAct, readRoom, readState } from './netstate.js';
 import { formOf, worn } from './skill.js';
 import { readClash, readHit } from './pvp.js';
 
-const RATE = 10, SILENT = 6000; // kirim 10 kali per detik, posisi di sisi penerima dihaluskan · ms tanpa kabar sebelum lawan dianggap keluar
+const RATE = 10, SILENT = 30000; // kirim 10 kali per detik, posisi di sisi penerima dihaluskan · ms tanpa kabar sebelum lawan dianggap keluar: Safari menahan timer tab tersembunyi sampai puluhan detik; tab yang ditutup sudah pamit lewat pagehide
 const labelOf = text => {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const g = c.getContext('2d'); g.font = "italic 700 38px 'Barlow Condensed', system-ui, sans-serif"; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 6;

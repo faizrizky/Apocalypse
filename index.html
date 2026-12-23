@@ -154,6 +154,7 @@
   #vs #charge { position: static; width: auto; }
   body.vs #disasters, body.vs #menu, body.vs #jfly [data-code="KeyG"] { display: none; }
   #charge.on { opacity: 1; }
+  body:not(.vs) #charge { display: none; } /* Free Play tanpa mana */
   /* mana: lima ruas miring */
   .mana { position: relative; height: 10px; background: #0b0d11d9; transform: skewX(-24deg); box-shadow: 0 0 0 1px #ffffff59; overflow: hidden; }
   .mana i { position: absolute; inset: 0 auto 0 0; width: 100%; background: linear-gradient(#b8f1ff, #35b6ff 45%, #1267e0); box-shadow: 0 0 10px #35b6ff; }
@@ -346,7 +347,7 @@ import { makeStorm } from './storm.js';
 import { makeZeus } from './zeus.js';
 import { makeAbhaya } from './abhaya.js';
 import { makeKamehameha } from './kamehameha.js';
-import { bindSkills, skillSet, price, formOf } from './skill.js';
+import { bindSkills, skillSet, price, formOf, FULL } from './skill.js';
 import { makeSuperSaiyanBlue } from './ssb.js';
 import { makeHammerThrow, makeThunder } from './thor.js';
 import { makeAllFather } from './allfather.js';
@@ -1343,7 +1344,9 @@ const drawVersus = () => {
   const me = jaeger?.active ? jaeger.id : chosen, f = (net?.list() ?? []).find(f => f.id) ?? net?.list()[0];
   versus.me(me, nameOf(me), vital.hp / 1000); versus.score(f?.id ? [f.downs, vital.downs] : null); versus.foe(f && (f.id ?? ''), f ? f.id ? nameOf(f.id) + (f.map !== mapId ? ` · di peta ${MAPS[f.map]}` : '') : 'Memilih karakter…' : '', (f?.hp ?? 1000) / 1000, (f?.energy ?? 1000) / 1000);
 };
-setInterval(drawVersus, 250);
+// tamu yang sudah bermain ikut pindah kalau pemilik room mulai di peta lain: beda peta = tidak saling terlihat, hitungan tidak pernah jalan
+const followHost = () => { const h = !roomHost && !deploying && selectEl.hidden && jaeger?.active && net?.list().find(f => f.host && f.id); if (h && h.map !== mapId) { openSelect(); deploy(); } };
+setInterval(() => { drawVersus(); followHost(); }, 250);
 const starter = makeStart(), locked = () => multi && starter.phase !== 'play';
 let waited = 0, fightUntil = 0;
 const rivalNow = () => (net?.list() ?? []).find(f => f.id && f.map === mapId);
@@ -1810,6 +1813,7 @@ renderer.setAnimationLoop(() => {
   // mana: turun tiap skill keluar, naik selama charge; barnya bergerak halus
   chargeEl.classList.toggle('on', jag);
   { const p = jag && jaeger.skill?.active?.percent?.(); percentEl.hidden = !p; if (p) percentEl.textContent = p + '%'; }
+  if (jag && !multi) jaeger.energy = FULL; // Free Play: jurus sepuasnya
   if (jag) { manaShown += (jaeger.energy - manaShown) * (1 - Math.exp(-7 * elapsed)); if (Math.abs(jaeger.energy - manaShown) < 1) manaShown = jaeger.energy; chargeEl.querySelector('i').style.width = manaShown / 10 + '%'; }
   drawSkills();
   document.body.classList.toggle('busy', !!(jag && jaeger.skill?.busy)); // tombol skill meredup selama skill berjalan
