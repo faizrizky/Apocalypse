@@ -266,7 +266,7 @@ export function makeRig(model, names) {
         t.sub(hip).applyQuaternion(inv).divideScalar(scale).applyQuaternion(q4.copy(rig.chest).invert());
         pole.set(A.sign * (reach.pole?.[0] ?? 0.6), reach.pole?.[1] ?? -1, reach.pole?.[2] ?? -0.2).applyQuaternion(q4);
         twoBone(v4.set(0, 0, 0), t, A.uLen, A.fLen, pole, ik1, ik2);
-        const k = reach.k * (reach.arm ?? 1); ua.lerp(ik1, k).normalize(); fa.lerp(ik2, k).normalize();
+        const k = (reach['k' + s] ?? reach.k) * (reach.arm ?? 1); ua.lerp(ik1, k).normalize(); fa.lerp(ik2, k).normalize();
       }
       armDirs(A, ua, fa);
       q4.setFromEuler(e.set(0, 0, A.sign * g('hp' + s)));
@@ -277,7 +277,7 @@ export function makeRig(model, names) {
         A.up.updateMatrixWorld(true);
         const Wc = A.wrist.getWorldQuaternion(q1), d = q2.copy(Wc).multiply(q3.copy(data.get(A.wrist).w).invert()), rootQ = lean.parent.getWorldQuaternion(qS);
         v1.copy(A.palmF).applyQuaternion(d); v2.copy(A.palmN).applyQuaternion(d);
-        let k = reach?.k ?? 0;
+        let k = reach?.['p' + s] ?? reach?.k ?? 0;
         if (A.curl) { // model berpose bind jongkok (Naruto): puntiran pergelangan bawaannya asimetris (telapak kiri menghadap ke belakang). Sikap netral:
           // jari melanjutkan lengan bawah, telapak menghadap garis tengah badan; sikap dari skill dibaurkan di atasnya
           A.fore.getWorldPosition(v5); A.wrist.getWorldPosition(v3); v3.sub(v5).normalize();

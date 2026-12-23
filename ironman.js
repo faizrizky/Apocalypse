@@ -102,7 +102,7 @@ export function makeIronMan(host, world) {
 
     // IK tangan, dalam kerangka root (satuan model): handTo = lengan lurus ke arah d; handFree = pergelangan di titik (kelipatan bahu dan panjang lengan)
     const handTo = (side, d, arm = 0.93) => { const sh = rig.shoulder, L = rig.armLength, out = side === 'R' ? handR : handL; A.copy(d).applyAxisAngle(UP, -host.heading); out.set(side === 'R' ? sh.x : -sh.x, sh.y, sh.z).addScaledVector(A, L * arm); reach[side] = out; }; // siku sedikit menekuk, tidak terkunci lurus
-    const face = (dt, k = 12) => { const a = Math.atan2(target.x - host.x, target.z - host.z) - host.heading; host.heading += Math.atan2(Math.sin(a), Math.cos(a)) * (1 - Math.exp(-k * dt)); };
+    const face = (dt, k = 12) => { const a = Math.atan2(target.x - host.x, target.z - host.z) - host.heading; host.heading += Math.atan2(Math.sin(a), Math.cos(a)) * (1 - Math.exp(-k * dt * smoothstep(self.t, 0, 0.2))); }; // badan mulai berputar pelan, tidak tersentak
     const chestAt = out => { rig.R.up.getWorldPosition(out); rig.L.up.getWorldPosition(Sh); return out.add(Sh).multiplyScalar(0.5).addScaledVector(UP, -0.12 * h).addScaledVector(self.F, 0.17 * h); }; // tepat di depan reaktor dada, dari tulang bahu frame ini (host.focus diperbarui belakangan dan dihaluskan: sinar tertinggal)
     const palmAt = (side, d, out) => rig.palm(side === 'R' ? rig.R : rig.L, out).addScaledVector(d, 0.1 * h); // tepat di depan telapak
     const above = (out, m = 2.5) => { out.y = Math.max(out.y, ground(out.x, out.z) + m * h); return out; }; // kamera tidak tenggelam di bukit pasir
