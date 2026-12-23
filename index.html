@@ -1063,10 +1063,10 @@ let chosen = 'truck', deploying = false;
 const charOf = id => CHARS.find(c => c.id === baseOf(id)), worn = Object.fromEntries(CHARS.map(c => [c.id, c.id])); // worn: model yang terakhir dipakai tiap karakter
 // Iron Man dan Thor punya dua model: kartunya diklik, lalu modelnya dipilih di sini
 const skinsEl = document.getElementById('skins');
-const askSkin = (id, then) => {
+const askSkin = id => { // memilih model langsung memulai permainan
   const c = charOf(id); skinsEl.querySelector('h2').textContent = `Pilih model ${c.name}`;
   skinsEl.querySelector('div').innerHTML = c.skins.map(([s, label]) => `<button type="button" class="card" data-skin="${s}" aria-pressed="${worn[c.id] === s}"><img src="./assets/ui/${s}.webp" alt=""><span class="foot"></span><span class="name">${label}</span></button>`).join('');
-  const opened = performance.now(); skinsEl.onclick = e => { if (performance.now() - opened < 350) return; /* klik kedua dari klik dua kali pada kartunya */ const s = e.target.closest('[data-skin]')?.dataset.skin; if (s) { pick(s); skinsEl.close(); then?.(); } else if (e.target === skinsEl) skinsEl.close(); };
+  const opened = performance.now(); skinsEl.onclick = e => { if (performance.now() - opened < 350) return; /* klik kedua dari klik dua kali pada kartunya */ const s = e.target.closest('[data-skin]')?.dataset.skin; if (s) { pick(s); skinsEl.close(); deploy(); } else if (e.target === skinsEl) skinsEl.close(); };
   skinsEl.showModal(); skinsEl.querySelector('[aria-pressed=true]').focus();
 };
 // layar memuat karakter di atas menu. Bilahnya mengikuti byte yang benar-benar terunduh, lalu tahap menyiapkan; tidak pernah mundur
@@ -1144,7 +1144,7 @@ const menuKey = e => {
   if (skinsEl.open) return; // Esc, Tab, dan Enter ditangani dialognya sendiri
   const list = CHARS.filter(c => !cardsEl.querySelector(`[data-id="${c.id}"]`).hidden), i = list.findIndex(c => c.id === baseOf(chosen));
   if (e.target.closest?.('button:not(.card)') && (e.code === 'Enter' || e.code === 'Space')) return; // tombol yang sedang difokus bekerja sendiri
-  if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (charOf(chosen).skins) askSkin(chosen, deploy); else deploy(); }
+  if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (charOf(chosen).skins) askSkin(chosen); else deploy(); }
   else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { if (list.length) pick(worn[list[(i + (e.code === 'ArrowRight' ? 1 : list.length - 1) + list.length) % list.length].id]); }
   else if (e.code === 'Escape' && backButton.dataset.ready) { selectEl.hidden = true; backButton.hidden = false; audio?.duck(current() !== 'truck'); audio?.still(false); } // kembali ke game tanpa ganti karakter
 };
