@@ -2,6 +2,7 @@
 //   Goku langsung terangkat melayang sejak awal.
 //   0-0,5     dari kuda-kuda kedua lengan disapu ke samping lalu ke atas; kamera berputar dari belakang ke depan
 //   0,5-2,5   lengan lurus ke atas, telapak menadah; bola raksasa terbentuk, garis cahaya berjatuhan
+//   2,4       tombol masih ditahan: waktu berhenti di sini, bola membesar dari 100% ke 1000% dalam 3 detik dan mouse atau Q/E mengarahkan sasaran; dilepas = dilempar
 //   2,75-3,2  ayunan: badan melipat sampai ke paha, kaki kiri menjulur ke sasaran, bola melesat
 //   3,25-4,7  multiplayer: lawannya sendiri menahan bola dengan kedua tangan, latar putih bergaris hitam; main bebas: bolanya saja, tanpa lawan
 //   4,7-5,8   Goku melayang di tepi bola, satu lengan menahannya; 5,8-6,4 lengannya lepas, badan meringkuk
@@ -14,12 +15,12 @@ import { makePuffs } from './chakra.js';
 import { crackle, makeDirector } from './thor.js';
 import { jagged, ribbon, makeBoltMesh } from './lightning.js';
 import { limbsOf, wrap } from './aura.js';
-import { common, put, tint, standOff, NOISE, FACE, FLAT, BALL, AURA, RING, BEAM, AZURE } from './bijuudama.js';
+import { common, put, tint, standOff, fillOf, NOISE, FACE, FLAT, BALL, AURA, RING, BEAM, AZURE } from './bijuudama.js';
 import { TONES, makeDome } from './kiaura.js';
 import { paintHair } from './goku.js';
 
-const rnd = THREE.MathUtils.randFloat, { smoothstep, lerp } = THREE.MathUtils, UP = new THREE.Vector3(0, 1, 0), FORE = new THREE.Vector3(0, 0, 1);
-export const GENKI = { up: 0.5, swing: 2.72, throw: 2.88, held: 3.3, foe: 3.25, push: 4.7, drop: 5.8, burst: 6.42, wide: 7.88, aim: 11, thrust: 11.48, shove: 13.38, fly: 13.75, hit: 14.2, clear: 14.75, done: 15.9 };
+const rnd = THREE.MathUtils.randFloat, { smoothstep, lerp, clamp } = THREE.MathUtils, UP = new THREE.Vector3(0, 1, 0), FORE = new THREE.Vector3(0, 0, 1);
+export const GENKI = { up: 0.5, full: 2.4, swing: 2.72, throw: 2.88, held: 3.3, foe: 3.25, push: 4.7, drop: 5.8, burst: 6.42, wide: 7.88, aim: 11, thrust: 11.48, shove: 13.38, fly: 13.75, hit: 14.2, clear: 14.75, done: 15.9 };
 const T = GENKI, BIG = 3.2, HIGH = 5; // jari-jari bola dan tinggi melayang, dalam tinggi badan
 
 // ---- pose, dibaca frame demi frame ----
@@ -60,7 +61,7 @@ const VEIL = `uniform float time, k, fall, rush, fire, aspect; uniform vec3 a, b
 
 export function makeGenkidama(host, world) {
   const { scene, camera, heightAt } = world, h = host.hip * host.scale * 1.65, stage = { h, dust: makePuffs(scene, 260, 0xdcae72, 0.42) };
-  const self = common(host, world, stage, 'Digit3', { ...T, full: 2.4, go: T.hit, done: T.done - T.hit }, { hue: AZURE }), { target } = self;
+  const self = common(host, world, stage, 'Digit3', { ...T, go: T.hit, done: T.done - T.hit }, { hue: AZURE }), { target } = self;
   const BOOM = 30 * h * Math.sqrt(world.reach()); // jari-jari ledakan
   const v = () => new THREE.Vector3(), P = v(), V = v(), at = v(), rest = v(), from = v(), dir = v(), eye = v(), tmp = pose(), start = pose(), sphere = new THREE.SphereGeometry(1, 72, 48), disc = new THREE.PlaneGeometry(2, 2);
   host.director ??= makeDirector(host, world);
@@ -70,17 +71,19 @@ export function makeGenkidama(host, world) {
   const dome = makeDome(world, h, { back: 0.6 });
   const bolt = makeBoltMesh(scene, [3, 5, 9]), limbs = limbsOf(host.rig, 0.9);
   const undye = () => { host.bare = false; if (changed) paintHair(host); changed = false; }, ultra = () => !!host.skill?.list.some(s => s.ultra);
-  let changed = false, holder = null, rival = null, due = 0, loop = null, size = 0;
+  let changed = false, holder = null, rival = null, due = 0, loop = null, size = 0, aimed = 0, high = 0;
+  const fill = () => fillOf(self.charge), grow = () => 1 + 1.2 * fill(); // grow: pengali bola
+  self.percent = () => self.phase === 'on' && self.charge > 0 && self.t < T.throw ? Math.round(100 + 900 * fill()) : 0; // ditampilkan di layar
   const side = () => ({ f: v(), n: v() }), palm = { R: null, L: null }, box = { R: side(), L: side() }, reach = { k: 1, R: null, L: null, palm };
   const quiet = () => { loop?.stop(0.5); loop = null; }, hide = () => { for (const m of [orb, glow, beam, veil, bolt, ...rings]) m.visible = false; dome.hide(); };
   self.stopped = () => { quiet(); hide(); self.rise = 0; self.reach = null; host.flare.color = undefined; undye(); letGo(); };
   const letGo = () => { holder?.leaveClash(); if (rival) rival.staged = null; holder = null; };
   self.start = () => {
-    if (!self.begin()) return; self.endBlast(); self.aim(BOOM); dome.col.forEach((c, i) => c.copy(TONES[ultra() ? 'silver' : 'blue'][i]));
+    if (!self.begin()) return; self.endBlast(); self.charge = aimed = 0; self.aim(BOOM); dome.col.forEach((c, i) => c.copy(TONES[ultra() ? 'silver' : 'blue'][i]));
     for (const n of ['kiBurst', 'kiLoop', 'ssbVoice', 'kamePower', 'kameVoice']) world.audio()?.preload?.(n)?.catch?.(() => {});
     self.sound('kiBurst', { volume: 0.7 }); self.sound('rumble', { volume: 1, rate: 0.5, length: 3, wet: 0.3 });
   };
-  self.press = () => { if (!host.ride) self.start(); };
+  self.press = () => { if (!host.ride) { self.held = true; self.start(); } };
   self.pose = (want, dt, time) => {
     const on = self.phase === 'on' && self.t < T.clear, t = self.t; if (self.fresh) { start.set(want); self.fresh = false; }
     self.enter += ((on ? 1 : 0) - self.enter) * (1 - Math.exp(-(on ? 14 : 5) * dt)); self.busy = self.phase === 'on' || self.enter > 0.08; if (self.enter < 0.001) { self.reach = null; return; }
@@ -93,21 +96,26 @@ export function makeGenkidama(host, world) {
 
   self.update = (dt, time) => {
     self.frameOf(); stage.dust.update(dt); self.updateBlast(dt, time); if (self.phase !== 'on') return;
-    const { F, L } = self, before = self.t, t = self.t += dt, passed = x => before < x && t >= x, a = world.audio(), R = BIG * h; if (t < T.swing) self.face(dt);
+    const filling = self.held && self.t >= T.full && self.t < T.full + 0.1; if (filling) self.charge += dt;
+    const { F, L } = self, before = self.t, t = self.t += filling ? 0 : dt, passed = x => before < x && t >= x, a = world.audio(), R = BIG * h * grow(), blast = BOOM * (1 + 0.8 * fill());
+    if (before < 0.05) self.aim(BOOM); // sasaran saat ditekan masih milik jurus sebelumnya; yang baru dihitung sebelum kamera adegan masuk
+    if (filling && (aimed += dt) > 0.1) self.aim(blast); // sasaran mengikuti kursor; sepersepuluh detik pertama masih dari kamera adegan
+    if (t < T.swing) self.face(dt); high = Math.max(HIGH * h, R * 1.05 - 0.45 * h); // bola lebih besar: melayang lebih tinggi supaya tidak menyentuh tanah
     // melayang di tepi bola, turun lagi di balik layar putih
-    self.rise = HIGH * h * smoothstep(t, 0.15, 2.3) * (1 - smoothstep(t, T.clear - 0.3, T.clear)) + (t > 2.3 && t < T.hit ? 0.05 * h * Math.sin(time * 2.1) : 0);
+    self.rise = high * smoothstep(t, 0.15, 2.3) * (1 - smoothstep(t, T.clear - 0.3, T.clear)) + (t > 2.3 && t < T.hit ? 0.05 * h * Math.sin(time * 2.1) : 0);
     const ground = self.feet.y - self.rise, grown = smoothstep(t, 0.9, 2.3), top = P.copy(self.feet).setY(self.feet.y + 1.3 * h + R * grown);
     if (t < T.throw) at.copy(top), size = R * grown;
-    rest.copy(self.feet).addScaledVector(F, R + 0.72 * h).setY(ground + HIGH * h + 0.75 * h); rest.y = Math.max(rest.y, heightAt(rest.x, rest.z) + R * 1.05);
+    rest.copy(self.feet).addScaledVector(F, R + 0.72 * h).setY(ground + high + 0.75 * h); rest.y = Math.max(rest.y, heightAt(rest.x, rest.z) + R * 1.05);
     if (passed(T.throw)) from.copy(at);
-    if (t >= T.throw && t < T.fly) { const u = smoothstep(t, T.throw, T.held + 0.4); at.lerpVectors(from, rest, u); size = R * (1 + 0.06 * smoothstep(t, T.shove, T.fly)); }
+    if (t >= T.throw && t < T.fly) { const u = smoothstep(t, T.throw, T.held + 0.4); at.lerpVectors(from, rest, u); P.copy(self.feet).setY(self.feet.y + 0.6 * h); V.copy(at).sub(P); at.copy(P).add(V.setLength(Math.max(V.length(), R + 0.7 * h))); /* mengitari badan, tidak menembusnya */ size = R * (1 + 0.06 * smoothstep(t, T.shove, T.fly)); }
     if (passed(T.fly)) { from.copy(at); standOff(target, host, self.R, world); self.block(at); }
     if (t >= T.fly) { const u = Math.min(1, (t - T.fly) / (T.hit - T.fly)); at.lerpVectors(from, target, u * u); }
     dir.copy(target).sub(rest).normalize();
+    if (t >= T.fly && t < T.clear + 0.2) { const up = Math.atan2(target.y - host.focus.y, Math.hypot(target.x - host.x, target.z - host.z)); world.turn?.(Math.atan2(target.x - host.x, target.z - host.z), up > 0.05 ? -Math.min(0.6, up / 1.4) : 0.05); } // kamera permainan kembali menghadap ledakannya
     // suara dan hentakan tiap babak
     if (passed(0.9)) { loop = a?.play('kiLoop', { volume: 0.9, rate: 0.8, loop: true, loopStart: 0.5, loopEnd: 14 }); self.sound('charge', { volume: 1.1, rate: 0.5, wet: 0.4 }); }
     if (passed(T.swing)) { self.whoosh(2.2); self.sound('kameVoice', { offset: 10.2, volume: 1.2, length: 1.6 }); }
-    if (passed(T.throw)) { self.whoosh(2.6); world.flash(0.6); world.shake(6); self.sound('bassDrop', { volume: 2.2, wet: 0.4 }); self.sound('nuclear', { volume: 0.7, wet: 0.5 }); self.puff(14, 9); host.kick({ hy: -30, sp: 3 }); }
+    if (passed(T.throw)) { if (self.cast) self.cast.damage = Math.round(self.cast.damage * (1 + fill())); self.whoosh(2.6); world.flash(0.6); world.shake(6); self.sound('bassDrop', { volume: 2.2, wet: 0.4 }); self.sound('nuclear', { volume: 0.7, wet: 0.5 }); self.puff(14, 9); host.kick({ hy: -30, sp: 3 }); }
     if (passed(T.held - 0.25)) { rival = world.rival?.() ?? null; const p = rival?.skill?.busy ? null : rival?.skill?.list.find(s => s.enterClash); if (p) { p.enterClash('beam'); holder = p; } }
     if (passed(T.push)) letGo();
     if (passed(T.foe)) self.sound('rumble', { volume: 1.8, rate: 0.5, length: 3.2, wet: 0.4 });
@@ -117,7 +125,7 @@ export function makeGenkidama(host, world) {
     if (passed(T.thrust)) { self.whoosh(2.4); world.shake(0.6); self.sound('kiBurst', { volume: 1.1, rate: 1.1 }); }
     if (passed(12.75)) self.sound('kameVoice', { offset: 10.2, volume: 1.6, length: 2 });
     if (passed(T.shove)) { world.flash(0.4); world.shake(8); self.sound('kamePower', { offset: 45.2, volume: 1, length: 4 }); self.sound('bassDrop', { volume: 2.4, wet: 0.3 }); }
-    if (passed(T.hit)) { quiet(); self.explode(BOOM); for (const m of [orb, glow, beam, bolt, ...rings]) m.visible = false; }
+    if (passed(T.hit)) { quiet(); self.explode(blast); for (const m of [orb, glow, beam, bolt, ...rings]) m.visible = false; }
     if (passed(T.clear - 0.3)) { dome.hide(); if (!ultra()) host.skill?.list.find(s => s.wear)?.wear(); undye(); }
     host.mien?.show(t < 2.5 ? { calm: 0.3, y: 0.5 } : t < 3.3 ? { open: 0.9, rage: 1 } : t < T.burst - 0.1 ? { grit: 1, rage: 1 } : t < T.wide + 0.35 ? { open: 1, rage: 1 } : t < 9.65 ? { rage: 0.5, x: -0.3 } : t < T.thrust ? { rage: 0.6 } : t < 12.7 ? { grit: 0.9, rage: 1 } : { open: 1, rage: 1 });
 
@@ -151,10 +159,12 @@ export function makeGenkidama(host, world) {
     if (t > T.drop && t < T.shove) orb.visible = glow.visible = false; // bolanya di luar gambar
     const go = (a, b) => smoothstep(t, a, b);
     if (t < 1.3) { const k = go(0, 0.52); self.shotFront(lerp(2.4, 1.25, k), lerp(2.9, 0.12, k), lerp(0.95, 1.0, k), lerp(0.75, 1.02, k), 46, 'raise'); back(go(0.85, 1.25) * 0.92, 5 * h, ...NIGHT); }
+    else if (t >= T.full && t < 2.5 && (self.held || self.charge > 0)) { // membidik: di belakang Goku, lebih rendah dari dasar bola supaya tangan dan badannya tidak tertutup; arah pandang milik pemain
+      const { yaw, pitch } = world.look(), x = Math.sin(yaw), z = Math.cos(yaw), d = lerp(6.5, 8.5, fill()) * h; eye.set(self.feet.x - x * d, self.feet.y + 0.75 * h, self.feet.z - z * d); self.shot(eye, P.set(x, -Math.tan(clamp(pitch < 0 ? pitch * 1.4 : pitch - 0.1, -0.4, 0.4) /* lebih dari ini Goku keluar dari gambar; sisanya dibidik dengan kursor */), z).multiplyScalar(d).add(eye), 62, 'aim!'); }
     else if (t < 2.5) { const k = go(1.3, 2.3); self.shotFront(lerp(1.4, 4.2, k), 0.12, lerp(0.95, 0.35, k), lerp(1.1, 1.75, k), lerp(46, 62, k), 'raise'); back(0.92, 14 * h, ...NIGHT, { fall: go(1.3, 1.7) }); }
-    else if (t < T.foe) { const k = go(2.5, 3.2); self.shotFront(lerp(3, 3.8, k), lerp(2, 1.62, k), 0.7, lerp(1.05, 0.55, k), 54, 'throw!'); }
+    else if (t < T.foe) { const k = go(2.5, 3.2); self.shotFront(lerp(3, 3.8, k), lerp(2, 1.62, k) + 0.75 * fill(), 0.7, lerp(1.05, 0.55, k), 54, 'throw!'); }
     else if (t < T.push && holder) { const { F, L } = self, k = go(T.foe, T.push), foe = foeAt.copy(at).addScaledVector(F, size + (0.3 + 0.03 * Math.sin(t * 47)) * h).addScaledVector(UP, -0.78 * h); rival.staged = { at: foe, heading: host.heading + Math.PI }; self.shot(eye.copy(foe).addScaledVector(F, lerp(1.3, 1.05, k) * h).addScaledVector(L, 0.5 * h).addScaledVector(UP, 0.62 * h), P.copy(foe).addScaledVector(UP, 0.72 * h), 68, 'foe!'); back(1, 30 * h, ...WHITE, { rush: 1 }); } // hanya gambarnya: tempat lawan yang sebenarnya tidak diubah
-    else if (t < T.push) { const k = go(T.foe, T.push); self.shotAt(at, lerp(9, 8, k), lerp(0.5, 0.35, k), -0.6, 0, 60, 'orb!', 0); back(1, 30 * h, ...WHITE, { rush: 1 }); }
+    else if (t < T.push) { const k = go(T.foe, T.push); self.shotAt(at, lerp(9, 8, k) * grow(), lerp(0.5, 0.35, k), -0.6, 0, 60, 'orb!', 0); back(1, 30 * h, ...WHITE, { rush: 1 }); }
     else if (t < T.drop) { const k = go(T.push, T.drop); self.shotFront(lerp(3.1, 2.3, k), lerp(1.75, 2, k), 0.75, 0.72, 54, 'edge!'); back(0.8, 14 * h, ...NIGHT); }
     else if (t < T.burst - 0.05) { self.shotFront(2, 1.1, 0.6, 0.62, 50, 'curl!'); back(1, 8 * h, ...NIGHT); }
     else if (t < T.wide) { const k = go(T.burst, T.wide); self.shotFront(lerp(3.4, 2.7, k), lerp(0.9, 0.35, k), 0.55, 0.62, 54, 'burst!'); back(1, 9 * h, [0.02, 0.05, 0.2], [0, 0, 0.03], { fire: 0.75 * go(T.burst + 0.5, T.wide) }); }
@@ -165,7 +175,7 @@ export function makeGenkidama(host, world) {
     else if (t < 12.5) { const k = go(T.thrust, 12.3); self.shotFront(lerp(1.5, 3.1, k), lerp(0.25, 0.42, k), lerp(0.85, 0.5, k), lerp(0.8, 0.55, k), 54, 'thrust!'); back(1, 8 * h, ...FIRE, { fire: 1 }); }
     else if (t < 12.75) { self.shotFront(1.5, 1.6, 0.85, 0.8, 46, 'arm!'); back(1, 6 * h, ...FIRE, { fire: 1 }); }
     else if (t < T.shove) { face(lerp(0.6, 0.48, go(12.75, T.shove)), 0.75, 0, 42, 'shout!'); back(1, 5 * h, ...FIRE, { fire: 1, rush: 0.8, line: [0.8, 1.25, 1.45] }); }
-    else if (t < T.hit) { const w = go(T.hit - 0.35, T.hit - 0.05), tone = (c, x) => c.map(y => lerp(y, x, w)); self.shotAt(self.feet, 7.4, 1.62, 0.9, 0.7, 60, 'blast!', 2.6); back(1, w > 0.95 ? 0 : 40 * h, tone([0.25, 0.5, 1.1], 1.6), tone([0.01, 0.03, 0.15], 1.6), { rush: 0.7, line: [1.2, 1.35, 1.5] }); }
+    else if (t < T.hit) { const w = go(T.hit - 0.35, T.hit - 0.05), tone = (c, x) => c.map(y => lerp(y, x, w)); self.shotAt(self.feet, 7.4 * grow(), 1.62, 0.9, 0.7, 60, 'blast!', 2.6 * grow()); back(1, w > 0.95 ? 0 : 40 * h, tone([0.25, 0.5, 1.1], 1.6), tone([0.01, 0.03, 0.15], 1.6), { rush: 0.7, line: [1.2, 1.35, 1.5] }); }
     else back(1 - go(T.clear, T.clear + 0.4), 0, [1.6, 1.65, 1.7], [1.5, 1.6, 1.7]); // putih penuh; di baliknya kamera sudah kembali ke permainan
   };
   const at2 = v(), foeAt = v();

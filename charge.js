@@ -3,14 +3,14 @@
 // Di udara: ketuk lalu tahan Spasi.
 //   tahan   kuda-kuda lebar membungkuk, tinju di depan pinggul; aura telur berlidah api yang mengalir ke atas, warnanya mengikuti karakter, tengahnya tembus pandang; batu terangkat, benang cahaya putih meliuk
 // Goku (goku.js): mengisi = berdiri tegak kaki lebar; mana penuh = lengan menyilang lalu merendah dalam + pilar cahaya; lepas = menyilang, hempas ke samping, kembali siaga.
-// Ultra Instinct: tong api cyan raksasa (COLUMN di kiaura.js); mana penuh = kolom menembus langit, lepas = pita berputar melebar
+// Ultra Instinct: tong api cyan raksasa (makeBarrel di kiaura.js); mana penuh = kolom menembus langit, lepas = pita berputar melebar
 //   lepas   badan tegak, dada membusung, kepala mendongak berteriak, tinju terangkat; aura meledak tinggi, garis cahaya memancar, batu dan debu terlempar, lalu padam
 import * as THREE from 'three';
 import { pose, blend, clip, C } from './rig.js';
 import { makeParticles } from './fx.js';
 import { ribbon, makeBoltMesh } from './lightning.js';
 import { makeGroundAura } from './aura.js';
-import { TONES, COLUMN, VEIL, makeDome, makeSheets, makeSwirl, makeWisps } from './kiaura.js';
+import { TONES, makeBarrel, makeDome, makeSheets, makeSwirl, makeWisps } from './kiaura.js';
 import { BRACE, CROSS, LUNGE, FLING, straightWrists } from './goku.js';
 import { FULL, refill, peakStart } from './skill.js';
 
@@ -38,7 +38,7 @@ export function makeCharge(host, world) {
   const h = host.hip * host.scale * 1.65, dk = Math.min(1, h / 13.5); // tinggi karakter (m); efek mengecil bersama karakter (Gipsy = 1)
   host.energy = FULL;
 
-  const aura = makeDome(world, h), now = aura.col, sheets = makeSheets(world, now), pillar = host.id === 'goku' && makeDome(world, h, { frag: COLUMN }), veil = pillar && makeDome(world, h, { frag: VEIL, back: -0.9, order: 6 }), whirl = pillar && makeSwirl(world, new THREE.Color(0.16, 0.8, 1.12), new THREE.Color(0.35, 0.55, 1.15), { count: 14, front: 0.7 }), shards = pillar && makeWisps(world, [new THREE.Color(0.1, 0.3, 1.15), new THREE.Color(0.15, 0.7, 1.15)], 12, { rim: 1, low: 0.35 }); // pillar, whirl, shards: hanya Ultra Instinct; now: warna yang sedang tampil, berpindah halus ke warna mode
+  const aura = makeDome(world, h), now = aura.col, sheets = makeSheets(world, now), pillar = host.id === 'goku' && makeBarrel(world), whirl = pillar && makeSwirl(world, new THREE.Color(0.16, 0.8, 1.12), new THREE.Color(0.35, 0.55, 1.15), { count: 14, front: 0.7 }), shards = pillar && makeWisps(world, [new THREE.Color(0.1, 0.3, 1.15), new THREE.Color(0.15, 0.7, 1.15)], 12, { rim: 1, low: 0.35 }); // pillar, whirl, shards: hanya Ultra Instinct; now: warna yang sedang tampil, berpindah halus ke warna mode
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   ring.material.color = now[2]; ring.layers.set(1); ring.visible = false; scene.add(ring);
   const ROCKS = 26, rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x9a6a3c, roughness: 0.95, flatShading: true }), ROCKS);
@@ -101,7 +101,7 @@ export function makeCharge(host, world) {
   const stop = () => {
     if (ui) world.screen.dim = ui = 0;
     strain = pend = self.busy = live = false; self.reach = null; self.phase = 'idle'; enter = shown = kick = 0; hush(0.3);
-    for (const m of [ring, rocks, threads]) m.visible = false; aura.hide(); sheets.hide(); if (pillar) { pillar.hide(); veil.hide(); whirl.hide(); shards.hide(); } floor.kill(); for (const c of curls) c.age = 9;
+    for (const m of [ring, rocks, threads]) m.visible = false; aura.hide(); sheets.hide(); if (pillar) { pillar.hide(); whirl.hide(); shards.hide(); } floor.kill(); for (const c of curls) c.age = 9;
     if (host.flare.color === lamp) { host.flare.color = null; host.flare.k = 0; } world.screen.lines = world.screen.vignette = world.screen.wave.w = 0;
   };
   self.kill = () => { stop(); self.held = false; host.energy = FULL; sparks.update(1e9); };
@@ -162,8 +162,7 @@ export function makeCharge(host, world) {
     sheets.show(feet, 2.2 * h * (0.6 + 0.4 * peakK), 6 * h * peakK, time, peakK * (1 - ui));
     if (pillar) {
       const k = streak || trail ? 0 : shown * ui, q = burst ? (t - late()) / 0.9 : 1;
-      const swell = grow * breath, look = { time, k, wild: +!air, hollow: Math.max(peakK, burst ? kick : 0) }; P.copy(feet).y -= air * 1.4 * h;
-      pillar.show(P, 2.3 * h * swell, 7 * h, look); veil.show(P, 2.3 * h * swell, 7 * h, look);
+      P.copy(feet).y -= air * 1.4 * h; pillar.show(P, h, 1.9 * grow * breath, 7, { time, k, ground: !air, hollow: Math.max(peakK, burst ? kick : 0) });
       shards.show(feet, h, dt, time, hold ? k * (14 + 16 * peakK) : 0, 1);
       whirl.show(feet, h * (1.3 + 2.6 * q), h * 2.4, time, clamp(q, 0, 1), ui && q > 0 && q < 1 ? smoothstep(q, 0, 0.08) * (1 - smoothstep(q, 0.55, 1)) : 0);
     }

@@ -165,6 +165,7 @@
   .rewind canvas { filter: saturate(.55) contrast(1.15) hue-rotate(-8deg); }
   #aim { position: fixed; z-index: 1; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 4px #000; pointer-events: none; }
   #aim::after { content: ''; position: absolute; left: 15px; top: 15px; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
+  #percent { position: fixed; z-index: 1; left: 0; right: 0; bottom: 16%; text-align: center; font-size: 44px; font-weight: 700; font-style: italic; color: #dff3ff; text-shadow: 0 0 14px #2f8cff, 0 0 3px #000; pointer-events: none; }
   #aim.hot { border-color: #ff3b2f; transform: scale(0.8); }
   #touch, #menu { display: none; }
   /* kontroler sentuh: muncul otomatis di HP/tablet. Sedikit kontrol, transparan, dan menu dilipat supaya layar tetap lega */
@@ -284,6 +285,7 @@
 <button type="button" data-d="abhaya" aria-pressed="false">6 · Abhaya Mudra</button>
 </div>
 <button id="mute" type="button" aria-pressed="false">Suara (M)</button>
+<div id="percent" aria-hidden="true" hidden></div>
 <div id="charge" aria-hidden="true"><div class="bar mana"><i></i></div></div>
 <div id="aim" aria-hidden="true"></div>
 <div id="flash" aria-hidden="true"></div>
@@ -649,6 +651,7 @@ const lockOn = (busy, dir) => {
 const skillWorld = {
   scene, heightAt, weapons, dust, camera, screen: screenState, audio: () => audio,
   look: () => ({ yaw: view.yaw + follow, pitch: view.pitch }), // arah kamera pemain: geser mouse/touchpad dan Q/E
+  turn: (yaw, pitch) => { view.yaw = yaw - follow; view.pitch = pitch; }, // hadapkan kamera pemain ke sana
   solid: solidHeight, range: aimRange, reach: () => mapId === 'city' ? 4 : 1, mapScale: () => mapId === 'city' ? city.K : 1,
   blast: (x, z, r, power, y = heightAt(x, z)) => { wreckCity(x, z, r, power); harm(caster(), f => ballGap(f, x, y, z), Math.min(r * 0.55, (jaeger.ride ? 120 : 35) + 0.25 * Math.hypot(x - jaeger.x, z - jaeger.z)), power); }, // gelombang kejut skill: merusak gedung di sekitar
   beam: (ax, az, bx, bz, r, power, ay = jaeger.focus.y, by = heightAt(bx, bz)) => { wreckLine(ax, az, bx, bz, r, power); harm(caster(), f => lineGap(f, ax, ay, az, bx, by, bz), r * 0.55, power); }, // sinar Kamehameha menyapu gedung di jalurnya
@@ -660,7 +663,7 @@ const skillWorld = {
 };
 // dunia untuk skill lawan: efeknya terlihat dan terdengar, tapi tidak melukai, tidak memakai kamera dan efek layar pemain ini
 const clashScene = makeClashScene(skillWorld);
-const rivalWorld = { ...skillWorld, free: true, screen: { chroma: 0, vignette: 0, lines: 0, center: new THREE.Vector2(), wave: new THREE.Vector4() }, blast: wreckCity, beam: wreckLine, foe: () => null, rival: () => null, poor: () => {}, body: (p, step) => { if (!jaeger?.active) return false; const { ride, x, y, z } = jaeger, tall = 0.6 * (ride?.S ?? 0); return inside(p, step, tall ? { x, y: y + tall / 2, z, tall } : { ...jaeger.focus, tall: tallOf(jaeger.id) }); }, // menunggang Kurama: seluruh badannya, sama dengan targets di net.js
+const rivalWorld = { ...skillWorld, free: true, screen: { chroma: 0, vignette: 0, lines: 0, center: new THREE.Vector2(), wave: new THREE.Vector4() }, blast: wreckCity, beam: wreckLine, turn: () => {}, foe: () => null, rival: () => null, poor: () => {}, body: (p, step) => { if (!jaeger?.active) return false; const { ride, x, y, z } = jaeger, tall = 0.6 * (ride?.S ?? 0); return inside(p, step, tall ? { x, y: y + tall / 2, z, tall } : { ...jaeger.focus, tall: tallOf(jaeger.id) }); }, // menunggang Kurama: seluruh badannya, sama dengan targets di net.js
   flash: k => skillWorld.flash(k * 0.4), shake: k => skillWorld.shake(k * 0.4), sun: { get dir() { return skyBody().dir; }, ready: () => false, hit: () => {} } };
 // Gipsy Danger: terbang ala Iron Man (J). Gagal memuat tidak boleh merusak game.
 // di HP model (8,6 MB + tekstur) baru dimuat saat J ditekan pertama kali, supaya awal permainan ringan
@@ -884,7 +887,7 @@ document.getElementById('disasters').addEventListener('click', () => document.bo
 const d = makeDroneState();
 let piloting = false, fpv = false, spinSpeed = 0;
 const handheld = matchMedia('(pointer: coarse)');
-const chargeEl = document.getElementById('charge'); let manaShown = 1000; const swapButton = document.getElementById('swap');
+const percentEl = document.getElementById('percent'), chargeEl = document.getElementById('charge'); let manaShown = 1000; const swapButton = document.getElementById('swap');
 const placeDrone = () => { // taruh di samping truk
   d.x = car.x - Math.cos(car.heading) * 5; d.z = car.z + Math.sin(car.heading) * 5;
   d.y = heightAt(d.x, d.z) + DRONE.skid; d.heading = car.heading;
@@ -1124,7 +1127,7 @@ const drawSkills = () => {
   skillsEl.classList.toggle('on', on); skillsEl.classList.toggle('armed', ready && ctrlHeld);
   if (!on) return;
   const who = HUMANOIDS[jaeger.id], gold = !!jaeger.gold, list = jaeger.ride ? [['1', 'Kurama Odama Rasengan', '#2f7de1'], ['2', gold ? who.rideGold2 : 'Kurama Rasen\u00ADshuriken', '#17b3c8'], ['3', 'Bijuu\u00ADdama Rasen\u00ADshuriken', '#6a3fe0'], ['4', 'Bijuu\u00ADdama', '#8a1fb8'], ['5', 'Kurama pulang', '#d9541e']] : [['1', (gold ? who?.gold1 : null) ?? who?.skill1 ?? 'Kamehameha', '#2f7de1'], ['2', jaeger.skill?.list[1]?.blue ? 'Kembali normal' : (gold ? who?.gold2 : null) ?? who?.skill2 ?? 'Super Saiyan Blue', '#17b3c8'], ...(who?.skill3 ? [['3', jaeger.skill?.list[2]?.gold ? 'Kembali normal' : who.skill3, '#e0a41a']] : []), ...(who?.skill4 ? [['4', jaeger.skill?.list[3]?.ultra ? 'Kembali normal' : who.skill4, '#d9541e']] : [])];
-  const html = `<small>${jaeger.hammer ? jaeger.hammer.away ? 'Klik kanan: panggil Mjolnir' : 'Tahan Shift + klik: putar & lempar' : ''}</small>${jaeger.hammer && !jaeger.hammer.away ? '<small>Tahan Shift + klik kanan: tarik petir</small>' : ''}<small>Shift + maju + Spasi: super dash</small><small>Tahan Ctrl + angka</small>` + list.map(([k, n, c]) => { const cost = Math.min(...jaeger.skill.list.filter(s => s.key.code === 'Digit' + k && !(jaeger.ride && s.setForm)) /* di atas Kurama, ubah wujud tidak berlaku: harga 0-nya jangan menyalakan label */.map(price)); return `<div${jaeger.energy < cost ? ' class="poor"' : ''}><b style="background: ${c}">${k}</b>${n}</div>`; }).join('') + (jaeger.ride ? '' : `<div><b class="key">${jaeger.mode === 'fly' ? '2× Spasi' : 'Spasi'}</b>Charge</div>`); // di udara: ketuk lalu tahan
+  const html = `<small>${jaeger.hammer ? jaeger.hammer.away ? 'Klik kanan: panggil Mjolnir' : 'Tahan Shift + klik: putar & lempar' : ''}</small>${jaeger.hammer && !jaeger.hammer.away ? '<small>Tahan Shift + klik kanan: tarik petir</small>' : ''}<small>Shift + maju + Spasi: super dash</small><small>Tahan Ctrl + angka</small>` + list.map(([k, n, c]) => { const cost = Math.min(...jaeger.skill.list.filter(s => s.key.code === 'Digit' + k && !(jaeger.ride && (s.setForm || s.free))) /* di atas Kurama, ubah wujud dan summon tidak berlaku: harga 0-nya jangan menyalakan label */.map(price)); return `<div${jaeger.energy < cost ? ' class="poor"' : ''}><b style="background: ${c}">${k}</b>${n}</div>`; }).join('') + (jaeger.ride ? '' : `<div><b class="key">${jaeger.mode === 'fly' ? '2× Spasi' : 'Spasi'}</b>Charge</div>`); // di udara: ketuk lalu tahan
   if (html !== skillsHtml) {
     skillsEl.innerHTML = skillsHtml = html;
     ['one', 'two', 'three', 'four'].forEach((c, i) => { const b = document.querySelector('#jfly .' + c), item = list.find(([k]) => k === String(i + 1)); b.style.visibility = item ? '' : 'hidden'; if (item) b.querySelector('span').textContent = item[1]; });
@@ -1746,6 +1749,7 @@ renderer.setAnimationLoop(() => {
   audio?.drone(rpm, camera.position.distanceTo(drone.position));
   // mana: turun tiap skill keluar, naik selama charge; barnya bergerak halus
   chargeEl.classList.toggle('on', jag);
+  { const p = jag && jaeger.skill?.active?.percent?.(); percentEl.hidden = !p; if (p) percentEl.textContent = p + '%'; }
   if (jag) { manaShown += (jaeger.energy - manaShown) * (1 - Math.exp(-7 * elapsed)); if (Math.abs(jaeger.energy - manaShown) < 1) manaShown = jaeger.energy; chargeEl.querySelector('i').style.width = manaShown / 10 + '%'; }
   drawSkills();
   document.body.classList.toggle('busy', !!(jag && jaeger.skill?.busy)); // tombol skill meredup selama skill berjalan
@@ -1769,7 +1773,7 @@ renderer.setAnimationLoop(() => {
     if (nukePass.enabled) nukePass.scale = THREE.MathUtils.clamp(nukePass.scale * (rate < 45 ? 0.88 : rate > 57 ? 1.06 : 1), 0.32, 0.55);
     // tiap ganti resolusi semua render target dibuat ulang (bisa terlihat sebagai kedip gelap): setelah pernah turun, jangan naik lagi
     if (next < ratio) lowered = now;
-    if (next !== ratio && (next < ratio || lowered < 0)) { ratio = next; renderer.setPixelRatio(ratio); composer.setPixelRatio(ratio); }
+    if (next !== ratio && (next < ratio || (lowered < 0 && !jaeger?.skill?.busy))) { /* menaikkan resolusi menahan frame ±0,4 detik: jangan di tengah jurus */ ratio = next; renderer.setPixelRatio(ratio); composer.setPixelRatio(ratio); }
     frames = 0; since = now;
   }
 });

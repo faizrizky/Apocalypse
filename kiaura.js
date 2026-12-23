@@ -3,7 +3,7 @@
 //   makeMantle api sobek yang membungkus siluet badan (Ultra Instinct): selubung mesh badan yang digembungkan, hanya sisi belakangnya
 //   makeSwirl  pita-pita tenaga yang berputar mengelilingi badan lalu melebar (ledakan SSB dan Ultra Instinct)
 //   makeWisps  sobekan api lepas yang muncul dan terbang di sekitar badan
-//   COLUMN     tong api cyan Ultra Instinct saat charge, VEIL lapisan depannya (isi lain untuk makeDome)
+//   makeBarrel tong api cyan Ultra Instinct saat charge: dinding melingkar sungguhan, badan berdiri di dalamnya
 //   makeSheets lembaran cahaya berbentuk V yang memutar dan menembus langit (puncak)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -50,35 +50,11 @@ const DOME = `uniform float time, power, wild, hollow; uniform vec3 c0, c1, c2, 
     gl_FragColor = vec4(col, alpha * power * mix(.25, 1., foot));
   }`;
 
-// Aura charge Ultra Instinct (youtube.com/shorts/bUohd6qFv1U detik 43,7-48): tong api raksasa yang menembus langit dengan badan kecil di dalamnya. Isinya cyan pucat, robek oleh celah tegak
-// yang panjang bertepi putih tebal, makin putih ke bawah; di tanah kiri-kanannya api terciprat keluar. hollow = 1 (mana penuh): celahnya menutup, tinggal cahaya pucat bergaris putih.
-// veil = 1: lapisan tipis di depan badan, badannya jadi tampak pucat di dalam api. Dipakai lewat makeDome({ frag }); wild 0 = tanpa cipratan (di udara)
-const column = veil => `uniform float time, power, hollow, high, broad, wild; varying vec2 p; ${NOISE}
-  void main(){
-    float x = p.x * 1.25, v = .45 + p.y / 1.6, y = v * high, X = x * broad, side = abs(x); // x: 1 = dinding tong; X, y: dalam satuan tinggi badan
-    if (y < -.12 || side > 1.9 ${veil ? '|| y > 3.4 || side > 1.' : '|| (side > 1.3 && y > 1.5)'}) discard;
-    float w = mix(.84, 1., smoothstep(0., 1.6, y)) - .1 * smoothstep(2.5, 6., y);
-    float jag = n2(vec2(X * 7., y * 3.2 - time * 9.)) - .5, bx = X + .42 * (n2(vec2(X * .9 + ${veil}.*31., y * .55 - time * 1.8)) - .5) + .16 * jag, e = abs(bx) / (broad * w);
-    float n = .6 * n2(vec2(bx * 3.9 + 40. + ${veil}.*17., y * .5 - time * 2.4)) + .4 * n2(vec2(bx * 8.6 + 80., y * 1.15 - time * 5.)) + .17 * jag;
-    float wall = smoothstep(.6, 1.12, e), f = n - mix(.37, .13, hollow) - .6 * wall * wall - .5 * smoothstep(.95, 1.3, v) - .55 * (1. - smoothstep(0., .8, power)); // padam: terurai jadi helai, bukan memudar rata
-    if (y < .5) { float foot = .26 * n2(vec2(X * 5. + 9., time * 3.)); f -= .8 * smoothstep(foot + .04, foot - .16, y); }
-    if (wild > .5 && y < 1.5 && side > .7) { // cipratan di tanah: lidah api runcing yang terlempar menjauh dari tong
-      float o = (side - .8) * broad, lick = n2(vec2(o * 2.2 - time * 6. + 40. * step(0., X), y * 1.6 - o * 1.4)) * .6 + .4 * n2(vec2(o * 6. - time * 11., y * 5. - o * 4.));
-      f = max(f, lick - .36 - .55 * smoothstep(0., 1.3 - .5 * (side - .8), y) - .6 * smoothstep(1.1, 1.75, side) - .5 * smoothstep(.95, .8, side) - .8 * smoothstep(.03, -.1, y));
-    }
-    float streak = n2(vec2(bx * 7.5 + 7., y * .2 - time * 2.6)), low = smoothstep(2.4, 0., y) * smoothstep(1., .15, e), edge = smoothstep(.15, .06, f);
-    vec3 col = mix(vec3(.0, .34, 1.0), vec3(.03, .7, 1.08), clamp(smoothstep(.06, .3, f) + .6 * hollow, 0., 1.)); col = mix(col, vec3(1., 1.3, 1.4), max(edge, clamp(streak * streak * streak * 1.2 + low * .4 + .15 * hollow, 0., .85)));
-    float solid = smoothstep(0., .014, f);
-    ${veil ? 'float a = solid * (.26 + .12 * hollow + .3 * edge * (1. - .7 * hollow)) * (1. - smoothstep(.8, 1., side)) * (1. - smoothstep(2., 3.4, y));'
-      : 'float halo = exp(min(f, 0.) * 8.) * (1. - smoothstep(1.4, 1.85, side)) * smoothstep(-.1, .1, y) * (1. - smoothstep(1.1, 1.4, v)) * (1. - smoothstep(.9, 1.5, y) * smoothstep(1.1, 1.3, side)); col = mix(mix(vec3(.02, .12, 1.1), vec3(.6, .85, 1.4), smoothstep(-.09, 0., f)), col, solid); float a = mix(halo * .8, mix(.84, 1., edge), solid);'}
-    if (a < .01) discard; gl_FragColor = vec4(col, a * smoothstep(0., .25, power));
-  }`;
-export const COLUMN = column(0), VEIL = column(1);
 
-export function makeDome({ scene, camera }, h, { back = 0.4, order = 0, frag = DOME } = {}) {
-  const col = blankTone(), u = { time: { value: 0 }, power: { value: 0 }, wild: { value: 1 }, hollow: { value: 0 }, back: { value: back * h }, high: { value: 2 }, broad: { value: 1 } }; col.forEach((c, i) => { u['c' + i] = { value: c }; });
+export function makeDome({ scene, camera }, h, { back = 0.4, order = 0 } = {}) {
+  const col = blankTone(), u = { time: { value: 0 }, power: { value: 0 }, wild: { value: 1 }, hollow: { value: 0 }, back: { value: back * h } }; col.forEach((c, i) => { u['c' + i] = { value: c }; });
   // kedalamannya digeser ke belakang supaya karakter tampil di depan; bagian paling bawah justru ke depan supaya tidak terpotong tanah
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 1, 24), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, fragmentShader: frag,
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 1, 24), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, fragmentShader: DOME,
     vertexShader: 'uniform float back; varying vec2 p; void main(){ p = position.xy * 1.6; vec4 v = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * v; vec4 far = projectionMatrix * (v + vec4(normalize(v.xyz) * mix(-2. * abs(back), back, smoothstep(-.6, -.36, position.y)), 0.)); gl_Position.z = far.z / far.w * gl_Position.w; }' }));
   mesh.layers.set(1); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = order; scene.add(mesh);
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4();
@@ -90,9 +66,53 @@ export function makeDome({ scene, camera }, h, { back = 0.4, order = 0, frag = D
       Y.copy(lean ?? THREE.Object3D.DEFAULT_UP); Z.copy(camera.position).sub(at); X.crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y); mesh.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z));
       const half = tall / 1.6; // isi kubah setinggi 0,8 satuan p ke atas dan ke bawah
       mesh.position.copy(at).addScaledVector(Y, half * 0.72); mesh.scale.set(wide / 0.8 * 1.6, half * 1.6, 1);
-      u.time.value = time; u.power.value = k; u.wild.value = wild; u.hollow.value = hollow; u.high.value = tall / h; u.broad.value = wide / h;
+      u.time.value = time; u.power.value = k; u.wild.value = wild; u.hollow.value = hollow;
     },
     hide() { mesh.visible = false; }
+  };
+}
+
+// ---- tong api Ultra Instinct (youtube.com/shorts/bUohd6qFv1U detik 43,7-48) ----
+// Beberapa dinding silinder bersarang yang berpilin berlawanan arah: separuh belakang di balik badan, separuh depan tipis di tengah dan menebal ke sisi, jadi terlihat bulat dan bergeser saat kamera berputar.
+// Isinya cyan pucat robek oleh celah tegak bertepi putih, makin putih ke bawah. hollow = 1 (mana penuh): celahnya menutup. skirt: api yang terciprat keluar di tanah
+const BARREL_V = `uniform float time, seed, rad, swirl, skirt, broad, high; varying float vA, vY, vL; varying vec2 vS; ${NOISE}
+  void main(){ float y = uv.y * high, a = uv.x * 6.2831853; vec2 c = vec2(cos(a), sin(a));
+    float wave = n2(c * 2.2 + vec2(seed, y * .8 - time * 2.2)) - .5, fine = n2(c * 6. + vec2(seed + 9., y * 2. - time * 5.)) - .5, r, slope;
+    if (skirt > .5) { r = rad * broad * (.86 + .95 * uv.y) + (wave * .9 + fine * .4) * uv.y; slope = -.6; y = .75 * sin(uv.y * 2.4) * (.75 + wave); }
+    else { r = broad * rad * (mix(.86, 1., smoothstep(0., 1.6, y)) + .12 * exp(-y * 3.) - .1 * smoothstep(2.5, 6., y)) + (wave * .5 + fine * .16) * smoothstep(-.1, .8, y); slope = 0.; }
+    vec4 w = modelMatrix * vec4(c.x * r, y - .06, c.y * r, 1.); vec3 n = normalize(vec3(c.x, slope, c.y)); vL = 1. - abs(dot(normalize(vec2(n.x, n.z)), normalize(cameraPosition.xz - w.xz)));
+    vA = uv.x; vY = y; vS = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const BARREL_F = `uniform float time, power, hollow, seed, rad, swirl, front, skirt, high; varying float vA, vY, vL; varying vec2 vS; ${NOISE}
+  float ring(vec2 q, float per){ vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); float a = mod(i.x, per), b = mod(i.x + 1., per); i.y += seed; return mix(mix(h2(vec2(a, i.y)), h2(vec2(b, i.y)), f.x), mix(h2(vec2(a, i.y + 1.)), h2(vec2(b, i.y + 1.)), f.x), f.y); } // derau yang menyambung setelah satu putaran
+  float P1, P2; float flame(float a, float y){ return .6 * ring(vec2(a * P1, y * .55 - time * 2.4), P1) + .4 * ring(vec2(a * P2, y * 1.2 - time * 5.), P2); }
+  void main(){
+    P1 = floor(46. * rad); P2 = floor(104. * rad); float y = vY, v = y / high, a = vA + swirl * (y * .035 + time * .07);
+    float n = flame(a, y), lit = (n - flame(a + .3 / P1, y + .12)) * 2.2; // lit: sisi lidah api yang menghadap cahaya, memberi ketebalan
+    float f = n - mix(.42, .2, hollow) + .16 * vL - .55 * (1. - smoothstep(0., .8, power));
+    if (skirt > .5) f = flame(vA, vS.y * 1.6) - .34 - .62 * vS.y; else f -= .75 * smoothstep(.5, 1., v + .12 * n);
+    float edge = smoothstep(.16, .04, f), solid = smoothstep(0., .02, f), low = smoothstep(2.6, 0., y);
+    vec3 deep = mix(vec3(.0, .2, .95), vec3(.0, .42, 1.05), rad), col = mix(deep, vec3(.0, .6, 1.), clamp(smoothstep(.05, .32, f) + .5 * hollow + lit, 0., 1.));
+    col = mix(col, vec3(1., 1.3, 1.4), clamp(edge * .7 + low * .25 * (1. - .6 * vL) + .08 * hollow + .25 * max(lit, 0.), 0., .92)); col *= 1. - .35 * smoothstep(.75, 1., vL) * (1. - edge); // sisi tong menggelap: bulat, bukan rata
+    float wall = front > .5 ? mix(.03, .85, smoothstep(.3, .85, vL)) + .1 * edge : mix(.8, .95, vL), alpha = solid * wall;
+    if (skirt < .5 && front < .5) { float glow = .42 * (1. - smoothstep(.45, .95, v)); col = mix(vec3(.02, .16, 1.), col, solid); alpha = max(alpha, glow * (.55 + .45 * vL)); } // celahnya tembus ke pendar biru
+    if (skirt > .5) alpha = solid * (.8 - .5 * vS.y);
+    alpha *= smoothstep(1., .9, vL) * smoothstep(0., .25, power); if (alpha < .01) discard; gl_FragColor = vec4(col, min(alpha, 1.));
+  }`;
+export function makeBarrel({ scene }) {
+  // [jari-jari, arah pilin, depan?, urutan gambar]
+  const WALLS = [[1, 1, 0, 0], [0.74, -1, 0, 1], [0.74, -1, 1, 5], [1, 1, 1, 6]], tube = new THREE.PlaneGeometry(1, 1, 96, 28), shared = { time: { value: 0 }, power: { value: 0 }, hollow: { value: 0 }, broad: { value: 2 }, high: { value: 7 } };
+  const add = (rad, swirl, front, order, skirt = 0) => {
+    const m = new THREE.Mesh(tube, new THREE.ShaderMaterial({ uniforms: { ...shared, rad: { value: rad }, swirl: { value: swirl }, front: { value: front }, skirt: { value: skirt }, seed: { value: rad * 37 } }, vertexShader: BARREL_V, fragmentShader: BARREL_F, side: skirt ? THREE.DoubleSide : front ? THREE.BackSide : THREE.FrontSide, transparent: true, depthWrite: false, fog: false }));
+    m.layers.set(1); m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); return m;
+  };
+  const walls = WALLS.map(w => add(...w)), skirt = add(1, 1, 0, 2, 1);
+  return {
+    // at: telapak kaki; h: tinggi badan (satuan bentuknya); wide, tall: dalam tinggi badan; ground: api terciprat di tanah
+    show(at, h, wide, tall, { time, k, hollow = 0, ground = true }) {
+      for (const m of [...walls, skirt]) { m.visible = k > 0.01 && (m !== skirt || ground); m.position.copy(at); m.scale.setScalar(h); }
+      shared.time.value = time; shared.power.value = k; shared.hollow.value = hollow; shared.broad.value = wide; shared.high.value = tall;
+    },
+    hide() { for (const m of [...walls, skirt]) m.visible = false; }
   };
 }
 

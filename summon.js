@@ -91,7 +91,7 @@ export function makeSummon(host, world, stage, [plain, biju]) {
   const inkGeo = new THREE.PlaneGeometry(2, 2, 40, 40).rotateX(-Math.PI / 2), inkAt = inkGeo.attributes.position, inkBase = inkAt.array.slice(), ink = put(scene, inkGeo, FLAT, INK, { draw: { value: 0 } }, { order: 0 }); Object.assign(ink.material, { polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10 }); const spot = v();
   self.stopped = () => { ink.visible = false; end(); };
   const kill = self.kill; self.kill = () => { kill(); self.stopped(); clouds.kill(); };
-  self.press = () => { if (!host.ride) self.start(); }; const none = () => {}, home = { key: { code: 'Digit5', ctrl: true }, busy: false, reach: null, phase: 'idle', t: 0, press() { if (host.ride === ride && !host.skill?.busy) leave(); }, release: none, space: none, pose: none, update: none, kill: none }; // Ctrl+5: Kurama pulang
+  self.free = true; self.press = () => { if (!host.ride) self.start(); }; const none = () => {}, home = { key: { code: 'Digit5', ctrl: true }, busy: false, reach: null, phase: 'idle', t: 0, press() { if (host.ride === ride && !host.skill?.busy) leave(); }, release: none, space: none, pose: none, update: none, kill: none }; // Ctrl+5: Kurama pulang
   const leave = stage.dismount = () => {
     from.copy(ride.seat); F.set(Math.sin(host.heading), 0, Math.cos(host.heading)); L.set(F.z, 0, -F.x); if (body === golden) { ash = 1; world.audio()?.whoosh(1.8); smoke(0.8, 300, 0.85); } else { smoke(0.8, 300, 0.85); beast.group.visible = false; } world.shake(6); world.audio()?.play('puffKurama', { volume: 3.2, wet: 0.3 }); hitDue = []; calm(); ride.hover = hover = 0;
     host.x = from.x; host.z = from.z; falling = 0; host.ride = fall; fall.seat.copy(from); fall.focus.copy(from);

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { pose, blend, C } from './rig.js';
 import { base, makeDirector } from './thor.js';
 import { put, tint, NOISE } from './bijuudama.js';
-import { TONES, COLUMN, makeDome, makeMantle, makeSwirl, makeWisps } from './kiaura.js';
+import { TONES, makeBarrel, makeDome, makeMantle, makeSwirl, makeWisps } from './kiaura.js';
 import { straightWrists, paintHair } from './goku.js';
 import { VEIL_V } from './genkidama.js';
 
@@ -32,7 +32,7 @@ const DARK = `uniform float k; varying vec2 p; ${NOISE} void main(){ gl_FragColo
 export function makeUltraInstinct(host, world) {
   const { scene, camera, heightAt } = world, self = base(host, world, { code: 'Digit4', ctrl: true }, T.done), h = self.h, v = () => new THREE.Vector3(), P = v(), V = v(), eye = v(), at2 = v(), tmp = pose(), wrists = straightWrists(host.rig), hands = {};
   host.director ??= makeDirector(host, world);
-  const mantle = makeMantle(host, world, h, TONES.silver), column = makeDome(world, h, { frag: COLUMN, order: 1 }), dome = makeDome(world, h, { order: 1 }), swirl = makeSwirl(world, new THREE.Color(0.8, 1, 1.2), new THREE.Color(0.2, 0.55, 1.2), { count: 14, front: 0.6 }), streak = makeSwirl(world, new THREE.Color(0.75, 0.98, 1.2), new THREE.Color(0.12, 0.42, 1.15), { count: 22, front: 1 }), wisps = makeWisps(world, [new THREE.Color(0.1, 0.75, 1.1), new THREE.Color(0.55, 0.8, 1.15), new THREE.Color(0.12, 0.5, 1.15)], 8);
+  const mantle = makeMantle(host, world, h, TONES.silver), column = makeBarrel(world), dome = makeDome(world, h, { order: 1 }), swirl = makeSwirl(world, new THREE.Color(0.8, 1, 1.2), new THREE.Color(0.2, 0.55, 1.2), { count: 14, front: 0.6 }), streak = makeSwirl(world, new THREE.Color(0.75, 0.98, 1.2), new THREE.Color(0.12, 0.42, 1.15), { count: 22, front: 1 }), wisps = makeWisps(world, [new THREE.Color(0.1, 0.75, 1.1), new THREE.Color(0.55, 0.8, 1.15), new THREE.Color(0.12, 0.5, 1.15)], 8);
   [[0, 0.28, 0.95], [0.04, 0.55, 1.1], [0.6, 1, 1.2], [0.04, 0.24, 1.1]].forEach((c, i) => dome.col[i].setRGB(...c)); // pilar biru menyala berinti putih
   const dark = put(scene, new THREE.PlaneGeometry(2, 2), VEIL_V, DARK, { depth: { value: 0 } }, { order: 2 });
   const ROCKS = 30, rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x2a2438, roughness: 1, flatShading: true }), ROCKS), seeds = Array.from({ length: ROCKS }, () => ({ a: rnd(0, 6.28), r: rnd(0.6, 2.2), out: rnd(0.6, 2.4), up: rnd(4, 9), s: rnd(0.04, 0.2) ** 1.3, spin: rnd(-6, 6) })), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = v();
@@ -91,7 +91,7 @@ export function makeUltraInstinct(host, world) {
     const env = (from, till, rise = 0.12, fall = 0.4) => smoothstep(t, from, from + rise) * (1 - smoothstep(t, till, till + fall)), pillar = env(T.pillar, T.swirl - 0.05, 0.1, 0.35);
     streak.show(feet, 2.2 * h, 8 * h, time, smoothstep(t, T.dark, T.pillar + 0.3) * 0.6, env(T.dark, T.pillar + 0.1, 0.06, 0.25));
     const age = (t - T.pillar) / (T.near + 0.2 - T.pillar); if (age > 0 && age < 1) swirl.show(feet, h * (1.6 + 2.6 * age), h * (2.8 - 1.2 * age), time, age, smoothstep(age, 0, 0.1) * (1 - smoothstep(age, 0.6, 1))); else swirl.hide();
-    if (pillar > 0.01) { column.show(feet, 1.7 * h, 7 * h, { time: time * 1.3, k: pillar, hollow: 1 }); dome.show(feet, 2 * h, 3.2 * h, { time: time * 1.4, k: pillar * 0.9, wild: 2.4, hollow: 0.35 }); } else { column.hide(); dome.hide(); }
+    if (pillar > 0.01) { column.show(feet, h, 1.4, 7, { time: time * 1.3, k: pillar, hollow: 1 }); dome.show(feet, 2 * h, 3.2 * h, { time: time * 1.4, k: pillar * 0.9, wild: 2.4, hollow: 0.35 }); } else { column.hide(); dome.hide(); }
     const fly = t - T.pillar; rocks.visible = fly > 0 && fly < 2.2; if (rocks.visible) { seeds.forEach((s, i) => { const r = (s.r + s.out * fly) * h; M.compose(V.set(feet.x + Math.cos(s.a) * r, feet.y + h * (s.up * fly - 4.2 * fly * fly), feet.z + Math.sin(s.a) * r), Q.setFromEuler(E.set(fly * s.spin, i, fly * s.spin * 0.7)), S.set(1.2, 0.7, 0.95).multiplyScalar(s.s * h * 2.2 * smoothstep(V.distanceTo(camera.position), 1.5 * h, 3 * h))) /* yang mendekati kamera mengecil, tidak menutup layar */; rocks.setMatrixAt(i, M); }); rocks.instanceMatrix.needsUpdate = true; }
     if (!self.air && t > 0.3 && t < T.crouch && Math.random() < dt * 40) { const q = rnd(0, 6.28), d = rnd(0.6, 2) * h; V.set(feet.x + Math.cos(q) * d, 0, feet.z + Math.sin(q) * d); V.y = heightAt(V.x, V.z); world.dust.emit(V, at2.set(-Math.sin(q) * h, rnd(0.1, 0.5) * h, Math.cos(q) * h), rnd(0.8, 1.5), rnd(0.1, 0.35) * h, 0.14, V.y); }
     // wajah: tenang, menggeram saat mencakar, berteriak, lalu menatap dari bawah alis

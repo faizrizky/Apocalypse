@@ -163,7 +163,7 @@ export function makeBiju(host, world, gltf, doubles) {
   const { scene, camera, heightAt, dust } = world, { rig } = host, self = base(host, world, { code: 'Digit3', ctrl: true }, T.done);
   const h = self.h = (host.hip + (rig.upright.k - 1) * 35.4) * host.scale * 1.65, v3 = () => new THREE.Vector3(), P = v3(), V = v3(), eye = v3(), look = v3(), spot = v3();
   const wipe = makeWipe(), plain = [];
-  host.root.traverse(o => { if (o.isMesh) plain.push([o, o.material, wipe.wrap(o.material, -1)]); });
+  host.root.traverse(o => { if (o.isMesh) plain.push([o, o.material, wipe.wrap(o.material, -1)]); }); host.spares = plain; // ikut dipanaskan (jaeger.js warm)
   const form = makeForm(gltf, rig, host.root, wipe); wipe.u.wSize.value = h;
   for (const d of doubles) { const base = []; d.root.traverse(o => { if (o.isMesh) base.push(o); }); d.base = base; d.form = makeForm(gltf, d.rig, d.root, wipe); }
 

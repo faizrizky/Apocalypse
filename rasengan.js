@@ -210,7 +210,7 @@ function makeJutsu(host, world, stage, BASE) {
     if (!solo && passed(T.poof)) { shown = true; doubles.forEach((d, i) => { place(i, -0.12, i ? -0.82 : 0.82, host.heading); d.show(SEAL); burstPoof(spots[i].x, spots[i].y, spots[i].z, 72); }); world.shake(0.8); self.sound('asap', { volume: 1.5 }); self.sound('asap', { volume: 0.9, rate: 0.88, delay: 0.07 }); }
     if (passed(T.form)) { self.sound(wind ? 'rasenshuriken' : 'rasengan', { volume: 1.5, length: 2 }); hum(big && !wind ? 'odamaKurama' : solo ? 'rasenshuriken' : 'rasengan'); }
     if (wind && !solo && passed(T.lift - 0.25)) hum('rasenshuriken'); // bilahnya terbentuk: mulai mendenging
-    if (!wind && passed(solo ? T.stop + 0.12 : T.up - 0.35)) self.sound('oodama', { volume: 1.3 }); // lepas tahan: baru diteriakkan
+    if (!wind && passed(Math.max(T.stop + 0.12, T.up - 0.35))) self.sound('oodama', { volume: 1.3 }); // lepas tahan: baru diteriakkan
     if (wind && passed(T.stop + 0.12)) self.sound('fuuton', { volume: 1.5 });
 
     // bola: tumbuh di atas telapak, lalu naik dan membesar di atas kepala

@@ -913,18 +913,19 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     parts.forEach(p => { p.visible = true; });
     // semua efek skill (aura SSB, sinar kamehameha, dsb.) ikut dikompilasi sekarang: tanpa ini pemakaian pertama tersendat dan layar berkedip hitam.
     // compileAsync mengumpulkan materialnya seketika, jadi visibilitas boleh langsung dikembalikan sebelum frame berikutnya
-    const hidden = []; scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+    const hidden = [], culled = [], show = on => { for (const o of hidden) o.visible = on; for (const o of culled) o.frustumCulled = !on; }; scene.traverse(o => { if (!o.visible) hidden.push(o); if (o.frustumCulled) culled.push(o); if (o.isSkinnedMesh && o.castShadow) o.customDepthMaterial ??= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); /* bahan bayangan bawaan dipakai bersama dan variannya tergantung urutan gambar: bisa terkompilasi di tengah jurus */ }); show(true); // yang di luar pandangan juga digambar
     // dua varian: ke render target HDR (jalur efek pasca-proses) dan langsung ke layar; shader three.js berbeda untuk keduanya
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }), prev = renderer.getRenderTarget();
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2, depthTexture: new THREE.DepthTexture() }) /* harus sama dengan target composer di index.html: kartu grafis menyiapkan ulang tiap shader kalau formatnya beda */, prev = renderer.getRenderTarget();
     renderer.setRenderTarget(rt); const toTarget = renderer.compileAsync(scene, camera);
     renderer.setRenderTarget(null); const toScreen = renderer.compileAsync(scene, camera);
+    const spares = self.spares ?? [], swap = i => { for (const s of spares) s[0].material = s[i]; }; swap(2); renderer.setRenderTarget(rt); const toSpare = renderer.compileAsync(scene, camera); swap(1); // bahan yang baru dipasang di tengah jurus (api Biju Mode)
     renderer.setRenderTarget(prev);
-    for (const o of hidden) o.visible = false;
-    await Promise.all([toTarget, toScreen]);
+    show(false);
+    await Promise.all([toTarget, toScreen, toSpare]);
     // satu render sungguhan ke target 1x1 dengan semua objek terlihat: shader peta bayangan (mis. Zeus berangka) hanya terkompilasi saat benar-benar digambar. Satu tugas JS, jadi tidak tampil di layar
-    for (const o of hidden) o.visible = true;
-    renderer.setRenderTarget(rt); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); renderer.setRenderTarget(prev);
-    for (const o of hidden) o.visible = false;
+    show(true); renderer.setRenderTarget(rt);
+    for (const i of spares.length ? [2, 1] : [1]) { swap(i); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }
+    renderer.setRenderTarget(prev); show(false);
     rt.dispose();
     await frame(); await frame(); // dua frame sungguhan: kompilasi shader bayangan dan unggah geometri terjadi sekarang, bukan saat dipakai
     if (self.mode === 'hidden') parts.forEach((p, i) => { p.visible = was[i]; });

@@ -126,6 +126,7 @@ import { pay, price, refill, FULL, FILL, peakStart, PEAK } from './skill.js';
   const blocked = make('Digit1'); assert(!pay(host, blocked) && blocked.phase === 'idle' && host.energy === 50, 'mana kurang: skill tidak jalan');
   assert(pay(host, make('Digit2', { blue: true })) && host.energy === 50 && price(make('Digit3', { gold: true })) === 0, 'kembali normal gratis');
   pay(host, { key: { code: 'Mjolnir' }, phase: 'idle', press() {} }); assert.equal(host.energy, 50, 'skill yang tidak jadi mulai tidak dipotong');
+  { const summon = make('Digit4', { free: true }); host.energy = 0; assert(pay(host, summon) && summon.phase === 'on' && host.energy === 0 && summon.cast.damage > 0, 'summon Kurama gratis, damage tetap'); }
   assert(refill(0, FILL) === FULL && refill(990, 1) === FULL, 'charge mengisi sampai penuh, tidak lebih');
   assert(peakStart(0.5, FULL, -1) === -1 && peakStart(3, FULL - 1, -1) === -1, 'belum puncak: terlalu awal atau mana belum penuh');
   assert(peakStart(PEAK.after, FULL, -1) === PEAK.after && peakStart(5, FULL, PEAK.after) === PEAK.after, 'puncak sekali per charge');

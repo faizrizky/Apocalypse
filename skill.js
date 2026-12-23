@@ -41,13 +41,14 @@ export const peakStart = (t, mana, at) => at < 0 && t >= PEAK.after && mana >= F
 const COST = { Digit1: 150, Digit2: 250, Digit3: 300, Digit4: 400, Mjolnir: 50, MjolnirStorm: 100, Dash: 100 };
 export const worn = s => !!(s.gold || s.blue || s.ultra); // wujud yang sedang dipakai
 export const formOf = skill => 1 + (skill?.list ?? []).filter(s => s.setForm).findIndex(worn); // 0 = biasa, 1 = wujud pertama karakter (Super Saiyan Blue, All Father, Biju), 2 = kedua (Ultra Instinct)
-export const price = skill => worn(skill) ? 0 : COST[skill.key.code] ?? 0;
+const worth = skill => worn(skill) ? 0 : COST[skill.key.code] ?? 0; // menentukan damage
+export const price = skill => skill.free ? 0 : worth(skill); // free: tanpa mana (summon Kurama), damage tetap
 // tekan skill dengan membayar: mana kurang = tidak jalan (false); dibayar hanya kalau skill benar-benar mulai
 export function pay(host, skill, code) {
   const cost = price(skill), idle = skill.phase === 'idle';
   if (idle && host.energy < cost) return false;
   skill.press(code);
-  if (idle && skill.phase !== 'idle') { host.energy -= cost; skill.cast = cost ? cast(damageOf(cost)) : null; }
+  if (idle && skill.phase !== 'idle') { host.energy -= cost; skill.cast = worth(skill) ? cast(damageOf(worth(skill))) : null; }
   return true;
 }
 
@@ -59,11 +60,13 @@ export function bindSkills(target, getHost, poor = () => {}) {
   const held = new Set();
   target.addEventListener('keydown', e => {
     if (e.repeat) return;
-    const code = plain(e.code);
+    const code = plain(e.code); let short = false, ran = false; // satu tombol bisa milik beberapa skill: mana kurang hanya kalau tidak ada yang jalan
     for (const skill of getSkills()) {
-      if (code === skill.key.code && (!skill.key.ctrl || e.ctrlKey)) { e.preventDefault(); if (pay(getHost(), skill, e.code)) held.add(code); else if (!getHost().skill.busy) poor(); }
+      const was = skill.phase;
+      if (code === skill.key.code && (!skill.key.ctrl || e.ctrlKey)) { e.preventDefault(); if (pay(getHost(), skill, e.code)) { held.add(code); ran ||= skill.phase !== was; } else short = true; }
       else if (LIFT.has(code) && held.has(skill.key.code)) { e.preventDefault(); skill.space(true); }
     }
+    if (short && !ran && !getHost().skill.busy) poor();
   }, true);
   target.addEventListener('keyup', e => {
     const code = plain(e.code), up = held.delete(code); // satu tombol bisa dipakai beberapa skill (jurus biasa dan versi Biju): semuanya diberi tahu
