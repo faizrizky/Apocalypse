@@ -4,6 +4,7 @@
 // "Gipsy Danger/Pacific Rim" oleh Elite Big Speakerman (CC-BY-4.0): https://sketchfab.com/3d-models/gipsy-dangerpacific-rim-efcc74441fe148ac9f2c5e56b2ed7455
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { makeCloth } from './cloth.js';
 import { makeFlame, makeParticles, makeThruster } from './fx.js';
 import { SKY } from './atmosphere.js';
 import { clone as cloneModel } from 'three/addons/utils/SkeletonUtils.js';
@@ -120,14 +121,14 @@ function retarget(src, names, rig) {
 // takeoff = 'hammer': cara terbang Thor (putar palu dulu), 'none': tidak bisa terbang, selain itu kuda-kuda roket ala Gipsy
 // moves (opsional): awal nama klip bawaan model untuk idle/walk/run, combo = urutan klip pukulan per klik,
 // skills = { <kind skill>: [{ clip, hold, fire, up }] } klip yang menggantikan badan selama skill itu (hold = detik ditahan saat mengisi, fire = detik pose menembak, up = varian bidikan ke atas)
-export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust, onCue, boosters = true, takeoff = 'jet', moves = {}, size = 1, build = 1, gaitStyle, collide = null, ambientDust = () => true, onBytes }) {
+export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust, onCue, boosters = true, takeoff = 'jet', moves = {}, size = 1, build = 1, gaitStyle, toe = 0, collide = null, ambientDust = () => true, onBytes }) {
   const S = GIPSY * size * build /* build: model disamakan menurut pinggul, padahal panjang kaki dan badannya berbeda; pengali ini menyamakan tinggi sebenarnya */, pace = Math.sqrt(size); // size: tinggi relatif Gipsy (manusia ±0,14 = 1,9 m); langkah tidak ikut mengecil sebanyak badan supaya tetap enak dikendalikan
   const gltf = await new GLTFLoader().loadAsync(url, e => onBytes?.('model', e)), model = normalise(gltf.scene);
   model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; } });
   const pristine = moves.doubles ? cloneModel(model) : null; // salinan pose istirahat untuk bunshin, dibuat sebelum rangkanya digerakkan
   if (gaitStyle === 'armor') model.traverse(o => { if (o.isBone && /(Left|Right)Arm$/.test(o.name)) o.position.multiplyScalar(0.87); }); // pangkal lengan dirapatkan: bahu modelnya jauh lebih lebar daripada zirah di filmnya
   const REST = gaitStyle === 'armor' ? ARMOR : STAND;
-  const rig = makeRig(model), springs = makeSprings(), { R, L } = rig; if (gaitStyle === 'armor') Object.assign(rig, { soft: true, fist: 1 });
+  const rig = makeRig(model), springs = makeSprings(), { R, L } = rig; rig.toe = toe; if (gaitStyle === 'armor') Object.assign(rig, { soft: true, fist: 1 });
   // klip bawaan model (Thor): diam/jalan/lari dipakai saat berdiri bebas; membidik, skill, terbang, terpental tetap pose prosedural
   for (const b of [moves.borrow ?? []].flat()) gltf.animations.push(...retarget(await new GLTFLoader().loadAsync(b.url), b.clips, rig)); // borrow: satu atau beberapa sumber klip
   const clipNamed = key => !key ? null : typeof key === 'string' ? gltf.animations.find(a => a.name.startsWith(key)) : gltf.animations.find(a => key?.test(a.name));
@@ -221,6 +222,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   root.updateMatrixWorld(true); model.traverse(o => { if (o.isSkinnedMesh) o.skeleton.update(); });
   const floorGap = loco[0] ? new THREE.Box3().setFromObject(model, true).min.y / S : 0; // tinggi titik terendah badan dari tanah pada pose diam (sol sepatu setebal ini di bawah tulang kaki)
   // rangka Thor di filenya melayang: klip menutupinya, tapi pose prosedural (skill, kuda-kuda, bidikan) ikut melayang. Celahnya diukur di pose berdiri prosedural
+  const cloth = makeCloth(rig, root);
   const poseGap = mixer ? (rig.apply(STAND, lean), Math.max(0, new THREE.Box3().setFromObject(model, true).min.y / S)) : 0;
 
 
@@ -957,6 +959,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       }
     }
     root.updateMatrixWorld(true);
+    cloth?.update(dt);
     windUpdate(dt, time);
     self.skill?.update(dt, time); self.mien?.update(dt);
     if (self.staged) { root.position.copy(self.staged.at); root.rotation.y = self.staged.heading; root.updateMatrixWorld(true); } // tampil di adegan jurus lawannya (genkidama.js); tempat sebenarnya tidak berubah

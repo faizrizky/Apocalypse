@@ -299,6 +299,7 @@ export function makeRig(model, names) {
       // kaki: sasaran pergelangan di kerangka tanah, di udara ikut kerangka badan
       foot.set(g('ax' + s) * A.sign * u, g('ay' + s) * u + A.lift, g('az' + s) * u * LK);
       local.copy(foot); local.y = (local.y - hipY) * LK; local.applyQuaternion(rig.leanQ).add(lean.position);
+      if (rig.toe) foot.y -= Math.max(0, Math.sin(g('tp' + s))) * rig.toe * u * (1 - air); // telapak lebih pendek dari acuan posenya: tumit turun supaya ujung kaki yang menjinjit tetap menyentuh tanah
       if (drop && air < 1) foot.y += drop(A.sign, foot.x, foot.z);
       foot.lerp(local, air);
       hip.copy(A.hip).applyQuaternion(bodyQ).add(lean.position);

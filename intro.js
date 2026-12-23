@@ -92,7 +92,7 @@ export async function loadIntro(world, onBytes) {
   const self = {
     get active() { return !!host; }, get t() { return t; }, night: NIGHT, plane,
     start(j) {
-      host = j; if (!skin.length) j.root.traverse(o => { if (o.isMesh && o.material.metalness === 1) { o.material.userData.rough = o.material.roughness; skin.push(o.material); } }); host.director ??= makeDirector(host, world); t = age = roll = 0; landed = false; hip = host.hip * host.scale; const ground = world.heightAt(host.x, host.z);
+      host = j; skin.length = 0; j.root.traverse(o => { if (o.isMesh && o.material.metalness === 1) { o.material.userData.rough = o.material.roughness; skin.push(o.material); } }); host.director ??= makeDirector(host, world); t = age = roll = 0; landed = false; hip = host.hip * host.scale; const ground = world.heightAt(host.x, host.z);
       L.set(host.x, ground, host.z); D.set(Math.sin(host.heading), 0, Math.cos(host.heading)); R.set(D.z, 0, -D.x); act.heading = host.heading; upright.setFromAxisAngle(UP, host.heading);
       mark(-AWAY, 0, HIGH, E); plane.position.copy(E); plane.quaternion.copy(upright); lights.position.copy(L).y += 4; lights.quaternion.copy(upright);
       tilt = 0.8; door.rotation.x = 0; plane.updateMatrixWorld(true); cabinAt(0, floor(4.1), 4.1, edge); fall(T.jet - T.leap, A);

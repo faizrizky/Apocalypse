@@ -11,6 +11,7 @@ export const POINTS = {
   ironman: { hp: 14600, atk: 575, strike: 95, slash: 105, special: 100 },
   jaeger: { hp: 16400, atk: 565, strike: 115, slash: 110, special: 85 }
 };
+POINTS.thor2 = POINTS.thor; POINTS.ironman2 = POINTS.ironman; // model kedua: hanya rupanya yang beda
 export const totalOf = p => Math.round(p.hp / 152 + p.atk / 5.65 + p.strike + p.slash + p.special); // Goku = 500
 export const starsOf = p => Math.min(7, Math.max(1, Math.round((totalOf(p) - 440) / 12)));
 // pengali kerusakan: hanya dari poin, ukuran badan tidak berpengaruh
@@ -21,6 +22,7 @@ export const CLASHES = {
   kame: { name: 'Kamehameha', kind: 'beam', color: [0.22, 0.55, 1.5], cost: 150 },
   repulsor: { name: 'Repulsor', kind: 'beam', color: [0.35, 1, 1.4], cost: 150 },
   unibeam: { name: 'Unibeam', kind: 'beam', color: [0.6, 1.1, 1.4], cost: 250 },
+  nano: { name: 'Nano Cannon', kind: 'beam', color: [0.6, 1.1, 1.4], cost: 300 },
   clean: { name: 'Clean Slate', kind: 'beam', color: [1, 1.1, 1.3], cost: 400 },
   rasengan: { name: 'Rasengan', kind: 'ball', color: [0.2, 0.6, 1.5], cost: 150 },
   shuriken: { name: 'Rasenshuriken', kind: 'disc', color: [0.6, 0.9, 1.4], cost: 250 },

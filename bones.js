@@ -19,12 +19,12 @@ export const PROFILES = {
     thigh: side('RightUpLeg', 'LeftUpLeg'), calf: side('RightLeg', 'LeftLeg'), ankle: side('RightFoot', 'LeftFoot'), sole: side('RightToeBase', 'LeftToeBase'),
     finger: /Hand(Index|Middle|Ring|Pinky)/, notFinger: /[a-z]4(_\d+)?$|_End/, thumb: /HandThumb1/, fold: /HandThumb[123](_\d+)?$/
   },
-  hik: { // nama Mixamo/HumanIK tanpa awalan "mixamorig" (Naruto); nama diakhiri _<nomor>
+  hik: { // nama Mixamo/HumanIK tanpa awalan "mixamorig" (Naruto, Iron Man Mark 50, Thor Stormbreaker); nama diakhiri _<nomor>
     match: /(^| )Hips_\d+.*LeftUpLeg_\d+/,
     spine: ['Spine_', 'Spine1_'], neck: ['Neck_', 'Head_'],
     clavicle: side('RightShoulder_', 'LeftShoulder_'), upperArm: side('RightArm_', 'LeftArm_'), forearm: side('RightForeArm_', 'LeftForeArm_'), hand: side('RightHand_', 'LeftHand_'),
     thigh: side('RightUpLeg_', 'LeftUpLeg_'), calf: side('RightLeg_', 'LeftLeg_'), ankle: side('RightFoot_', 'LeftFoot_'), sole: side('RightToeBase_', 'LeftToeBase_'),
-    finger: /Hand(Index|Middle|Ring|Pinky)\d_\d+$/, thumb: /HandThumb1_\d+$/
+    finger: /Hand(Index|Middle|Ring|Pinky)\d_\d+$/, thumb: /HandThumb1_\d+$/, fold: /HandThumb[123]_\d+$/
   },
   storm: { // Naruto Bijuu Mode (biju.glb): WAIST/CLANK/F_FORE...
     match: /WAIST.*CLANK_R/,

@@ -78,6 +78,7 @@
   .card .stars { position: absolute; left: 8px; bottom: 9px; font-size: 8px; letter-spacing: 1px; color: var(--ink); }
   .card .meter { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
   #select .points { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; min-height: 18px; padding: 12px 5vw 0; font: 13px var(--font); color: #55555c; } #select .points b { color: var(--ink); }
+  #skins { padding: 22px 26px 28px; border: 0; background: #f4f4f6; box-shadow: 0 20px 60px #0008; } #skins::backdrop { background: #000a; } #skins h2 { margin: 0 0 16px; font: 700 20px var(--font); color: var(--ink); } #skins div { display: flex; gap: 20px; width: min(440px, 80vw); } #skins .card { flex: 1; width: auto; min-width: 0; height: auto; aspect-ratio: 7 / 10; } #skins .card .foot { height: 48px; } #skins .card .name { bottom: 10px; } #skins .card:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
   #select .hint { position: relative; padding: 0 5vw 20px; text-align: center; font: 600 11px var(--font); letter-spacing: .2em; color: #8a8a92; }
   /* ---- pilih mode: dua panel besar, lalu formulir ruangan ---- */
   #mode { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: clamp(12px, 3vh, 30px); padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); color: #f2f2f4; background: linear-gradient(#0b0d11cc, #0b0d11f2), url(./assets/ui/load.webp) center / cover; overflow-y: auto; }
@@ -278,6 +279,7 @@
   <div class="cards"></div>
 <div class="hint">KLIK KARTU UNTUK MEMILIH · KLIK DUA KALI ATAU ENTER UNTUK MULAI</div>
 </div>
+<dialog id="skins" aria-labelledby="skinsTitle"><h2 id="skinsTitle"></h2><div></div></dialog>
 <div id="enter" hidden role="status" aria-live="polite"><div class="art"><img alt=""></div><h2></h2><div class="row"><span></span><b>0%</b></div><div class="bar"><i></i></div></div>
 <button id="back" type="button" hidden aria-label="Pilih karakter"><b>‹</b>KARAKTER</button>
 <div id="skills" aria-hidden="true"></div>
@@ -356,6 +358,7 @@ import { makeUltraInstinct } from './ultra.js';
 import { makeMien } from './wajah.js';
 import { paintHair } from './goku.js';
 import { makeIronMan } from './ironman.js';
+import { loadNano } from './nano.js';
 import { makeCharge } from './charge.js';
 import { loadIntro } from './intro.js';
 import { joinRoom, openLobby } from './net.js';
@@ -691,12 +694,17 @@ const HUMANOIDS = {
   thor: { name: 'THOR', url: './assets/thor.glb', size: 0.14, takeoff: 'hammer', skill1: 'Lempar Mjolnir', skill2: 'Petir Mjolnir', skill3: 'All Father Strength' },
   ironman: { name: 'IRON MAN', face: 0.09, url: './assets/ironman.glb', size: 0.14, build: 0.77, boosters: true, gait: 'armor', skill1: 'Repulsor', skill2: 'Unibeam', skill3: 'Rudal Nuklir', skill4: 'Clean Slate', moves: {} }
 };
+// model kedua: jurus, suara, dan ukuran karakternya sama, hanya berkas modelnya yang lain (kecuali jurus 3 Mark 50: senjata nanonya)
+HUMANOIDS.ironman2 = { ...HUMANOIDS.ironman, base: 'ironman', url: './assets/ironman2.glb', build: 1, toe: 2.2, skill3: 'Nano Cannon' };
+HUMANOIDS.thor2 = { ...HUMANOIDS.thor, base: 'thor', url: './assets/thor2.glb' };
+const baseOf = id => HUMANOIDS[id]?.base ?? id;
 const tallOf = id => 14 * (HUMANOIDS[id]?.size ?? 1); // meter
 const fighters = {};
-const makeSkills = async (j, id, world, onBytes) => {
+const makeSkills = async (j, who, world, onBytes) => {
+  const id = baseOf(who);
   if (id === 'goku') { j.id = id; j.mien = makeMien(j); paintHair(j); }
   const [biju, kurama] = id === 'naruto' ? await Promise.all([loadBiju(onBytes), loadKurama(onBytes)]).catch(e => { console.warn('wujud Biju dan Kurama tidak dimuat:', e); return []; }) : [];
-  return skillSet([...(j.hammer ? [makeHammerThrow(j, world), makeThunder(j, world), makeAllFather(j, world), makeMjolnir(j, world), makeStormcall(j, world)] : id === 'naruto' ? makeNarutoSkills(j, world, biju, kurama) : id === 'ironman' ? makeIronMan(j, world) : [makeKamehameha(j, world), makeSuperSaiyanBlue(j, world), ...(id === 'goku' ? [makeGenkidama(j, world), makeUltraInstinct(j, world)] : [])]), makeSuperDash(j, world), makeClashPose(j, world), makeCharge(j, world)]);
+  return skillSet([...(j.hammer ? [makeHammerThrow(j, world), makeThunder(j, world), makeAllFather(j, world), makeMjolnir(j, world), makeStormcall(j, world)] : id === 'naruto' ? makeNarutoSkills(j, world, biju, kurama) : id === 'ironman' ? makeIronMan(j, world, who === 'ironman2' ? await loadNano() : null) : [makeKamehameha(j, world), makeSuperSaiyanBlue(j, world), ...(id === 'goku' ? [makeGenkidama(j, world), makeUltraInstinct(j, world)] : [])]), makeSuperDash(j, world), makeClashPose(j, world), makeCharge(j, world)]);
 };
 // tombol jurus dikabarkan ke lawan supaya jurus yang sama digambar di layarnya
 const announce = set => {
@@ -713,10 +721,10 @@ const ironStep = run => { // zirah menapak: hentakan logam kiri-kanan bergantian
   const k = ironFoot ^= 1; audio?.play('ironStep', { offset: k * 0.5, until: k * 0.5 + 0.38, volume: 0.85 + 0.45 * run, rate: 0.96 + 0.08 * Math.random() + 0.08 * run, wet: 0.08 });
   if (run < 0.6) audio?.play('ironStep', { offset: k ? 1 : 1.7, until: k ? 1.52 : 2.1, volume: 0.5 * (1 - run), delay: 0.12, rate: 1.1 });
 };
-const makeFighter = (id, onBytes) => { const before = sceneLights(); return loadJaeger(HUMANOIDS[id].url, { onBytes, scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, build: HUMANOIDS[id].build, gaitStyle: HUMANOIDS[id].gait, collide: (p, r, y) => mapId === 'city' && city ? city.resolve(p, r, y) : false, ambientDust: () => mapId !== 'city', onCue: (cue, at_) => {
+const makeFighter = (id, onBytes) => { const before = sceneLights(); return loadJaeger(HUMANOIDS[id].url, { onBytes, scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, build: HUMANOIDS[id].build, gaitStyle: HUMANOIDS[id].gait, toe: HUMANOIDS[id].toe, collide: (p, r, y) => mapId === 'city' && city ? city.resolve(p, r, y) : false, ambientDust: () => mapId !== 'city', onCue: (cue, at_) => {
   const at = jaeger;
   if (mapId === 'city' && (cue === 'launch' || cue === 'boost' || cue === 'land')) city.damage(at.x, at.z, cue === 'boost' ? 320 : 170, cue === 'boost' ? 0.8 : 1.0);
-  if (id === 'thor' && cue === 'prep') audio?.play('crackle', { volume: 1.4, rate: 1.2, loop: true, length: 2.4 }); // listrik di palu; suara putarannya dari hammer.whirl
+  if (baseOf(id) === 'thor' && cue === 'prep') audio?.play('crackle', { volume: 1.4, rate: 1.2, loop: true, length: 2.4 }); // listrik di palu; suara putarannya dari hammer.whirl
   else if (cue === 'prep') audio?.play('charge', { volume: 1.6, rate: 0.8, wet: 0.2 });
   else if (cue === 'strain') { audio?.play('rumble', { volume: 1.4, rate: 0.6, length: 4, wet: 0.3 }); audio?.play('crackle', { volume: 1.2, rate: 0.5, length: 3 }); }
   else if (cue === 'shot') shock = Math.max(shock, calm ? 0.1 : at_ ? 1.2 : 0.25);
@@ -725,7 +733,7 @@ const makeFighter = (id, onBytes) => { const before = sceneLights(); return load
   else if (cue === 'thud') { audio?.thud(6 + 16 * at_); audio?.play('shake', { volume: 0.5 + 1.2 * at_, rate: 0.7 }); shock = Math.max(shock, calm ? 0.05 : 1.6 * at_); }
   else if (cue === 'getup') audio?.play('charge', { volume: 0.7, rate: 0.6, wet: 0.2 });
   else if (cue === 'launch') {
-    const boomLen = id === 'thor' ? 3.5 : undefined; // gemuruh panjangnya (15 detik) menutupi suara palu saat terbang
+    const boomLen = baseOf(id) === 'thor' ? 3.5 : undefined; // gemuruh panjangnya (15 detik) menutupi suara palu saat terbang
     for (const [rate, delay, volume] of [[0.55, 0, 2.4], [0.35, 0.08, 2.2], [0.9, 0.25, 1.4]]) audio?.play('blast', { rate, delay, volume, wet: 1, length: boomLen });
     audio?.play('nuclear', { volume: 1.5, rate: 0.9, wet: 0.4, length: boomLen }); audio?.play('shake', { volume: 2, rate: 0.6 });
     shock = calm ? 0.4 : 10; sway.pitchV += 4; planetFlash = Math.max(planetFlash, calm ? 0.2 : 0.6);
@@ -744,10 +752,10 @@ const makeFighter = (id, onBytes) => { const before = sceneLights(); return load
   else if (cue === 'dash') { audio?.play('blast', { rate: 1.3, volume: 1.8, wet: 0.6 }); audio?.whoosh(1.6); audio?.play('bassDrop', { volume: 1.4, wet: 0.3 }); shock = Math.max(shock, calm ? 0.1 : 2.5); } // super dash: lebih pendek dari ledakan sonik turbo
   else if (cue === 'swing') { punch(at); shock = Math.max(shock, calm ? 0.02 : 0.25); } // pukulan combo: tanpa suara, hanya getar kecil
   else if (cue === 'step') { audio?.play('shake', { volume: 0.5 + 1.3 * at_, rate: 0.7 - 0.2 * at_ }); shock = Math.max(shock, calm ? 0.02 : 0.1 + 0.9 * at_); }
-  else if (cue === 'stride') { if (id === 'ironman' && !intro?.active) ironStep(at_); }
-  else if (cue === 'land' && id === 'ironman' && intro && !intro.active) intro.impact(at.x, at.y, at.z); // turun dari terbang: hantaman yang sama dengan pembukaannya
+  else if (cue === 'stride') { if (baseOf(id) === 'ironman' && !intro?.active) ironStep(at_); }
+  else if (cue === 'land' && baseOf(id) === 'ironman' && intro && !intro.active) intro.impact(at.x, at.y, at.z); // turun dari terbang: hantaman yang sama dengan pembukaannya
   else if (cue === 'land') { audio?.play('blast', { rate: 0.5, volume: 1.4, wet: 0.8 }); shock = Math.max(shock, calm ? 0.2 : 3); }
-} }).then(async j => (fighters[id] = Object.assign(j.equip(announce(await makeSkills(j, id, skillWorld, onBytes))), { id, name: HUMANOIDS[id].name, lights: [...sceneLights()].filter(l => !before.has(l)).map(l => { l.userData.home = l.parent; return l; }) }))).then(async f => { if (id === 'ironman') intro = await loadIntro(skillWorld, onBytes).catch(e => { console.warn('pembukaan Iron Man tidak dimuat:', e); return null; }); return f; }).catch(e => { console.warn(HUMANOIDS[id].name, 'tidak dimuat:', e); return null; }); }; // skill dipasang di sini: plug n play
+} }).then(async j => (fighters[id] = Object.assign(j.equip(announce(await makeSkills(j, id, skillWorld, onBytes))), { id, name: HUMANOIDS[id].name, lights: [...sceneLights()].filter(l => !before.has(l)).map(l => { l.userData.home = l.parent; return l; }) }))).then(async f => { if (baseOf(id) === 'ironman') intro ??= await loadIntro(skillWorld, onBytes).catch(e => { console.warn('pembukaan Iron Man tidak dimuat:', e); return null; }); return f; }).catch(e => { console.warn(HUMANOIDS[id].name, 'tidak dimuat:', e); return null; }); }; // skill dipasang di sini: plug n play
 let intro = null, orbitWas = null; // pembukaan Iron Man (intro.js); orbitWas: jam langit sebelum adegannya
 let jaeger = null; // tidak ada karakter yang dimuat sebelum dipilih di menu (Gipsy juga)
 loading('Menyiapkan menu karakter…', 0.96);
@@ -1045,20 +1053,29 @@ const CHARS = [
   { id: 'jaeger', name: 'Gipsy Danger', level: 33, plus: 1, f: 'mecha', color: '#e08a2c' },
   { id: 'goku', name: 'Goku', level: 34, plus: 2, f: 'land', color: '#e0612c' },
   { id: 'naruto', name: 'Naruto', level: 34, plus: 2, f: 'land', color: '#f08a24' },
-  { id: 'thor', name: 'Thor', level: 35, plus: 2, f: 'air', color: '#3a6fd8' },
-  { id: 'ironman', name: 'Iron Man', level: 35, plus: 2, f: 'air', color: '#c8322a' }
+  { id: 'thor', name: 'Thor', level: 35, plus: 2, f: 'air', color: '#3a6fd8', skins: [['thor', 'Marvel Rivals'], ['thor2', 'Stormbreaker']] },
+  { id: 'ironman', name: 'Iron Man', level: 35, plus: 2, f: 'air', color: '#c8322a', skins: [['ironman', 'Mark VII'], ['ironman2', 'Mark 50']] }
 ];
 const cardsEl = selectEl.querySelector('.cards'), backButton = document.getElementById('back');
 cardsEl.innerHTML = CHARS.map(c => `<button type="button" class="card" data-id="${c.id}" data-f="${c.f}" aria-pressed="false"><img src="./assets/ui/${c.id}.webp" alt="" style="${c.fit ? `--fit: ${c.fit}; --fo: ${c.fo ?? '50% 100%'}` : ''}"><span class="band">— DIPILIH —</span><span class="foot"></span><span class="name">${c.name}</span><span class="stars">${POINTS[c.id] ? '★'.repeat(starsOf(POINTS[c.id])) + '☆'.repeat(7 - starsOf(POINTS[c.id])) : ''}</span><span class="meter" style="background: linear-gradient(90deg, ${c.color} 82%, #cfcfd4 82%)"></span></button>`).join('');
 selectEl.querySelector('.sub b').textContent = CHARS.length; selectEl.querySelector('.sub small').textContent = '/' + CHARS.length;
 let chosen = 'truck', deploying = false;
+const charOf = id => CHARS.find(c => c.id === baseOf(id)), worn = Object.fromEntries(CHARS.map(c => [c.id, c.id])); // worn: model yang terakhir dipakai tiap karakter
+// Iron Man dan Thor punya dua model: kartunya diklik, lalu modelnya dipilih di sini
+const skinsEl = document.getElementById('skins');
+const askSkin = (id, then) => {
+  const c = charOf(id); skinsEl.querySelector('h2').textContent = `Pilih model ${c.name}`;
+  skinsEl.querySelector('div').innerHTML = c.skins.map(([s, label]) => `<button type="button" class="card" data-skin="${s}" aria-pressed="${worn[c.id] === s}"><img src="./assets/ui/${s}.webp" alt=""><span class="foot"></span><span class="name">${label}</span></button>`).join('');
+  const opened = performance.now(); skinsEl.onclick = e => { if (performance.now() - opened < 350) return; /* klik kedua dari klik dua kali pada kartunya */ const s = e.target.closest('[data-skin]')?.dataset.skin; if (s) { pick(s); skinsEl.close(); then?.(); } else if (e.target === skinsEl) skinsEl.close(); };
+  skinsEl.showModal(); skinsEl.querySelector('[aria-pressed=true]').focus();
+};
 // layar memuat karakter di atas menu. Bilahnya mengikuti byte yang benar-benar terunduh, lalu tahap menyiapkan; tidak pernah mundur
 const enterEl = document.getElementById('enter'), entering = { k: 0 };
-const enterShow = (id, text) => { const c = CHARS.find(c => c.id === id), img = enterEl.querySelector('img'); img.src = `./assets/ui/${id}.webp`; img.style.cssText = c.fit ? `--fit: ${c.fit}; --fo: ${c.fo ?? '50% 100%'}` : ''; enterEl.querySelector('h2').textContent = c.name; entering.k = 0; enterStep(text, 0.02); enterEl.hidden = false; enterEl.offsetWidth; enterEl.classList.add('on'); return new Promise(r => setTimeout(r, 240)); }; // tunggu sampai tampil: sesudah ini halaman bisa tertahan
+const enterShow = (id, text) => { const c = charOf(id), img = enterEl.querySelector('img'); img.src = `./assets/ui/${id}.webp`; img.style.cssText = c.fit ? `--fit: ${c.fit}; --fo: ${c.fo ?? '50% 100%'}` : ''; enterEl.querySelector('h2').textContent = c.name; entering.k = 0; enterStep(text, 0.02); enterEl.hidden = false; enterEl.offsetWidth; enterEl.classList.add('on'); return new Promise(r => setTimeout(r, 240)); }; // tunggu sampai tampil: sesudah ini halaman bisa tertahan
 const enterStep = (text, k) => { entering.k = Math.max(entering.k, k); enterEl.querySelector('.row span').textContent = text; enterEl.querySelector('.row b').textContent = Math.round(entering.k * 100) + '%'; enterEl.querySelector('.bar i').style.transform = `scaleX(${entering.k})`; };
 const enterHide = () => { enterEl.classList.remove('on'); setTimeout(() => { if (!enterEl.classList.contains('on')) enterEl.hidden = true; }, 240); };
 const drawPoints = p => { selectEl.querySelector('.points').innerHTML = p ? [['Nyawa', p.hp], ['Serangan', p.atk], ['Tahan pukulan', p.strike], ['Tahan tebasan', p.slash], ['Tahan jurus', p.special], ['Total poin', totalOf(p)]].map(([k, n]) => `<span>${k} <b>${n.toLocaleString('id-ID')}</b></span>`).join('') : ''; };
-const pick = id => { chosen = id; drawPoints(POINTS[id]); for (const b of cardsEl.children) b.setAttribute('aria-pressed', b.dataset.id === id); };
+const pick = id => { const c = baseOf(id); chosen = id; worn[c] = id; drawPoints(POINTS[id]); for (const b of cardsEl.children) { b.setAttribute('aria-pressed', b.dataset.id === c); if (b.dataset.id === c) b.querySelector('img').src = `./assets/ui/${id}.webp`; } };
 const current = () => jaeger?.active ? jaeger.id : piloting ? 'drone' : 'truck';
 // kembali ke menu: dunia dipulihkan dan karakter dimatikan, supaya karakter apa pun bisa langsung dipilih (tidak tertahan karena sedang terbang/terpental)
 const resetGame = () => {
@@ -1075,7 +1092,7 @@ let filter = 'all';
 const drawCards = () => {
   for (const c of cardsEl.children) c.hidden = !canPick(CHARS.find(x => x.id === c.dataset.id)) || (filter !== 'all' && c.dataset.f !== filter);
   const n = CHARS.filter(canPick).length; selectEl.querySelector('.sub b').textContent = n; selectEl.querySelector('.sub small').textContent = '/' + n;
-  if (!canPick(CHARS.find(c => c.id === chosen))) pick('goku');
+  if (!canPick(charOf(chosen))) pick('goku');
 };
 const openSelect = () => { endBout(); const was = current(); resetGame(); mapChoice = mapId; syncMapButtons(); pick(was); drawCards(); selectEl.hidden = false; backButton.hidden = true; for (const k in input) input[k] = false; drawRoom(); };
 const deploy = async () => {
@@ -1093,7 +1110,7 @@ const deployNow = async () => {
     if (jaeger?.active && jaeger.id !== id) { await toggleJaeger(); if (jaeger.active) return; } // sedang terbang/terpental: belum bisa ditinggal
     if (!fighters[id]) { // dimuat saat pertama dipilih
       const button = document.getElementById('deploy'); deploying = true; button.textContent = '◈ Memuat…';
-      const got = {}, from = entering.k, files = id === 'naruto' ? 4 : id === 'ironman' ? 2 : 1; // tiap berkas menyumbang menurut byte-nya; ukuran total dibaca dari server
+      const got = {}, from = entering.k, files = id === 'naruto' ? 4 : baseOf(id) === 'ironman' && !intro ? 2 : 1; // tiap berkas menyumbang menurut byte-nya; ukuran total dibaca dari server
       const f = await makeFighter(id, (name, e) => { got[name] = [e.loaded, e.total || Math.max(e.loaded * 1.5, 12e6)]; const all = Object.values(got), k = all.reduce((s, [a]) => s + a, 0) / all.reduce((s, [, b]) => s + b, 0) * all.length / files; enterStep('MENGUNDUH MODEL', from + (0.72 - from) * k); });
       enterStep('MENYIAPKAN EFEK', 0.8); await new Promise(r => setTimeout(r, 60));
       useLightsOf(f); // susunan lampu sama seperti saat dimainkan, baru dipanaskan: shader yang dikompilasi langsung terpakai
@@ -1106,14 +1123,14 @@ const deployNow = async () => {
     jaeger = fighters[id];
     { const b = document.querySelector('#jfly .three'); b.hidden = !HUMANOIDS[id].skill3; for (const m of document.querySelectorAll('#jfly .mj')) m.hidden = !jaeger.hammer; b.querySelector('span').textContent = HUMANOIDS[id].skill3 ?? ''; document.querySelector('#jfly .four').hidden = !HUMANOIDS[id].skill4; }
     document.querySelector('#jfly .two span').textContent = HUMANOIDS[id].skill2 ?? 'Super Saiyan';
-    if (id === 'ironman' && intro && !multi && !calm) await audio?.preload('entrance'); // musik pembukaannya harus siap sebelum adegan mulai
-    if (id === 'ironman') for (const n of ['repulsorShot', 'ironStep']) audio?.preload(n);
-    if (id === 'thor') for (const n of ['odin', 'mjolnir', 'hum', 'peal', 'bigThunder', 'clap', 'allfather']) audio?.preload(n); // palu, guntur, dan lagu Thor
+    if (baseOf(id) === 'ironman' && intro && !multi && !calm) await audio?.preload('entrance'); // musik pembukaannya harus siap sebelum adegan mulai
+    if (baseOf(id) === 'ironman') for (const n of ['repulsorShot', 'unibeam', 'unibeamHold', 'ironStep']) audio?.preload(n);
+    if (baseOf(id) === 'thor') for (const n of ['odin', 'mjolnir', 'hum', 'peal', 'bigThunder', 'clap', 'allfather']) audio?.preload(n); // palu, guntur, dan lagu Thor
     if (id === 'naruto') for (const n of ['powerup', 'puffKurama', 'tarengan', 'bijuuRasen', 'damaTembak', 'damaLedak', 'damaIsi', 'damaSinar', 'damaBumi', 'bijuBakar', 'bijuNyala', 'bijuJubah', 'kyuubiPendek', 'chouBijuu', 'bijuudamaTeriak', 'kuramaAuman', 'segel', 'jutsu', 'asap', 'kuchiyose', 'jubah', 'langkah', 'mampat', 'gemuruh', 'rasenganKlasik', 'rasenganHantam', 'rasenganMinato', 'fuuton', 'kyuubi', 'rasengan', 'rasenshuriken', 'shurikenBlast', 'kagebunshin', 'oodama']) audio?.preload(n);
     document.querySelector('#jfly .one span').textContent = HUMANOIDS[id].skill1 ?? 'Kamehameha'; // nama skill di tombol HP dan menu Ctrl
     if (!jaeger.active) await toggleJaeger();
     if (!jaeger.active) return;
-    if (id === 'ironman' && intro && !multi && !calm) { orbitWas ??= orbit; orbit = intro.night; intro.start(jaeger); }
+    if (baseOf(id) === 'ironman' && intro && !multi && !calm) { orbitWas ??= orbit; orbit = intro.night; intro.start(jaeger); }
   }
   else {
     if (jaeger?.active) { await toggleJaeger(); if (jaeger.active) return; } // Gipsy sedang terbang/terpental: belum bisa ditinggal
@@ -1124,14 +1141,15 @@ const deployNow = async () => {
   warmUp();
 };
 const menuKey = e => {
-  const list = CHARS.filter(c => !cardsEl.querySelector(`[data-id="${c.id}"]`).hidden), i = list.findIndex(c => c.id === chosen);
+  if (skinsEl.open) return; // Esc, Tab, dan Enter ditangani dialognya sendiri
+  const list = CHARS.filter(c => !cardsEl.querySelector(`[data-id="${c.id}"]`).hidden), i = list.findIndex(c => c.id === baseOf(chosen));
   if (e.target.closest?.('button:not(.card)') && (e.code === 'Enter' || e.code === 'Space')) return; // tombol yang sedang difokus bekerja sendiri
-  if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); deploy(); }
-  else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { if (list.length) pick(list[(i + (e.code === 'ArrowRight' ? 1 : list.length - 1) + list.length) % list.length].id); }
+  if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (charOf(chosen).skins) askSkin(chosen, deploy); else deploy(); }
+  else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { if (list.length) pick(worn[list[(i + (e.code === 'ArrowRight' ? 1 : list.length - 1) + list.length) % list.length].id]); }
   else if (e.code === 'Escape' && backButton.dataset.ready) { selectEl.hidden = true; backButton.hidden = false; audio?.duck(current() !== 'truck'); audio?.still(false); } // kembali ke game tanpa ganti karakter
 };
-cardsEl.addEventListener('click', e => { const c = e.target.closest('.card'); if (c) pick(c.dataset.id); });
-cardsEl.addEventListener('dblclick', e => { if (e.target.closest('.card')) deploy(); });
+cardsEl.addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; pick(worn[c.dataset.id]); if (charOf(chosen).skins) askSkin(chosen); });
+cardsEl.addEventListener('dblclick', e => { if (e.target.closest('.card') && !charOf(chosen).skins) deploy(); });
 document.getElementById('deploy').addEventListener('click', deploy);
 for (const b of selectEl.querySelectorAll('.maps button')) b.addEventListener('click', () => { mapChoice = b.dataset.map; syncMapButtons(); });
 document.getElementById('resetWorld').addEventListener('click', () => restoreWorld());
@@ -1261,7 +1279,7 @@ const hurlAll = (x, z, reached, power = 1) => { // reached(titik) = jarak kalau 
 };
 const sway = { pitch: 0, pitchV: 0, roll: 0, rollV: 0 };
 // ---- multiplayer P2P (net.js) ----
-const versus = makeVersus(chargeEl, () => mash()), nameOf = id => CHARS.find(c => c.id === id)?.name ?? '', MAPS = { desert: 'Gurun', city: 'Jakarta' };
+const versus = makeVersus(chargeEl, () => mash()), nameOf = id => charOf(id)?.name ?? '', MAPS = { desert: 'Gurun', city: 'Jakarta' };
 let net = null, roomCode = '', roomHost = false, roomPass = '', roomState = '', ticket = 0; // ticket: nomor percobaan masuk; kabar dari percobaan lama diabaikan
 const meNow = () => { const j = selectEl.hidden && modeEl.hidden && jaeger?.active ? jaeger : null, base = { id: null, map: selectEl.hidden ? mapId : mapChoice, host: roomHost, hp: vital.hp, downs: vital.downs }; return j ? { ...base, id: j.id, x: j.x, y: j.y, z: j.z, heading: j.heading, mode: j.mode, keys: packKeys(j.skill?.busy ? {} : j.input), energy: j.energy, tx: j.target.x, ty: j.target.y, tz: j.target.z, lock: !!j.prey, dash: !!j.rush, strain: !!j.strain, ride: j.ride?.S ?? 0, ready: coarse || !!(net && rivalNow() && net.foe(rivalNow().peer)?.model), form: formOf(j.skill), clash: j.skill?.active?.clash?.() ?? null } : base; };
 // model lawan: karakter dan skill yang sama, tanpa kerusakan dan tanpa lampu (jumlah lampu tetap). HP: cukup penanda, demi memori
@@ -1270,7 +1288,7 @@ const spawnRival = async id => {
   if (coarse || rivals[id]?.busy) return null;
   const slot = rivals[id] ??= {}; slot.busy = true;
   try {
-    if (!slot.model) { const before = sceneLights(); slot.model = await loadJaeger(HUMANOIDS[id].url, { scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, build: HUMANOIDS[id].build, gaitStyle: HUMANOIDS[id].gait, ambientDust: () => mapId !== 'city', onCue: () => {} }); slot.model.id = id; slot.model.equip(await makeSkills(slot.model, id, rivalWorld)); for (const l of sceneLights()) if (!before.has(l)) l.removeFromParent(); }
+    if (!slot.model) { const before = sceneLights(); slot.model = await loadJaeger(HUMANOIDS[id].url, { scene, heightAt, waterAt, weapons, dust, boosters: !!HUMANOIDS[id].boosters, takeoff: HUMANOIDS[id].takeoff, moves: HUMANOIDS[id].moves, size: HUMANOIDS[id].size, build: HUMANOIDS[id].build, gaitStyle: HUMANOIDS[id].gait, toe: HUMANOIDS[id].toe, ambientDust: () => mapId !== 'city', onCue: () => {} }); slot.model.id = id; slot.model.equip(await makeSkills(slot.model, id, rivalWorld)); for (const l of sceneLights()) if (!before.has(l)) l.removeFromParent(); }
     return slot.model;
   } catch (e) { console.warn('model lawan tidak dimuat:', e); slot.busy = false; return null; }
 };
@@ -1341,7 +1359,7 @@ function startRoom(code, host, pass) {
   if (!host) setTimeout(() => { if (ticket === mine && !withHost() && rooms.some(r => r.code === code && r.locked)) denied(code, pass); }, 20000);
   sessionStorage.setItem('room', JSON.stringify({ code, host, pass })); /* muat ulang halaman: tetap di room yang sama */ versus.show(true);
   { const u = new URL(location.href); u.searchParams.set('room', code); history.replaceState(null, '', u); }
-  joinRoom({ scene, room: code, password: pass, onDenied: () => { if (!host && ticket === mine && !withHost() /* sesama tamu yang salah password bisa saling bertemu: itu bukan room-nya */) denied(code, pass); }, tall: tallOf, act: rivalAct, onHit: hurt, onFoe: foeChanged, onClash: boutNews, ids: Object.keys(HUMANOIDS), maps: Object.keys(MAPS), names: Object.fromEntries(CHARS.map(c => [c.id, c.name])), local: meNow, spawn: spawnRival, free: freeRival, onChange: () => { drawRoom(); drawVersus(); } })
+  joinRoom({ scene, room: code, password: pass, onDenied: () => { if (!host && ticket === mine && !withHost() /* sesama tamu yang salah password bisa saling bertemu: itu bukan room-nya */) denied(code, pass); }, tall: tallOf, act: rivalAct, onHit: hurt, onFoe: foeChanged, onClash: boutNews, ids: Object.keys(HUMANOIDS), maps: Object.keys(MAPS), names: Object.fromEntries(Object.keys(HUMANOIDS).map(id => [id, nameOf(id)])), local: meNow, spawn: spawnRival, free: freeRival, onChange: () => { drawRoom(); drawVersus(); } })
     .then(n => { if (ticket !== mine) { n.leave(); return; } net = n; roomState = ''; drawRoom(); })
     .catch(e => { console.warn('multiplayer gagal:', e); if (ticket === mine) { roomState = 'Gagal terhubung. Periksa internet, lalu kembali dan coba lagi.'; drawRoom(); } });
 }
