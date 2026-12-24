@@ -1,0 +1,237 @@
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: #24164a; font: 14px var(--font); color: #fff; }
+canvas { display: block; }
+body::after { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(transparent 55%, #1a062899); }
+/* ---- tema UI (referensi: menu karakter game gacha): abu-abu terang, garis tipis, aksen merah, panel bersudut ---- */
+[hidden] { display: none !important; }
+/* huruf ramping tebal miring ala HUD Jump Force */
+:root { --font: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; --ink: #232326; --paper: #ececee; --line: #c9c9ce; --red: #c8322a; }
+.screen { position: fixed; inset: 0; z-index: 10; color: var(--ink); background:
+    repeating-linear-gradient(115deg, transparent 0 46px, #0000000a 46px 47px), linear-gradient(160deg, #f4f4f6, #dcdce0); overflow: hidden; }
+.screen::before { content: ''; position: absolute; inset: 0; background: conic-gradient(from 200deg at 70% 40%, transparent 0 20deg, #ffffff99 20deg 24deg, transparent 24deg 70deg, #ffffff77 70deg 72deg, transparent 72deg); pointer-events: none; }
+#load { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+#load { color: #e8eaed; background: #07090c url(./assets/ui/load.webp) center / cover; } #load::before { display: none; }
+#load img { max-width: min(640px, 86vw); max-height: 52vh; }
+#load .bar { width: min(420px, 70vw); height: 4px; background: #ffffff2e; position: relative; }
+#load .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--red); transition: width .4s; }
+#load p { margin: 0; font: 600 12px var(--font); letter-spacing: .25em; text-transform: uppercase; color: #c3c8ce; }
+#load .tag, #select .tag { position: absolute; font: 600 10px ui-monospace, monospace; letter-spacing: .3em; color: #9a9aa2; }
+#load .tag { color: #8b929a; }
+#select { overflow-y: auto; background: linear-gradient(160deg, #f4f4f6ea, #dcdce0ea), url(./assets/ui/key.webp) center / cover; }
+#load .tag.a { left: 24px; top: 20px; } #load .tag.b { right: 24px; bottom: 20px; }
+/* ---- memuat karakter: menu menggelap, potret kartu dan bilah merah ---- */
+#enter { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; align-content: safe center; gap: clamp(8px, 2.6vh, 18px); overflow-y: auto; text-align: center; padding: max(14px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); color: #f2f2f4; background: #101013d9; backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); opacity: 0; transition: opacity .22s; }
+#enter.on { opacity: 1; }
+.retry { position: relative; z-index: 1; padding: 10px 26px; border: 0; background: var(--red); color: #fff; font: italic 700 18px var(--font); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+#enter::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, transparent 0 46px, #ffffff08 46px 47px); pointer-events: none; }
+#enter .art { position: relative; flex: none; height: min(300px, 42vh, 64vw); aspect-ratio: 7 / 10; overflow: hidden; background: #1a1512 url(./assets/ui/card-bg.webp) center / cover; outline: 3px solid var(--red); outline-offset: 3px; }
+#enter .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; transform: var(--fit, none); transform-origin: var(--fo, 50% 100%); }
+#enter h2 { margin: 6px 0 0; font: 700 22px var(--font); letter-spacing: .12em; text-transform: uppercase; }
+#enter .row { display: flex; justify-content: space-between; gap: 14px; text-align: left; width: min(420px, 78vw); font: 600 12px var(--font); letter-spacing: .14em; color: #b9b9c2; } #enter .row b { color: #fff; font-variant-numeric: tabular-nums; }
+#enter .bar { position: relative; width: min(420px, 78vw); height: 6px; background: #ffffff24; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% 50%, calc(100% - 6px) 100%, 0 100%); }
+#enter .bar i { position: absolute; inset: 0; background: var(--red); transform: scaleX(0); transform-origin: 0 50%; transition: transform .45s cubic-bezier(.3, .7, .3, 1); }
+#enter .bar i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #ffffff70, transparent); animation: sheen 1.2s linear infinite; }
+@keyframes sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { #enter .bar i::after { animation: none; opacity: 0; } }
+#select header { position: relative; display: flex; align-items: center; gap: 10px; padding: 14px 18px; }
+#toMode { margin: 0 -4px 0 -10px; padding: 0 10px; height: 34px; border: 0; background: none; color: inherit; font: 400 22px var(--font); cursor: pointer; }
+#select header h1, #back { display: flex; align-items: center; gap: 10px; margin: 0; height: 34px; padding: 0 18px 0 10px; background: #2b2b2e; color: #fff; font: 700 15px var(--font); letter-spacing: .1em; clip-path: polygon(0 0, 100% 0, 100% 70%, calc(100% - 10px) 100%, 0 100%); }
+#select header h1 b, #back b { font-size: 22px; font-weight: 400; }
+#select .ico { width: 34px; height: 34px; border: 0; background: #2b2b2e; color: #fff; font-size: 16px; }
+#select .right { margin-left: auto; display: flex; gap: 12px; }
+#select .maps { display: flex; gap: 2px; margin-left: 10px; padding: 3px; background: #0001; border-radius: 999px; }
+#select .maps .lbl { align-self: center; padding: 0 8px 0 10px; font: 700 10px var(--font); letter-spacing: .18em; color: #8a8a92; }
+#select .maps button { height: 28px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: #55555c; font: 600 12px var(--font); letter-spacing: .06em; cursor: pointer; transition: background .15s, color .15s; }
+#select .maps button[aria-pressed=true] { background: #2b2b2e; color: #fff; }
+#select .right button { height: 34px; padding: 0 22px; border: 0; background: #2b2b2e; color: #fff; font: 600 14px var(--font); letter-spacing: .1em; cursor: pointer; }
+#select .right button.red { background: var(--red); }
+#select .right button:hover, #select .ico:hover { filter: brightness(1.25); }
+#select .logo { position: absolute; left: 50%; top: 6px; width: 46px; transform: translateX(-50%); pointer-events: none; }
+#select .sub { position: relative; display: flex; align-items: flex-end; margin: 4px 7vw 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+#select .sub span { font: 13px var(--font); } #select .sub b { font-size: 26px; margin: 0 4px 0 6px; } #select .sub small { color: #888; }
+#select nav { margin-left: auto; display: flex; gap: 28px; }
+#select nav button { border: 0; background: none; padding: 4px 2px 8px; font: 600 15px var(--font); color: #9b9ba2; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -7px; }
+#select nav button[aria-pressed=true] { color: var(--ink); border-color: var(--red); }
+#select .cards { position: relative; display: grid; grid-template-columns: repeat(auto-fit, 210px); gap: 30px 28px; justify-content: center; padding: 6vh 5vw; }
+.card { position: relative; width: 210px; height: 300px; padding: 0; border: 1px solid #d6d6da; background: #fff; box-shadow: 0 4px 10px #0002; cursor: pointer; overflow: hidden; text-align: left; transition: transform .15s, box-shadow .15s; }
+.card:hover { transform: translateY(-4px); box-shadow: 0 10px 20px #0003; }
+.card[aria-pressed=true] { outline: 3px solid var(--red); outline-offset: 2px; }
+.card { background: #1a1512 url(./assets/ui/card-bg.webp) center / cover; } /* sela di atas gambar yang digeser turun menyatu dengan pita atas gambar */
+.card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; transform: var(--fit, none); transform-origin: var(--fo, 50% 100%); }
+.card .band { position: absolute; left: 0; right: 0; top: 35%; height: 22px; display: none; align-items: center; justify-content: center; background: #2b2b2ecc; color: #fff; font: 600 12px var(--font); letter-spacing: .2em; }
+.card[aria-pressed=true] .band { display: flex; }
+.card .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; padding: 6px 8px; background: linear-gradient(transparent, #fffffff2 35%); }
+.card .name { position: absolute; left: 8px; right: 8px; bottom: 22px; font: 700 14px var(--font); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* tidak menabrak tulisan LEVEL */
+.card .plus { position: absolute; left: 8px; bottom: 40px; padding: 0 4px; background: #2b2b2e; color: #fff; font: 600 10px var(--font); }
+.card .lv { position: absolute; right: 8px; bottom: 8px; font: 300 34px/1 var(--font); color: var(--ink); }
+.card .lv::before { content: 'LEVEL'; position: absolute; right: 100%; top: 2px; margin-right: 4px; font: 700 8px var(--font); }
+.card .stars { position: absolute; left: 8px; bottom: 9px; font-size: 8px; letter-spacing: 1px; color: var(--ink); }
+.card .meter { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
+#select .points { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; min-height: 18px; padding: 12px 5vw 0; font: 13px var(--font); color: #55555c; } #select .points b { color: var(--ink); }
+#skins { padding: 22px 26px 28px; border: 0; background: #f4f4f6; box-shadow: 0 20px 60px #0008; } #skins::backdrop { background: #000a; } #skins h2 { margin: 0 0 16px; font: 700 20px var(--font); color: var(--ink); } #skins div { display: flex; gap: 20px; width: min(440px, 80vw); } #skins .card { flex: 1; width: auto; min-width: 0; height: auto; aspect-ratio: 7 / 10; } #skins .card .foot { height: 48px; } #skins .card .name { bottom: 10px; } #skins .card:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+#setting { box-sizing: border-box; width: min(616px, 94vw); padding: 24px 28px 26px; border: 0; background: #f4f4f6; color: var(--ink); box-shadow: 0 20px 60px #0008; font: 15px/1.45 var(--font); } #setting::backdrop { background: #000a; } #setting h2 { margin: 0 0 18px; font: italic 700 22px var(--font); } #setting h3 { margin: 0 0 8px; font: 700 13px var(--font); letter-spacing: .06em; }
+#setting .tingkat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } #setting button { min-height: 44px; padding: 0 10px; border: 0; background: #dedee3; color: var(--ink); font: italic 700 15px var(--font); cursor: pointer; } #setting button[aria-pressed=true] { background: var(--red); color: #fff; } #setting button:focus-visible, #setting input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+#setting .ket { min-height: 3em; margin: 10px 0 20px; color: #55555c; } #setting .suara { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: center; } #setting input { grid-column: 1; width: 100%; height: 28px; accent-color: var(--red); cursor: pointer; } #setting .catatan { margin: 14px 0 0; font-size: 13px; color: #55555c; } #setting .akhir { display: flex; justify-content: flex-end; margin-top: 22px; } #setting .akhir button { padding: 0 26px; background: #2b2b2e; color: #fff; }
+@media (max-width: 480px) { #setting .tingkat { grid-template-columns: 1fr 1fr; } }
+#select .hint { position: relative; padding: 0 5vw 20px; text-align: center; font: 600 11px var(--font); letter-spacing: .2em; color: #8a8a92; }
+/* ---- pilih mode: dua panel besar, lalu formulir ruangan ---- */
+#mode { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: clamp(12px, 3vh, 30px); padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); color: #f2f2f4; background: linear-gradient(#0b0d11cc, #0b0d11f2), url(./assets/ui/load.webp) center / cover; overflow-y: auto; }
+#mode::before { display: none; }
+#mode > * { flex: none; position: relative; }
+#mode img.logo { width: min(420px, 62vw, 80vh); }
+#mode h2 { margin: 0; font: 700 13px var(--font); letter-spacing: .28em; text-transform: uppercase; color: #c3c8ce; text-align: center; }
+#mode .pick { display: grid; grid-template-columns: repeat(2, minmax(0, 340px)); gap: clamp(12px, 2.4vw, 28px); width: 100%; justify-content: center; }
+#mode .pick[hidden], #mode .rooms[hidden] { display: none !important; }
+#mode .pick button { position: relative; height: clamp(150px, 40vh, 340px); padding: 0; border: 1px solid #ffffff38; background: #15171c center / cover; color: #fff; text-align: left; cursor: pointer; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%); transition: transform .15s, border-color .15s; }
+#mode .pick button::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 20%, #0b0d11f0 82%); }
+#mode .pick button > i { position: absolute; inset: 0; background: center 30% / cover; } #mode .pick button > i + i { left: 50%; clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%); }
+#mode .pick .duo > i:first-child { right: 44%; }
+#mode .pick span { position: absolute; z-index: 1; left: 18px; right: 18px; bottom: 16px; font: 13px/1.45 var(--font); color: #d5d8dd; } #mode .pick b { display: block; font: 800 clamp(17px, 2.6vw, 26px)/1.2 var(--font); letter-spacing: .06em; color: #fff; }
+#mode .pick button:hover { transform: translateY(-3px); } #mode button:focus-visible, #mode input:focus-visible, #select button:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+#mode .pick button:hover, #mode .pick button:focus-visible { border-color: var(--red); }
+#mode .rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 320px)); gap: 14px; justify-content: center; width: 100%; }
+#mode .rooms form { display: flex; flex-direction: column; gap: 12px; padding: 20px; background: #15171ce6; border: 1px solid #ffffff2e; } #mode .rooms p { margin: 0; font: 13px/1.5 var(--font); color: #c3c8ce; } #mode .rooms b { font: 700 17px var(--font); color: #fff; }
+#mode .rooms form > button { margin-top: auto; } #mode .rooms [hidden] { display: none; }
+#mode .check { display: flex; align-items: center; gap: 10px; min-height: 32px; font: 600 14px var(--font); color: #fff; cursor: pointer; } #mode .rooms .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--red); }
+#roomList { display: flex; flex-direction: column; gap: 6px; max-height: 176px; margin: 0; padding: 0; overflow-y: auto; list-style: none; } #roomList:empty { display: none; }
+#mode #roomList button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0 12px; background: #2b2b2e; font-weight: 500; letter-spacing: 0; text-align: left; } #mode #roomList b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 700 15px ui-monospace, monospace; letter-spacing: .12em; } #roomList span { margin-left: auto; white-space: nowrap; font-size: 12px; color: #c3c8ce; }
+#mode #roomList button[aria-pressed=true] { background: var(--red); } #roomList button[aria-pressed=true] span { color: #fff; }
+#mode .rooms input:not([type=checkbox]) { width: 100%; box-sizing: border-box; height: 46px; border: 1px solid #ffffff50; background: #0b0d11; color: #fff; font: 700 20px ui-monospace, monospace; letter-spacing: .3em; text-align: center; text-transform: uppercase; } #mode .rooms input::placeholder { color: #8b929a; letter-spacing: .1em; font-size: 14px; text-transform: none; }
+#mode .rooms input.pass { font: 600 16px var(--font); letter-spacing: 0; text-transform: none; }
+@media (max-width: 560px) { #mode .rooms { grid-template-columns: minmax(0, 360px); } }
+#mode .rooms button, #mode .back { height: 46px; border: 0; background: var(--red); color: #fff; font: 700 14px var(--font); letter-spacing: .08em; cursor: pointer; } #mode .rooms button:hover { filter: brightness(1.15); }
+#mode .rooms .back { grid-column: 1 / -1; background: none; border: 1px solid #ffffff40; } #mode .err { grid-column: 1 / -1; margin: 0; min-height: 18px; text-align: center; font: 600 13px var(--font); color: #ff9a8a; }
+/* ruangan multiplayer di menu karakter */
+#room { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 7vw 8px; padding: 8px 14px; background: #2b2b2e; color: #fff; font: 13px var(--font); border-left: 4px solid var(--red); } #room b { font: 700 18px ui-monospace, monospace; letter-spacing: .2em; } #room span { flex: 1 1 160px; color: #d5d8dd; } #room.on span { color: #8ff0b4; }
+#room button { height: 32px; padding: 0 14px; border: 1px solid #ffffff50; background: none; color: #fff; font: 600 12px var(--font); cursor: pointer; }
+/* tombol Mulai menempel di bawah layar: di atas gampang tertutup dan tidak kelihatan */
+#select:not([hidden]) { display: flex; flex-direction: column; } #select > * { flex-shrink: 0; }
+#select .go { position: sticky; bottom: 0; z-index: 3; display: flex; justify-content: center; margin-top: auto; padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #dcdce0 55%); }
+#deploy { width: min(420px, 100%); height: 52px; border: 0; background: var(--red); color: #fff; font: italic 700 20px var(--font); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; box-shadow: 0 4px 18px #0005; } #deploy:hover:enabled { filter: brightness(1.15); }
+#deploy:disabled { opacity: .45; cursor: default; } #select .maps button:disabled { cursor: default; } #select .maps button:disabled:not([aria-pressed=true]) { opacity: .4; }
+/* ---- UI di dalam game, gaya yang sama ---- */
+#back { position: fixed; z-index: 2; left: 12px; top: 12px; border: 0; cursor: pointer; }
+/* layar sempit (HP tegak): menu karakter satu kolom tombol, dua kolom kartu, petunjuk menempel di bawah */
+@media (max-width: 700px) {
+  #select { overflow-y: auto; }
+  #select header { flex-wrap: wrap; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 12px 8px; }
+  #select header h1 { font-size: 13px; padding-right: 14px; } #select .ico { display: none; }
+  #select .logo { display: none; } #select .maps { margin-left: auto; order: 3; } #select .right { gap: 8px; margin-left: 0; } #select .right button { padding: 0 12px; font-size: 13px; letter-spacing: .04em; }
+  #select .sub { margin: 2px 12px 0; flex-wrap: wrap; row-gap: 6px; }
+  #select nav { gap: 16px; max-width: 100%; overflow-x: auto; scrollbar-width: none; } #select nav button { font-size: 13px; white-space: nowrap; }
+  #select .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; }
+  .card { width: auto; height: auto; aspect-ratio: 7 / 10; } .card .name { font-size: 13px; } .card .lv { font-size: 28px; } .card .lv::before { right: 0; top: -11px; margin: 0; } /* LEVEL di atas angka: nama dapat ruang */
+  #select .hint { padding: 0 12px calc(16px + env(safe-area-inset-bottom)); font-size: 10px; letter-spacing: .08em; }
+}
+@media (max-width: 1000px) { #select .logo { display: none; } } /* tombol peta sampai ke tengah layar */
+#swap, #jaeger { display: none !important; } /* ganti karakter hanya lewat menu karakter */
+#skills { position: fixed; z-index: 2; left: 12px; top: 42%; display: none; flex-direction: column; gap: 6px; pointer-events: none; }
+#skills.on { display: flex; }
+#skills div { display: flex; align-items: center; gap: 10px; width: 215px; padding: 5px 10px; color: #fff; font: 600 15px var(--font); letter-spacing: .03em; text-shadow: 0 1px 2px #000; background: linear-gradient(90deg, #000000b0, #00000055 70%, transparent); border-bottom: 1px solid #ffffff55; }
+#skills b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 13px; }
+#skills b.key { width: auto; padding: 0 9px; border-radius: 11px; background: #6b7280; font-size: 11px; }
+#skills { opacity: .45; transition: opacity .12s; } #skills.armed { opacity: 1; } #skills.armed div { border-bottom-color: #fff; }
+#skills small { padding: 0 10px; color: #fff; font: 600 11px var(--font); letter-spacing: .05em; text-shadow: 0 1px 2px #000; }
+@media (max-height: 640px) { #skills { top: auto; bottom: 10px; gap: 3px; } #skills div { padding: 3px 10px; font-size: 14px; } } /* jendela pendek: daftar skill tidak terpotong di bawah */
+@media (max-height: 780px) { body:has(#mini:not([hidden])) #skills { top: auto; bottom: 190px; gap: 3px; } } /* di kota ada minimap di sudut yang sama */
+#swap { position: fixed; right: 150px; top: 12px; z-index: 1; padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; }
+#tirai { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; background: #0c0d10; opacity: 0; pointer-events: none; transition: opacity .3s; }
+#tirai div { display: none; width: min(420px, 82vw); padding: 20px 26px 22px; color: #fff; background: #1b1c20; border-left: 6px solid var(--red); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); } #tirai.isi div { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: center; }
+#tirai i { grid-row: 1 / 3; display: grid; place-items: center; width: 54px; height: 54px; background: var(--red); } #tirai svg { width: 32px; fill: #fff; } #tirai b { font: italic 800 28px/1 var(--font); letter-spacing: .03em; text-transform: uppercase; } #tirai small { font: 600 15px var(--font); color: #d3d6dc; }
+#tirai span { grid-column: 1 / 3; margin-top: 16px; height: 5px; background: #ffffff24; transform: skewX(-24deg); overflow: hidden; } #tirai u { display: block; height: 100%; width: 8%; background: var(--red); transition: width .25s; }
+#flash { position: fixed; inset: 0; background: #fff6e0; opacity: 0; pointer-events: none; }
+#disasters { position: fixed; right: 12px; top: 52px; z-index: 1; display: flex; flex-direction: column; gap: 6px; }
+#disasters button { min-width: 150px; padding: 7px 14px; border: 0; border-left: 3px solid transparent; background: #f2f2f4e0; color: var(--ink); font: 600 13px var(--font); text-align: left; cursor: pointer; box-shadow: 0 2px 6px #0003; }
+#disasters button:hover { border-left-color: var(--red); }
+#disasters button[aria-pressed='true'] { background: var(--red); color: #fff; }
+#disasters button.busy::after { content: ' · memuat…'; opacity: .7; }
+#jaeger { position: fixed; right: 250px; top: 12px; z-index: 1; padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; }
+#jaeger[aria-pressed=true] { background: #c0301f; }
+#jaeger.busy { opacity: .6; }
+#jfly { display: none; }
+#mute { position: fixed; right: 12px; top: 12px; z-index: 1; height: 32px; padding: 0 16px; border: 0; background: #2b2b2e; color: #fff; font: 600 13px var(--font); letter-spacing: .05em; cursor: pointer; }
+canvas { touch-action: none; cursor: none; }
+.space #aim, .space #charge { display: none; }
+#charge { position: fixed; left: 12px; top: 58px; z-index: 2; width: clamp(120px, 25vw - 30px, 290px); pointer-events: none; opacity: 0; transition: opacity .2s; font: 15px var(--font); letter-spacing: .05em; color: #fff; text-shadow: 0 1px 3px #000c; }
+/* multiplayer: bar mana masuk ke papan nama sendiri, bencana dimatikan */
+#vs #charge { position: static; width: auto; }
+body.vs #disasters, body.vs #menu, body.vs #jfly [data-code="KeyG"] { display: none; }
+#charge.on { opacity: 1; }
+body:not(.vs) #charge { display: none; } /* Free Play tanpa mana */
+/* mana: lima ruas miring */
+.mana { position: relative; height: 10px; background: #0b0d11d9; transform: skewX(-24deg); box-shadow: 0 0 0 1px #ffffff59; overflow: hidden; }
+.mana i { position: absolute; inset: 0 auto 0 0; width: 100%; background: linear-gradient(#b8f1ff, #35b6ff 45%, #1267e0); box-shadow: 0 0 10px #35b6ff; }
+.mana::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(20% - 3px), #0b0d11 calc(20% - 3px) 20%); }
+#charge.poor .bar { box-shadow: 0 0 0 2px #ff4a3a; animation: poor .35s 2; }
+@keyframes poor { 30% { transform: skewX(-24deg) translateX(-5px); } 70% { transform: skewX(-24deg) translateX(5px); } }
+#skills div.poor { opacity: .45; }
+#rewind { display: none; position: fixed; left: 0; right: 0; bottom: 14%; text-align: center; font-size: 20px; letter-spacing: .2em; text-transform: uppercase; text-shadow: 0 0 12px #6cf, 0 0 3px #000; pointer-events: none; }
+.rewind #rewind { display: block; }
+.rewind canvas { filter: saturate(.55) contrast(1.15) hue-rotate(-8deg); }
+#aim { position: fixed; z-index: 1; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 4px #000; pointer-events: none; }
+#aim::after { content: ''; position: absolute; left: 15px; top: 15px; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
+#percent { position: fixed; z-index: 1; left: 0; right: 0; bottom: 16%; text-align: center; font-size: 44px; font-weight: 700; font-style: italic; color: #dff3ff; text-shadow: 0 0 14px #2f8cff, 0 0 3px #000; pointer-events: none; }
+/* kamera jurus: UI menghilang supaya sinematik. aiming = pemain sedang membidik, jadi bidikan dan tombol sentuh tetap ada. Tombol sentuh hanya transparan: jari yang menahan jurus tidak terputus */
+#back, #mute, #disasters, #menu, #aim, #extra, #vs .side, #vs .score, #vs .arrow { transition: opacity .35s; }
+body.cine :is(#back, #mute, #disasters, #menu, #skills, #charge, #vs .side, #vs .score, #vs .arrow, #vs .hits), body.cine:not(.aiming) #aim { opacity: 0; pointer-events: none; transition: opacity .35s; }
+#skip { position: fixed; z-index: 3; right: 20px; bottom: 16px; font-size: 13px; color: #fff; opacity: .6; pointer-events: none; } body:not(.film) #skip { display: none; }
+body.cine:not(.aiming) :is(.pad, #extra) { opacity: 0; }
+#aim.hot { border-color: #ff3b2f; transform: scale(0.8); }
+#touch, #menu { display: none; }
+/* kontroler sentuh: muncul otomatis di HP/tablet. Sedikit kontrol, transparan, dan menu dilipat supaya layar tetap lega */
+@media (pointer: coarse) {
+  body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #disasters { display: none; left: calc(12px + env(safe-area-inset-left)); top: 58px; right: auto; padding: 6px; border-radius: 12px; background: #000a; }
+  body.menu #disasters { display: flex; }
+  #menu { display: block; position: fixed; z-index: 2; left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); width: 40px; height: 40px; padding: 0; border: 1px solid #fff4; border-radius: 12px; background: #0006; color: #fff; font-size: 20px; }
+  #swap, #mute, #jaeger { top: calc(12px + env(safe-area-inset-top)); right: auto; padding: 0; width: 40px; height: 40px; border: 1px solid #fff4; border-radius: 12px; background: #0006; font-size: 18px; }
+  #swap { left: auto; right: calc(60px + env(safe-area-inset-right)); }
+  #jaeger { left: auto; right: calc(108px + env(safe-area-inset-right)); }
+  #mute { right: calc(12px + env(safe-area-inset-right)); }
+  #back { left: calc(60px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); height: 40px; }
+  #select .cards { grid-template-columns: repeat(auto-fill, 140px); gap: 16px; padding: 16px; } .card { width: 140px; height: 200px; } #select .logo { display: none; }
+  #charge { top: calc(64px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); width: min(200px, 50vw); }
+  #skills.on { display: none; } /* di HP skill punya tombol sendiri */
+  #touch { display: contents; }
+  .pad { position: fixed; z-index: 1; bottom: calc(14px + env(safe-area-inset-bottom)); touch-action: none; opacity: .5; transition: opacity .15s; }
+  .pad:active, .pad.on { opacity: .9; }
+  #left { left: calc(14px + env(safe-area-inset-left)); }
+  #right { right: calc(14px + env(safe-area-inset-right)); }
+  body.jag #right { right: calc(14px + env(safe-area-inset-right)); bottom: calc(146px + env(safe-area-inset-bottom)); } /* di atas joystick kanan (dipakai naik/turun di mode karakter), tidak menimpa joystick kiri */
+  .stick { width: 116px; height: 116px; border: 2px solid #fff; border-radius: 50%; background: #0003; }
+  .stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: #fffc; pointer-events: none; }
+  #fly, body.jag #jfly { display: flex; flex-direction: column; gap: 8px; }
+  /* panel karakter: dua tombol skill bulat (tahan = mengisi, lepas = tembak) dan dua tombol kecil, di atas joystick kanan */
+  body.jag #right { opacity: 1; }
+  body.jag #jfly { display: grid; grid-template-columns: repeat(2, 72px); gap: 10px 10px; justify-items: center; }
+  #jfly .sk { position: relative; width: 72px; height: 72px; min-width: 0; padding: 0; border: 2px solid #ffffffd0; border-radius: 50%; display: grid; place-items: center; align-content: center; gap: 1px; color: #fff; text-shadow: 0 1px 2px #0008; box-shadow: 0 4px 14px #0006, inset 0 0 14px #fff3; transition: transform .08s, filter .15s; }
+  #jfly .sk.one { background: radial-gradient(circle at 35% 30%, #8fd0ff, #2f7de1 55%, #183f8f); }
+  #jfly .sk.two { background: radial-gradient(circle at 35% 30%, #9ff6ff, #17b3c8 55%, #0b5d6b); }
+  #jfly .sk.three { grid-column: 1 / -1; background: radial-gradient(circle at 35% 30%, #fff0a8, #e0a41a 55%, #7a4d06); }
+  #jfly .sk.four { background: radial-gradient(circle at 35% 30%, #ffc08a, #d9541e 55%, #6e2207); }
+  #jfly .sk.five { grid-column: 1 / -1; background: radial-gradient(circle at 35% 30%, #ffc08a, #d9541e 55%, #6e2207); }
+  body.jag #jfly:has(.four:not([hidden])) .three { grid-column: auto; } /* empat skill: dua baris berisi dua */
+  #jfly .sk[hidden] { display: none; }
+  #jfly .sk b { font: 800 22px/1 var(--font); }
+  #jfly .sk span { max-width: 64px; font: 700 9px/1.1 var(--font); letter-spacing: .03em; text-align: center; text-transform: uppercase; }
+  #jfly .sk:active { transform: scale(.9); filter: brightness(1.35); background-color: transparent; }
+  #jfly .sk::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid transparent; }
+  #jfly .sk:active::after { border-color: #fff8; animation: ring .5s ease-out infinite; }
+  @keyframes ring { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
+  #jfly .mini { width: 72px; min-width: 0; height: 34px; padding: 0; border: 1px solid #ffffff90; border-radius: 17px; background: #0007; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); font-size: 12px; letter-spacing: .04em; }
+  #jfly .mini.mj { font-size: 10px; letter-spacing: 0; } #jfly .mj[hidden] { display: none; }
+  body.vs #back { left: calc(12px + env(safe-area-inset-left)); }
+  @media (max-height: 480px) { /* HP mendatar: empat tombol kecil sebaris */
+    body.jag #right { bottom: calc(135px + env(safe-area-inset-bottom)); }
+    body.jag #jfly, body.jag #jfly:has(.four:not([hidden])) { grid-template-columns: repeat(4, 58px); gap: 6px; align-items: center; }
+    #jfly .sk { width: 56px; height: 56px; } #jfly .sk.three, #jfly .sk.five { grid-column: auto; } #jfly .sk b { font-size: 16px; } #jfly .sk span { max-width: 50px; font-size: 7.5px; } #jfly .mini { width: 58px; font-size: 11px; } #jfly .mini.mj { font-size: 9px; }
+  }
+  body.busy #jfly .sk:not(:active) { filter: grayscale(.6) brightness(.8); }
+  #fly button, #jfly button, #extra button { min-width: 64px; height: 48px; border: 1px solid #fff; border-radius: 24px; background: #0004; color: #fff; font: 600 13px var(--font); touch-action: none; }
+  #fly button:active, #jfly button:active, #extra button:active { background: #b3261acc; }
+  #extra { position: fixed; z-index: 1; right: calc(14px + env(safe-area-inset-right)); bottom: calc(146px + env(safe-area-inset-bottom)); display: flex; gap: 6px; opacity: .6; }
+  #extra button { min-width: 0; padding: 0 12px; height: 38px; font-size: 12px; }
+  body:not(.pilot):not(.jag) #stickR, body.pilot #fly, body.jag #fly, body:not(.pilot) #extra, body.space #touch { display: none; }
+}
+/* judul dan nama: miring tebal */
+#select header h1, #select .right button, #back, #enter h2, #mode .pick b, #mode .rooms form > b, .card .name, .card .lv, #skills div { font-style: italic; font-weight: 700; }

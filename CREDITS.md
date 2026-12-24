@@ -5,10 +5,9 @@ Game ini memakai model dan suara dari pihak lain. Semuanya dipakai sesuai lisens
 ## Model 3D
 
 - **URAL-4320 Soviet Army Truck** oleh zhe_kan — [sketchfab.com](https://sketchfab.com/3d-models/ural-4320-soviet-army-truck-e3aadc206ef2413c90f350a3f4e8a5cd) — lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Roda dipisah dan dibuat berputar.
-- **Tekstur kota** (`assets/city/tex/`): White Plaster 02, Asphalt 02, Concrete Pavement, Clay Roof Tiles 02 dari [Poly Haven](https://polyhaven.com/), lisensi CC0; dikompres ke WebP (`scripts/city-tex.py`).
-- **Fasad, daun, kulit kayu** (`assets/city/tex/facade*.webp`, `tree.webp`): Facade001, 005, 006, 018A, LeafSet010, Bark012 dari [ambientCG](https://ambientcg.com/), CC0.
-- **Langit** (`assets/city/tex/sky.hdr`): Kloofendal 48d Partly Cloudy (Pure Sky) dari [Poly Haven](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), CC0.
-- **Antonov An-26 - full interior** oleh 42manako — [sketchfab.com](https://sketchfab.com/3d-models/antonov-an-26-full-interior-df3d6b1359144a459d170abef262211d) — lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Dipakai di pembukaan Iron Man (`intro.js`). Pintu belakang dipisah supaya bisa dibuka; roda, tong, dan garis tepi dibuang; tekstur jadi WebP (`scripts/plane-glb.py`).
+- **Tekstur kota** (`assets/city/tex/`): Asphalt 02, Concrete Pavement, Clay Roof Tiles 02, Concrete Pavers 02, Corrugated Iron 02, Painted Plaster Wall, Concrete Wall 008, dan Gravel Floor 02 dari [Poly Haven](https://polyhaven.com/), lisensi CC0; dikompres ke WebP (`scripts/city-tex.py`).
+- **Fasad dan marmer** (`assets/city/tex/facade*.webp`, `marmer*.webp`): Facade006, Facade018A, Marble012, Marble016 dari [ambientCG](https://ambientcg.com/), CC0. `halaman.webp` dibuat dengan bahan contoh [Material Maker](https://github.com/RodZill4/material-maker) (MIT).
+- **Antonov An-26 - full interior** oleh 42manako — [sketchfab.com](https://sketchfab.com/3d-models/antonov-an-26-full-interior-df3d6b1359144a459d170abef262211d) — lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Dipakai di pembukaan Iron Man (`tokoh/intro.js`). Pintu belakang dipisah supaya bisa dibuka; roda, tong, dan garis tepi dibuang; tekstur jadi WebP (`scripts/plane-glb.py`).
 - **Drone Design** oleh 3DHaupt — [sketchfab.com](https://sketchfab.com/3d-models/drone-design-592c49fb806c42dba309e4d7a31d4a57) — lisensi [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/).
 - **Zeus - god** oleh Brian Trepanier — [sketchfab.com](https://sketchfab.com/3d-models/zeus-god-291eddc9b3ba44ca80896805b1670949) — lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Tulang dan skinning ditambahkan.
 
@@ -39,20 +38,82 @@ Game ini memakai model dan suara dari pihak lain. Semuanya dipakai sesuai lisens
 
 ## Peta kota Jakarta
 
-- **Geometri Jakarta Pusat** (denah dan tinggi gedung, jalan, sungai, taman, pohon): data **OpenStreetMap contributors**, lisensi [ODbL](https://www.openstreetmap.org/copyright). Ekstrak peta dan elevasi (Copernicus DEM GLO-90 lewat Open-Meteo) diambil dari proyek **JakSim** oleh alexandephilia ([github.com/alexandephilia/JakSim](https://github.com/alexandephilia/JakSim), lisensi MIT). Seluruh irisan data dipakai (kira-kira 2,8 x 4,5 km nyata; satuan data peta 2x meter nyata: gedung, jalan, sungai, rel, taman, tata guna lahan, zebra cross, halte, air mancur, pagar/tembok, lampu lalu lintas, pohon), dipadatkan oleh `scripts/build-city.mjs` menjadi `assets/city/city.json.gz`. Kode penyajian kota (`city.js`), tekstur prosedural, bentuk gedung, jalan, dan efek runtuh dibuat sendiri; logo dan kode JakSim tidak disalin.
+- **Geometri Jakarta Pusat** (denah dan tinggi gedung, jalan, sungai, taman, pohon): data **OpenStreetMap contributors**, lisensi [ODbL](https://www.openstreetmap.org/copyright). Ekstrak peta dan elevasi (Copernicus DEM GLO-90 lewat Open-Meteo) diambil dari proyek **JakSim** oleh alexandephilia ([github.com/alexandephilia/JakSim](https://github.com/alexandephilia/JakSim), lisensi MIT). Seluruh irisan data dipakai (kira-kira 2,8 x 4,5 km nyata; satuan data peta 2x meter nyata: gedung, jalan, sungai, rel, taman, tata guna lahan, zebra cross, halte, air mancur, pagar/tembok, lampu lalu lintas, pohon), dipadatkan oleh `scripts/build-city.mjs` menjadi `assets/city/city.json.gz`. Kode penyajian kota (`kota/city.js`), tekstur prosedural, bentuk gedung, jalan, dan efek runtuh dibuat sendiri; logo dan kode JakSim tidak disalin.
 
 
 ### Tekstur tanah kota
 
-`assets/city/ground_albedo.webp` dan `assets/city/ground_data.webp` diambil dari **JakSim** (alexandephilia, [github.com/alexandephilia/JakSim](https://github.com/alexandephilia/JakSim), lisensi MIT, Copyright (c) 2026 0xNihilist). Dipakai untuk rumput dan tanah di peta kota (`city.js`): `ground_albedo` untuk warna, `ground_data` (tinggi, kekasaran, AO) untuk bayangan dan kilau permukaan. Pemberitahuan lisensi MIT tetap berlaku untuk berkas-berkas itu. Logo merek dan model landmark JakSim tidak disertakan.
+`assets/city/ground_albedo.webp` dan `assets/city/ground_data.webp` diambil dari **JakSim** (alexandephilia, [github.com/alexandephilia/JakSim](https://github.com/alexandephilia/JakSim), lisensi MIT, Copyright (c) 2026 0xNihilist). Dipakai untuk rumput dan tanah di peta kota (`kota/city.js`): `ground_albedo` untuk warna, `ground_data` (tinggi, kekasaran, AO) untuk bayangan dan kilau permukaan. Pemberitahuan lisensi MIT tetap berlaku untuk berkas-berkas itu. Logo merek dan model landmark JakSim tidak disertakan.
 
 ### Kehidupan kota, landmark, dan cuaca
 
-Daftar fitur ini mengikuti yang ada di **JakSim** (alexandephilia, MIT): kendaraan di jalan, pejalan kaki, kereta, helikopter, landmark Jakarta Pusat, dan sel hujan lokal (juga Istiqlal dan Katedral). Kodenya **ditulis sendiri** di game ini (`life.js`, `landmarks.js`, `weather.js`), dengan bentuk dari kotak dan silinder sederhana. Kode dan model JakSim tidak disalin; lokasi tugu diambil dari data OSM yang sama.
+Daftar fitur ini mengikuti yang ada di **JakSim** (alexandephilia, MIT): kendaraan di jalan, pejalan kaki, kereta, helikopter, landmark Jakarta Pusat, dan sel hujan lokal (juga Istiqlal dan Katedral). Kodenya **ditulis sendiri** di game ini (`kota/life.js`, `kota/landmarks.js`, `kota/weather.js`). Kode dan model JakSim tidak disalin; lokasi tugu diambil dari data OSM yang sama.
+
+### Kendaraan dan bangunan terkenal
+
+Model berikut berlisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Semuanya **diubah**: disederhanakan, diberi roda terpisah, dicat ulang (pelat nomor, livery, tulisan), dan teksturnya dipanggang ulang di Blender (`scripts/blender-kendaraan.py`, `scripts/pack-kendaraan.py`, `scripts/blender-bangunan.py`, `scripts/blender-monumen.py`).
+
+- Mobil keluarga dan mobil kompak: [Generic passenger car pack](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5) oleh [Comrade1280](https://sketchfab.com/comrade1280)
+- Hatchback: [- NISSAN MICRA -](https://sketchfab.com/3d-models/nissan-micra-66aa00a8fd2c44498d1541c399df3673) oleh [Nissan France](https://sketchfab.com/NissanFR)
+- SUV kecil: [Honda HRV](https://sketchfab.com/3d-models/honda-hrv-387f00b59ff142ec850b993e50848e28) oleh [timadrianh](https://sketchfab.com/timadrianh)
+- SUV besar: [2020 Toyota Fortuner Legender](https://sketchfab.com/3d-models/2020-toyota-fortuner-legender-3d9701bc2610466198f2cea996bd0fdc) oleh [David_Holiday](https://sketchfab.com/David_Holiday)
+- Sedan: [Mercedes E Class W212](https://sketchfab.com/3d-models/mercedes-e-class-w212-119c5e10733142b197aa53b86f6aeb04) oleh [Peter_D](https://sketchfab.com/better_peter)
+- Angkot: [Suzuki Carry Minivan](https://sketchfab.com/3d-models/suzuki-carry-minivan-5c0007c0c6ed4d298b8c80646efa09d2) oleh [ProPolyModels](https://sketchfab.com/ProPolyModels)
+- Pikap: [Mitsubishi Minicab 2005](https://sketchfab.com/3d-models/mitsubishi-minicab-2005-0203f5e1bda44380914a2280e4d99689) oleh [own.guest](https://sketchfab.com/own.guest)
+- Truk boks: ['90 Light Commercial Truck - Low poly model](https://sketchfab.com/3d-models/90-light-commercial-truck-low-poly-model-663a0953c038434a918cb85725c88ffa) oleh [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky)
+- Taksi: [2001 Crown Victoria Taxi Game Prop](https://sketchfab.com/3d-models/2001-crown-victoria-taxi-game-prop-2429a825ff1646568e8e6e1453f9c501) oleh [8sianDude](https://sketchfab.com/haoliu95)
+- Mobil polisi: [Mitsubishi Lancer Evolution Police Detroit](https://sketchfab.com/3d-models/mitsubishi-lancer-evolution-police-detroit-ab29b0d3386549ea948568a07fb18d3a) oleh [David_Holiday](https://sketchfab.com/David_Holiday)
+- Ambulans: [Ambulance](https://sketchfab.com/3d-models/ambulance-1061168f9ec345db81cffb81c17f3649) oleh [RCC Design](https://sketchfab.com/retrovalorem)
+- Truk pemadam: [Generic civil service vehicles pack](https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465) oleh [Comrade1280](https://sketchfab.com/comrade1280)
+- Bus dan TransJakarta tunggal: [indonesian bus Ecoline](https://sketchfab.com/3d-models/indonesian-bus-ecoline-fda12812ab1147b79c1a6c7aa3adc5f8) oleh [agungkuncoro13021986](https://sketchfab.com/agungkuncoro13021986)
+- Bus kota: [Generic Town Bus](https://sketchfab.com/3d-models/generic-town-bus-14fe03d792914d51b6c6250b393c44fd) oleh [own.guest](https://sketchfab.com/own.guest)
+- TransJakarta gandeng: [Marcopolo Gran Viale](https://sketchfab.com/3d-models/marcopolo-gran-viale-1d32015c67f8404e8f0d92ddbebf9574) oleh [FrankFkN](https://sketchfab.com/frankfkn)
+- Skuter: [Vino](https://sketchfab.com/3d-models/vino-2205f4e69bc64df3aab03c71ab9d7492) oleh [minghauLoh](https://sketchfab.com/minghau)
+- Motor: [pulsar 135 ls](https://sketchfab.com/3d-models/pulsar-135-ls-36d04d99171e4d59b540c25d8650dbd5) oleh [e-restrepo1114](https://sketchfab.com/EmanuelRestrepoVelez)
+- Motor besar: [Honda Motorcycle](https://sketchfab.com/3d-models/honda-motorcycle-1461991851cb496e8d80e3000c644258) oleh [Bezxx_Chihuahua](https://sketchfab.com/bluepeno)
+- Stadion GBK: [Gelora Bung Karno Senayan Jakarta](https://sketchfab.com/3d-models/gelora-bung-karno-senayan-jakarta-90ae9f43e5734cb4a49984bcadda35eb) oleh [alif.iqbal.rizki](https://sketchfab.com/alif.iqbal.rizki)
+- Stadion Akuatik: [Stadion Akuatik Senayan Jakarta](https://sketchfab.com/3d-models/stadion-akuatik-senayan-jakarta-8a4205bdbfe54c1b824fcc0304420272) oleh [alif.iqbal.rizki](https://sketchfab.com/alif.iqbal.rizki)
+- Gedung DPR/MPR: [Low Poly DPR RI](https://sketchfab.com/3d-models/low-poly-dpr-ri-51ebd65dcabb46ec9a335fa7db44b151) oleh [Adbel Hasyir](https://sketchfab.com/adbel7705)
+- Istana Merdeka: [Istana Merdeka Finalll](https://sketchfab.com/3d-models/istana-merdeka-finalll-0af236c5e8274122954fff397d13710b) oleh [leorenaldo25](https://sketchfab.com/leorenaldo25)
+- Museum Fatahillah: [MUSEUM KOTA TUA JAKARTA](https://sketchfab.com/3d-models/museum-kota-tua-jakarta-85e1f061de9b4d11ac06d7baab3d013f) oleh [darmawandwisanjaya1](https://sketchfab.com/darmawandwisanjaya1)
+- Museum Bank Indonesia: [Museum Bank Indonesia Finpro Lengkap 7](https://sketchfab.com/3d-models/museum-bank-indonesia-finpro-lengkap-7-f5316f339a8749a388ce61e841c21a49) oleh [muhammadrifki](https://sketchfab.com/muhammadrifki)
+- The Peak: [The Peak Residences (Jakarta)](https://sketchfab.com/3d-models/the-peak-residences-jakarta-99f42491dddf4836b194aeb76f46c477) oleh [aitortilla01](https://sketchfab.com/aitortilla01)
+- Kuda pada Patung Arjuna Wijaya: [Animated Rigged Horse With Saddle](https://sketchfab.com/3d-models/animated-rigged-horse-with-saddle-b08743c2c4734fb98a4e0a2f5767c318) oleh [Ayan](https://sketchfab.com/ayanahmadbutt)
+
+Bajaj, KRL, MRT, LRT, stasiun, pintu masuk MRT, SPBU, pintu mal, muka toko, halte, Monas, Istiqlal, Katedral, Monumen Selamat Datang, dan hiasan gedung dimodelkan sendiri di Blender (`scripts/blender-*.py`) dengan melihat foto; fotonya sendiri tidak disertakan.
+
+### Orang dan pohon
+
+- Pejalan kaki, polisi, pengemudi, dan penumpang: badan, pakaian, dan kulit dari [MakeHuman](https://github.com/makehumancommunity/makehuman) (aset CC0).
+- Pohon jalan dan pohon lebar: Jacaranda Tree dan Tree Small 02 dari [Poly Haven](https://polyhaven.com/) (CC0), diubah menjadi kartu daun (`scripts/blender-pohon.py`). Palem dibuat sendiri.
+
+### Tinggi gedung
+
+Sebagian tinggi gedung yang tidak ada di OSM ditaksir dari [Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal/) oleh Google, lisensi CC BY 4.0 (`scripts/city-heights.mjs`).
+
+### Merek
+
+Pertamina, Gojek, Grab, Maxim, Transjakarta, Indomaret, Alfamart, dan nama toko, mal, serta gedung lain adalah merek milik pemiliknya masing-masing. Dipakai hanya untuk menggambarkan suasana Jakarta, dengan tulisan yang disederhanakan; tidak ada hubungan atau dukungan resmi. Harga BBM di papan SPBU hanya contoh.
+
+### Suara kota (`assets/sfx/kota/`)
+
+Rekaman dari [Internet Archive](https://archive.org), dipotong dan disambung menjadi putaran (`scripts/suara-kota.py`, `scripts/suara-kereta.py`):
+
+- Riuh orang (`ramai`): [Audiowalk on Malioboro street](https://archive.org/details/aporee_71968_84053), Yogyakarta, oleh Eric Desjeux, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Domain publik (Radio Aporee): jalan [aporee_19198_22287](https://archive.org/details/aporee_19198_22287), burung [aporee_23183_26945](https://archive.org/details/aporee_23183_26945), lonceng perlintasan [aporee_18716_21725](https://archive.org/details/aporee_18716_21725) (rekaman Taiwan), dan MRT [aporee_22895_26590](https://archive.org/details/aporee_22895_26590) oleh Wu Tsan-Cheng; air [aporee_66136_76457](https://archive.org/details/aporee_66136_76457) oleh Martin Lauer; kereta lewat [aporee_53823_61529](https://archive.org/details/aporee_53823_61529) oleh Alex K
+- CC0: SSE Library [Vehicles](https://archive.org/details/SSE_Library_VEHICLES), [Crowds](https://archive.org/details/SSE_Library_CROWDS), [Fire](https://archive.org/details/SSE_Library_FIRE), [Water](https://archive.org/details/SSE_Library_WATER), [Trains](https://archive.org/details/SSE_Library_TRAINS); Red Library [Motorcycles](https://archive.org/details/Red_Library_Motorcycles) dan [Aircraft](https://archive.org/details/Red_Library_Aircraft_Misc)
+
+Lonceng stasiun, nada pintu, sirene, klakson kereta, dan dengung motor kereta disintesis sendiri.
+
+**Suara orang dan pengumuman stasiun** (`orang`, `darurat`, `umumkan`) **dibuat oleh komputer** dengan [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (lisensi OpenRAIL-M), bukan rekaman orang, KAI Commuter, MRT Jakarta, atau LRT Jabodebek. Kalimatnya ditulis sendiri (`scripts/suara-indonesia.py`).
+
+### Alat
+
+[Blender](https://www.blender.org/), [Material Maker](https://github.com/RodZill4/material-maker) (MIT), dan [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT, penyederhanaan LOD). Cara kerja di Blender mengikuti [arjun988/blender-skills](https://github.com/arjun988/blender-skills) dan [el4cteo/blender-skills](https://github.com/el4cteo/blender-skills).
 
 ### LOD fasad gedung
 
-Penyaringan kotak analitik atas jejak piksel untuk jendela, pita lantai, spandrel, dan pilaster di `city.js` (`bldBoxPulse`, `bldMacroBands`, dan rumus fasad di pecahan shader dinding) diadaptasi dari **JakSim** (alexandephilia, MIT, Copyright (c) 2026 0xNihilist): `src/world/buildings/building-albedo.js` dan `building-mat.js`. Pemberitahuan lisensi MIT tetap berlaku untuk bagian itu. Rumus fasad lama buatan sendiri sudah dihapus dan digantikan.
+Penyaringan kotak analitik atas jejak piksel untuk jendela, pita lantai, spandrel, dan pilaster di `kota/city.js` (`bldBoxPulse`, `bldMacroBands`, dan rumus fasad di pecahan shader dinding) diadaptasi dari **JakSim** (alexandephilia, MIT, Copyright (c) 2026 0xNihilist): `src/world/buildings/building-albedo.js` dan `building-mat.js`. Pemberitahuan lisensi MIT tetap berlaku untuk bagian itu. Rumus fasad lama buatan sendiri sudah dihapus dan digantikan.
 
 ### Data peta tambahan (Overpass)
 
@@ -79,6 +140,6 @@ Suara Naruto: `rasengan.mp3`, `rasenshuriken.mp3`, `rasenshuriken-blast.mp3`, `k
 - Suara Naruto dan Kurama (`assets/sfx/naruto/`), unggahan pengguna, diunduh 21 Desember 2026 lalu dipotong dan disamakan kerasnya; hak cipta pada pemegang hak anime dan gim Naruto, tidak berlisensi bebas: `kuchiyose` = "Naruto Kuchiyose" ([Zedge](https://www.zedge.net/find/kuchiyose)), `chou-bijuu` = "Rasengan das Bijus" ([Zedge](https://www.zedge.net/find/rasenshuriken)), `kurama-auman` = "Kurama rugido" ([Zedge](https://www.zedge.net/find/kurama)), `bijuudama-teriak` = teriakan "Tailed Beast Bomb" dari [video ini](https://www.youtube.com/watch?v=ioCsijlkSRo), audionya diunduh pemilik proyek, dipotong detik 6,0-7,5.
 - Tambahan suara Naruto (`assets/sfx/naruto/`), dipotong dan dikeraskan; hak cipta pada pemegang hak anime dan gim Naruto: `rasen-tarengan` = naruto-vs-kyuubi-mp3cut ([MyInstants](https://www.myinstants.com/en/instant/rasen-chou-tarengan/)), `bijuudama-tembak` dan `bijuudama-ledak` = sisa klip "Bijuu dama" (Voicy, sama dengan `bijuudama-teriak`), `bijuu-rasenshuriken` = bagian akhir `chou-bijuu`, `fuuton-teriak` = `rasengan/fuuton-rasenshuriken` yang dikeraskan, `biju-terbakar`, `biju-menyala`, `biju-jubah` = video gim milik pemilik proyek, detik 0-5,4; `kyuubi-panjang` dan `kyuubi-pendek` = dua auman dalam `rasengan/kyuubi-auman`. Urutan jurus Chou Oodama Rasen Tarengan mengikuti [video ini](https://www.youtube.com/watch?v=kqbNqoyn4c0).
 - `assets/sfx/naruto/puff-kurama.mp3`: "Smoke clone naruto" (MyInstants), diberikan pemilik proyek; dipakai saat Kurama muncul dan pulang.
-- `assets/sfx/ironman-entrance.m4a`: "Entrance.mp3" (adegan masuk Iron Man 2, musik "Shoot to Thrill" oleh AC/DC), diberikan pemilik proyek; hak cipta pada Marvel Studios dan AC/DC/Sony Music, tidak berlisensi bebas. Dipakai di pembukaan Iron Man. Potongan detik 18,08-26,80 + 31,07-36,18 + 53,54-62,2, disambung di ketukan, supaya pintu, pendorong, dan pendaratannya jatuh di `SHOW` (`intro.js`).
+- `assets/sfx/ironman-entrance.m4a`: "Entrance.mp3" (adegan masuk Iron Man 2, musik "Shoot to Thrill" oleh AC/DC), diberikan pemilik proyek; hak cipta pada Marvel Studios dan AC/DC/Sony Music, tidak berlisensi bebas. Dipakai di pembukaan Iron Man. Potongan detik 18,08-26,80 + 31,07-36,18 + 53,54-62,2, disambung di ketukan, supaya pintu, pendorong, dan pendaratannya jatuh di `SHOW` (`tokoh/intro.js`).
 - `assets/sfx/ironman-unibeam.m4a` dan `ironman-unibeam-hold.m4a`: detik 43,30-45,95 dari "sound ironman.mp3" yang diberikan pemilik proyek, sama dengan ["Iron Man Repulsor Blasts Supercut"](https://www.youtube.com/watch?v=FINPwdn4gnY) (suara film Iron Man); hak cipta pada Marvel Studios, tidak berlisensi bebas. `scripts/unibeam-sfx.py`.
 - `assets/sfx/ironman-repulsor.m4a` dan `ironman-walk.m4a`: potongan "Iron Man Sound Effects - Repulsor Blasts.mp3" dan "walk.mp3" yang diberikan pemilik proyek; sumber dan lisensi aslinya belum dipastikan. Isi petak: tiga tembakan pendek, satu tembakan penuh, dengung bersiap; dua hentakan kaki, dua dengung servo.

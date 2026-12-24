@@ -1,0 +1,11 @@
+// Bahan untuk benda hasil panggangan Blender: warna sudah berisi cahaya lampunya sendiri; peta data = RG normal, B kasar.
+import * as THREE from 'three';
+import { amblaskan } from './rusak.js';
+
+// malam hari benda menyala oleh lampunya sendiri; kuat dan siang = rumus GLSL (boleh memakai vSp, posisi setempat)
+export const malam = (sh, uDay, kuat, siang) => { sh.uniforms.uDay = uDay; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSp = position;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDay; varying vec3 vSp;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * mix(${kuat}, ${siang}, smoothstep(.12, .5, uDay));`); };
+export const bahanPanggang = (map, data, uDay, nama, kuat = '.9', jatuh = 7) => { const m = new THREE.MeshStandardMaterial({ map, normalMap: data, roughness: 1, envMapIntensity: .8 }); m.onBeforeCompile = sh => { malam(sh, uDay, kuat, '.04');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', 'vec3 dt = texture2D(normalMap, vNormalMapUv).rgb; { vec3 q = vec3(dt.rg * 2. - 1., 0.); q.z = sqrt(max(.05, 1. - dot(q.xy, q.xy))); normal = normalize(tbn * q); }').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(texture2D(normalMap, vNormalMapUv).b, .06, 1.);'); }; m.customProgramCacheKey = () => nama; return amblaskan(m, jatuh, .45); };
+// gambar tajam (papan, layar) yang menempel di benda lain
+export const bahanPapan = (map, uDay, kuat = '1.15', siang = '.05') => { const m = new THREE.MeshStandardMaterial({ map, roughness: .35, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }); m.onBeforeCompile = sh => malam(sh, uDay, kuat, siang); m.customProgramCacheKey = () => 'papan' + kuat + siang; return amblaskan(m, 7, .45); };
+export const muatTekstur = (url, srgb) => new THREE.TextureLoader().loadAsync(url).then(t => { t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; });
