@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { QUAKE_GLSL, groundShader } from './world.js';
-import { QUAKE } from './atmosphere.js';
+import { QUAKE, SKY } from './atmosphere.js';
 
 const { clamp, smoothstep } = THREE.MathUtils;
 const K = 3.5; // pembesaran kota: karakter permainan jauh lebih besar dari manusia sungguhan, jadi seluruh kota dibesarkan sama rata supaya rumah tetap lebih besar dari orang
@@ -17,10 +17,10 @@ const CIVIC = new Set(['mosque', 'church', 'school', 'hospital', 'government_off
 const TOWER = new Set(['office', 'commercial', 'hotel', 'apartments', 'bank', 'retail']);
 const INDUSTRIAL = new Set(['warehouse', 'power_substation', 'pumping_station', 'service', 'parking', 'transportation']);
 const PAL = [
-  [[0.86, 0.78, 0.66], [0.82, 0.62, 0.5], [0.9, 0.86, 0.78], [0.78, 0.74, 0.66]],
-  [[0.68, 0.66, 0.62], [0.76, 0.72, 0.64], [0.6, 0.62, 0.64], [0.8, 0.78, 0.72]],
-  [[0.42, 0.52, 0.6], [0.5, 0.58, 0.64], [0.36, 0.42, 0.5], [0.62, 0.66, 0.7]],
-  [[0.92, 0.9, 0.84], [0.88, 0.84, 0.74], [0.95, 0.94, 0.9], [0.84, 0.8, 0.72]],
+  [[0.72, 0.62, 0.48], [0.62, 0.36, 0.26], [0.76, 0.72, 0.62], [0.42, 0.52, 0.46]],
+  [[0.52, 0.5, 0.46], [0.66, 0.56, 0.42], [0.4, 0.43, 0.47], [0.7, 0.67, 0.6]],
+  [[0.24, 0.36, 0.47], [0.34, 0.45, 0.5], [0.18, 0.24, 0.33], [0.52, 0.55, 0.58]],
+  [[0.8, 0.78, 0.7], [0.72, 0.66, 0.54], [0.84, 0.83, 0.78], [0.62, 0.58, 0.5]],
   [[0.55, 0.52, 0.48], [0.5, 0.5, 0.52], [0.6, 0.56, 0.5], [0.46, 0.44, 0.42]]
 ];
 const ROAD_COLOR = [[0.17, 0.17, 0.18], [0.17, 0.17, 0.18], [0.19, 0.19, 0.2], [0.2, 0.2, 0.21], [0.22, 0.22, 0.23], [0.25, 0.25, 0.26], [0.3, 0.29, 0.28], [0.52, 0.48, 0.42]];
@@ -75,7 +75,14 @@ export async function loadCity({ url = './assets/city/city.json.gz', onProgress 
   if (atlas) { atlas.flipY = false; atlas.wrapS = atlas.wrapT = THREE.RepeatWrapping; atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 8; atlas.generateMipmaps = true; atlas.minFilter = THREE.LinearMipmapLinearFilter; }
   const gdata = await new Promise(r => new THREE.TextureLoader().load(url.replace(/city\.json\.gz.*$/, 'ground_data.webp'), r, undefined, () => r(null))); // (tinggi, kekasaran, AO) per petak, sama tata letaknya
   if (gdata) { gdata.flipY = false; gdata.wrapS = gdata.wrapT = THREE.RepeatWrapping; gdata.anisotropy = 4; gdata.generateMipmaps = true; gdata.minFilter = THREE.LinearMipmapLinearFilter; }
-  const landUniforms = { tData: { value: gdata ?? atlas }, tAtlas: { value: atlas }, tLand: { value: landTex }, uLandO: { value: new THREE.Vector2(X0, Z0) }, uLandS: { value: new THREE.Vector2(W, H) } };
+  // tekstur asli (Poly Haven, CC0): scripts/city-tex.py. mean = warna rata-ratanya (linear), dipakai kalau unduhan gagal supaya gedung tidak hitam
+  const photo = async (name, mean) => {
+    const t = await new Promise(r => new THREE.TextureLoader().load(url.replace(/city\.json\.gz.*$/, `tex/${name}.webp`), r, undefined, () => { const c = new THREE.Color(...mean).convertLinearToSRGB(); const d = new THREE.DataTexture(new Uint8Array([c.r * 255, c.g * 255, c.b * 255, 255]), 1, 1); d.needsUpdate = true; r(d); }));
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { value: t };
+  };
+  const [tWall, tAsphalt, tPave, tRoof] = await Promise.all([photo('wall', [.27, .244, .197]), photo('asphalt', [.104, .102, .09]), photo('pave', [.214, .176, .134]), photo('roof', [.299, .083, .025])]);
+  const [tF1, tF5, tF6, tF18, tTree] = await Promise.all([photo('facade001', [.07, .08, .1]), photo('facade005', [.07, .09, .09]), photo('facade006', [.2, .22, .22]), photo('facade018A', [.14, .11, .1]), photo('tree', [.08, .14, .04])]);
+  const landUniforms = { tPave, tData: { value: gdata ?? atlas }, tAtlas: { value: atlas }, tLand: { value: landTex }, uLandO: { value: new THREE.Vector2(X0, Z0) }, uLandS: { value: new THREE.Vector2(W, H) } };
   await frame();
 
   // ---- tanah: petak 400 m, simpul tiap 20 m ----
@@ -84,7 +91,7 @@ export async function loadCity({ url = './assets/city/city.json.gz', onProgress 
     groundShader(sh); Object.assign(sh.uniforms, landUniforms);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D tLand, tAtlas, tData; uniform vec2 uLandO, uLandS; float gR = .95;
+uniform sampler2D tLand, tAtlas, tData, tPave; uniform vec2 uLandO, uLandS; float gR = .95;
 vec3 atd(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tData, vec2(f.x, (t + f.y) * .25), dFdx(p) * vec2(1., .25), dFdy(p) * vec2(1., .25)).rgb; }
 vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f.x, (t + f.y) * .25), dFdx(p) * vec2(1., .25), dFdy(p) * vec2(1., .25)).rgb; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -96,6 +103,7 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
   float isGrass = lc.a > .5 && lc.g > lc.r * 1.15 && lc.g > lc.b * 1.2 ? 1. : 0.;
   float dl = dot(dirt, vec3(.3, .55, .15));
   vec3 detail = mix(base * (.55 + 1.1 * dl), mix(base, grass * 1.15, .8), isGrass);
+  if (isGrass < .5 && lc.b < lc.r * 1.15) detail = mix(base * .45, base * .45 * texture2D(tPave, p / 11.).rgb / vec3(.214, .176, .134), fade); // halaman diperkeras tidak seterang atap // halaman diperkeras (bukan air)
   vec3 gd = mix(isGrass > .5 ? atd(0., p / 7.) : atd(3., p / 9.), isGrass > .5 ? atd(1., p / 23.) : atd(2., p / 31.), .4); // peta AO dan kekasaran petak tanah
   detail *= mix(.7, 1.12, gd.b); gR = mix(.95, .55 + .45 * gd.g, fade * ${gdata ? '1.' : '0.'});
   diffuseColor.rgb = mix(base, detail, fade * ${atlas ? '1.' : '0.'}); }`)
@@ -145,10 +153,10 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
 
   const wallMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.04 });
   wallMat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, QUAKE, { tBld: { value: tBld }, tDmg: { value: tDmg }, uTime });
+    Object.assign(sh.uniforms, QUAKE, { tBld: { value: tBld }, tDmg: { value: tDmg }, uTime, uDay: SKY.day, tWall, tRoof, tPave, tF1, tF5, tF6, tF18 });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute float aId; attribute float aU; uniform sampler2D tBld, tDmg; uniform float uTime; varying vec4 vB; varying vec4 vD; varying float vHt; ${QUAKE_GLSL}`)
+        attribute float aId; attribute float aU; uniform sampler2D tBld, tDmg; uniform float uTime; varying vec4 vB; varying vec4 vD; varying float vHt; varying vec2 vXZ; ${QUAKE_GLSL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         float sty = floor(aId / 65536.); int bid = int(aId - sty * 65536. + .5); ivec2 tc = ivec2(bid & ${DW - 1}, bid >> 8);
         vec4 bi = texelFetch(tBld, tc, 0), dm = texelFetch(tDmg, tc, 0);
@@ -161,10 +169,13 @@ vec3 atl(float t, vec2 p) { vec2 f = fract(p); return textureGrad(tAtlas, vec2(f
         float ang = dm.g * 6.2831853, tilt = k * (1. - k) * (.4 + rnd) * smoothstep(0., Fr + 1., relC);
         transformed.y = bi.z + relC + qk.x;
         transformed.xz += vec2(cos(ang), sin(ang)) * relC * tilt * .55 + vec2(sin(uTime * 41. + aId), cos(uTime * 37. + aId * 1.3)) * dm.a * .7 * min(relC, 12.) / 12.;
-        transformed.xz = bi.xy + (transformed.xz - bi.xy) * (1. + .12 * k * smoothstep(0., Fr + 1., relC));`);
+        transformed.xz = bi.xy + (transformed.xz - bi.xy) * (1. + .12 * k * smoothstep(0., Fr + 1., relC));
+        vXZ = transformed.xz;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec4 vB; varying vec4 vD; varying float vHt; uniform float uTime;
+varying vec4 vB; varying vec4 vD; varying float vHt; varying vec2 vXZ; uniform float uTime, uDay; uniform sampler2D tWall, tRoof, tPave, tF1, tF5, tF6, tF18;
+float bldHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float bldNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(bldHash(i), bldHash(i + vec2(1, 0)), f.x), mix(bldHash(i + vec2(0, 1)), bldHash(i + 1.), f.x), f.y); }
 /* LOD fasad dari JakSim (MIT, © 2026 0xNihilist; src/world/buildings/building-albedo.js dan building-mat.js): penyaringan kotak analitik atas jejak piksel,
    jadi jendela, pita lantai, spandrel, dan pilaster tidak pernah moire dan menyatu mulus ke rata-rata saat jauh. */
 float bldBoxPulse(float x, float w, float fw) {
@@ -182,7 +193,7 @@ void bldMacroBands(float H, float yb, float xCoord, float effFloor, vec2 fwUv, f
   if (H > 28.) { float supY = yb / (effFloor * 6.), supFw = max(fwUv.y / (effFloor * 6.), 1e-4); float supBand = bldBoxPulse(supY, .26, supFw) * (1. - smoothstep(.18, .48, supFw)); bCol *= 1. - .20 * supBand * smoothstep(.14, .34, macFw) * band; }
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float win = 0.;
+        float win = 0., lit = 0., photoF = 0.;
         if (vB.y >= 0.) {
           float fl = vB.z < .5 ? 3. : vB.z < 2.5 ? 3.9 : 3.5, wu = vB.z > 1.5 && vB.z < 2.5 ? 2.2 : vB.z < .5 ? 3.2 : 3.;
           float iK = 1. / ${K.toFixed(2)}, Hm = vHt, yb = vB.x * iK, ux = vB.y * iK, effFloor = fl;
@@ -202,13 +213,50 @@ void bldMacroBands(float H, float yb, float xCoord, float effFloor, vec2 fwUv, f
           float spandrel = mix(bldBoxPulse(g.y + .5, .22, fw.y), .22, lodY) * band;
           float pilW = max(cellSz.x * 2., 5.2), pilFw = max(fwUv.x / pilW, 1e-4), pilaster = mix(bldBoxPulse(ux / pilW, .16, pilFw), .16, smoothstep(.16, .42, pilFw)) * band;
           bCol *= (1. - .2 * spandrel) * (1. - .12 * pilaster) * mix(.88, 1.03, clamp(yb / max(Hm, 4.), 0., 1.));
-          diffuseColor.rgb = mix(bCol, mix(vec3(.06, .08, .1), vec3(.22, .3, .36), vB.w) * (abs(vB.z - 2.) < .5 ? 1.4 : 1.), win * (vB.z > 3.5 ? .3 : .85));
+          // kusam tropis: noda air turun dari atap, belang cat, dan sudut gelap di kaki gedung
+          float near = 1. - smoothstep(.25, 1.2, max(fwUv.x, fwUv.y));
+          bCol *= 1. - near * (.22 * smoothstep(.45, .9, bldNoise(vec2(ux * .9, yb * .07 + vB.w * 40.))) + .16 * (bldNoise(uvm * .35 + vB.w * 17.) - .5));
+          bCol *= mix(.55, 1., smoothstep(0., 7., yb));
+          bCol *= mix(vec3(1.), texture2D(tWall, uvm * vec2(.19, .19) + vB.w * 7.).rgb / vec3(.27, .244, .197), vB.z > 1.5 && vB.z < 2.5 ? .2 : .55); // plester asli
+          // tiap jendela beda (gorden, gelap, memantul); dari jauh menyatu ke rata-rata
+          float one = bldHash(floor(g) + vB.w * 91.), solo = (1. - lodX) * (1. - lodY);
+          vec3 glass = mix(vec3(.035, .05, .07), vec3(.2, .3, .38), vB.w) * (abs(vB.z - 2.) < .5 ? 1.5 : 1.);
+          glass = mix(glass, vec3(.45, .4, .32), step(.82, one) * solo * step(vB.z, 1.5)) * (1. + (one - .5) * .7 * solo);
+          diffuseColor.rgb = mix(bCol, glass, win * (vB.z > 3.5 ? .3 : .92));
+          lit = win * mix(.3, step(.7, one), solo) * step(vB.z, 3.5);
+          // gedung bertingkat dan menara: fasad foto asli (ambientCG). Ukuran petak = jumlah kolom x lantai di fotonya (meter)
+          vec2 st = uvm + vec2(vB.w * 53., 0.);
+          vec4 f1 = texture2D(tF1, st / vec2(35.2, 39.)), f5 = texture2D(tF5, st / vec2(44.8, 41.6)), f6 = texture2D(tF6, st / vec2(42., 31.2)), f18 = texture2D(tF18, st / vec2(19.2, 21.));
+          if (vB.z > .5 && vB.z < 2.5 && !store) {
+            float pick = step(.5, fract(vB.w * 7.31));
+            vec4 ph = vB.z > 1.5 ? mix(f1, f5, pick) : mix(f6, f18, pick);
+            float gm = clamp((1. - ph.a) * 2., 0., 1.);
+            vec3 tint = diffuseColor.rgb / max(dot(diffuseColor.rgb, vec3(.3, .55, .15)), .05);
+            diffuseColor.rgb = ph.rgb * mix(vec3(1.), tint, .45) * (vB.z > 1.5 ? 1.5 : 1.15) * mix(.6, 1., smoothstep(0., 7., yb));
+            win = gm; photoF = 1.;
+            lit = gm * mix(.25, step(.72, bldHash(floor(uvm / vec2(2.8, 3.9)) + vB.w * 91.)), 1. - lodX);
+          }
+        } else {
+          // atap: genteng tanah liat untuk rumah, dak beton bernoda untuk yang lain
+          float blot = bldNoise(vXZ * .13) * .6 + bldNoise(vXZ * .7) * .4;
+          if (vB.z < .5) {
+            diffuseColor.rgb = texture2D(tRoof, vXZ / 9.).rgb * mix(.6, 1.25, vB.w) * (.75 + .5 * blot);
+          } else diffuseColor.rgb = vec3(dot(texture2D(tPave, vXZ / 16.).rgb, vec3(.3, .55, .15))) * mix(.7, 1.6, vB.w) * (.6 + .8 * blot);
+          if (vB.z > .5) { // dak: unit AC, talang, dan bayangannya
+            vec2 rc = vXZ / 14. + vB.w * 31., id = floor(rc), rf = fract(rc) * 14.; float has = step(.45, bldHash(id)), sharp = 1. - smoothstep(.3, 1.4, fwidth(vXZ.x) + fwidth(vXZ.y));
+            vec2 o = 2. + 6. * vec2(bldHash(id + 3.), bldHash(id + 7.)), sz = vec2(2.2, 1.6) + 2. * vec2(bldHash(id + 11.), bldHash(id + 13.));
+            vec2 d = step(o, rf) * step(rf, o + sz), ds = step(o + .9, rf) * step(rf, o + sz + .9);
+            diffuseColor.rgb *= 1. - .45 * has * sharp * ds.x * ds.y * (1. - d.x * d.y);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .43, .42) * (.8 + .5 * bldHash(id + 17.)) * (.85 + .15 * step(.5, fract(rf.x * 2.5))), has * sharp * d.x * d.y);
+            diffuseColor.rgb *= 1. - .18 * sharp * step(13.6, max(rf.x, rf.y)); // sambungan lapisan kedap air
+          }
         }
         float cc = vD.r, kk = cc * cc * (3. - 2. * cc);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .27, .25) * (.7 + .6 * vB.w), smoothstep(.25, 1., kk) * .55);
         diffuseColor.rgb *= 1. - .85 * vD.b;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .12, win * (1. - kk));')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(2.6, .5, .08) * vD.b * smoothstep(.3, .9, kk) * (.4 + .6 * fract(sin(dot(vec2(vB.y * .7, vB.x * .9 + uTime * 3.), vec2(12.9, 78.2))) * 43758.5));');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .07, win * (1. - kk));')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, abs(vB.z - 2.) < .5 ? .75 : .45, win * (1. - kk)); // kaca memantulkan langit')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.5, 1.05, .55) * lit * (1. - smoothstep(.15, .55, uDay)) * (1. - kk); // malam: sebagian jendela menyala\ntotalEmissiveRadiance += vec3(2.6, .5, .08) * vD.b * smoothstep(.3, .9, kk) * (.4 + .6 * fract(sin(dot(vec2(vB.y * .7, vB.x * .9 + uTime * 3.), vec2(12.9, 78.2))) * 43758.5));');
   };
 
   const tiles = new Map();
@@ -261,16 +309,18 @@ void bldMacroBands(float H, float yb, float xCoord, float effFloor, vec2 fwUv, f
   }
   const roadMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   roadMat.onBeforeCompile = sh => {
-    groundShader(sh);
+    groundShader(sh); Object.assign(sh.uniforms, { tAsphalt, tPave });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoad;').replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoad; uniform sampler2D tAsphalt, tPave;').replace('#include <color_fragment>', `#include <color_fragment>
       { float a = abs(vRoad.y), wide = vRoad.z;
+        if (diffuseColor.r < .24) diffuseColor.rgb = texture2D(tAsphalt, vGround.xz / 14.).rgb * (.55 + 2.2 * diffuseColor.r);
+        else diffuseColor.rgb = texture2D(tPave, vGround.xz / 9.).rgb * (.6 + .9 * diffuseColor.r);
         if (wide > 0.) {
           float dash = step(.5, fract(vRoad.x / 24.)), mid = 1. - smoothstep(.02, .045, a), edge = smoothstep(.86, .9, a) * (1. - smoothstep(.93, .97, a));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .72, .3), mid * dash * .75);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .8, .78), edge * .5 * step(1.5, wide));
         }
-        diffuseColor.rgb *= .9 + .2 * fract(sin(dot(floor(vGround.xz * .8), vec2(12.9, 78.2))) * 43758.5); }`);
+      }`);
   };
   const roadMeshes = [];
   for (const list of roadTiles.values()) {
@@ -304,13 +354,23 @@ void bldMacroBands(float H, float yb, float xCoord, float effFloor, vec2 fwUv, f
 
   // ---- pohon ----
   onProgress('Menanam pohon…', 0.9);
-  const trunk = new THREE.CylinderGeometry(0.22, 0.3, 2.4, 6).translate(0, 1.2, 0), crown = new THREE.IcosahedronGeometry(2.1, 0).scale(1, 1.25, 1).translate(0, 4.4, 0);
+  // pohon: batang berkulit kayu + 14 kartu rumpun daun (atlas tree.webp: kiri daun, kanan kulit)
+  const uvHalf = (g, right) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * .5 + (right ? .5 : 0)); return g; };
+  const trunk = uvHalf(new THREE.CylinderGeometry(0.2, 0.34, 3.6, 7, 1, true).translate(0, 1.8, 0), true);
   const paint = (g, c) => { const a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c[0]; a[i + 1] = c[1]; a[i + 2] = c[2]; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.toNonIndexed(); };
-  const treeGeo = mergeGeometries([paint(trunk, [0.3, 0.22, 0.14]), paint(crown, [0.2, 0.34, 0.16])]);
-  const TR = data.trees, treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), windU = uTime, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3();
+  const leaves = Array.from({ length: 14 }, (_, i) => {
+    const a = i * 2.39996, y = 1 - 2 * (i + .5) / 14, rr = Math.sqrt(1 - y * y), dir = new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr);
+    const g = uvHalf(new THREE.PlaneGeometry(2.7, 2.7), false).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.clone().setY(y * .5).normalize())).translate(dir.x * 1.45, 4.5 + dir.y * 1.6, dir.z * 1.45);
+    const p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3();
+    for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k); v.y -= 3.6; v.normalize(); n.setXYZ(k, v.x, v.y, v.z); } // normal membulat: tajuk diterangi seperti satu gumpalan
+    return g;
+  });
+  const treeGeo = mergeGeometries([paint(trunk, [0.75, 0.68, 0.6]), ...leaves.map((g, i) => paint(g, i % 3 ? [0.8, 0.95, 0.65] : [0.6, 0.75, 0.5]))]);
+  const TR = data.trees, treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tTree.value, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }), windU = uTime, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3();
   // angin: tajuk pohon bergoyang pelan searah angin, makin kuat ke ujung atas
   treeMat.onBeforeCompile = sh => {
     sh.uniforms.uTime = windU;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal); // kartu dua sisi: sisi belakang tidak gelap');
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
       float sway = smoothstep(1.6, 7., transformed.y) * .5, ph = uTime * 1.6 + instanceMatrix[3].x * .021 + instanceMatrix[3].z * .017;
       transformed.x += sway * (sin(ph) + .5 * sin(ph * 2.3 + 1.7)); transformed.z += sway * .45 * cos(ph * .8);`);

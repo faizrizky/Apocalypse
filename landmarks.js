@@ -4,8 +4,18 @@
 import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
+// marmer berpanel: nat tiap 2 x 1,2 m dan belang halus, dari posisi model (geometri gabungan tidak punya UV)
+const panels = m => { m.onBeforeCompile = sh => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vP; float mh(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.5); }`).replace('#include <color_fragment>', `#include <color_fragment>
+{ vec3 q = vP / vec3(2., 1.2, 2.), f = abs(fract(q) - .5);
+  float joint = 1. - (1. - smoothstep(.47, .5, f.y)) * (1. - smoothstep(.48, .5, f.x) * step(f.z, .48)), far = 1. - smoothstep(.15, .5, fwidth(q.y));
+  diffuseColor.rgb *= (1. - .22 * joint * far) * (.9 + .16 * mh(floor(q)) * far + .06 * mh(floor(vP * 3.)) * far); }`);
+}; return m; };
 const mat = (color, rough = 0.6, metal = 0.05, emissive = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive: emissive ? color : 0x000000, emissiveIntensity: emissive, fog: false }); // tanpa kabut: tugu setinggi 460 m tidak boleh melebur ke langit pucat
 const M = { marble: mat(0xd6c8a8, 0.55), base: mat(0xd6d1c6, 0.7), dark: mat(0x3a3834, 0.8), gold: mat(0xf5c431, 0.25, 0.9, 0.35), bronze: mat(0x5a4630, 0.45, 0.6), stone: mat(0xa7a399, 0.8), water: mat(0x5fa6c0, 0.12, 0.2), red: mat(0xb23b32, 0.7), glass: mat(0x8fb0c4, 0.15, 0.3), steel: mat(0x9aa0a6, 0.4, 0.7) };
+panels(M.marble);
 
 // satu langkah menyusun landmark: m = potongan {geo, mat, x, y, z}; hasil digabung per bahan
 class Parts {
@@ -27,11 +37,16 @@ const monas = () => {
   const p = new Parts();
   p.box(110, 1.2, 110, M.stone, 0, 0, 0);                                       // halaman
   p.box(54, 3, 54, M.base, 0, 1.2, 0); p.box(46, 3, 46, M.marble, 0, 4.2, 0);   // tangga bertingkat
-  p.box(40, 10, 40, M.marble, 0, 7.2, 0);                                       // cawan (landasan)
-  p.add(new THREE.CylinderGeometry(7, 11.5, 85, 4, 1).rotateY(Math.PI / 4), M.marble, 0, 17.2 + 42.5, 0); // tugu: batang segi empat meruncing
-  p.box(19, 5, 19, M.marble, 0, 102, 0); p.box(25, 2, 25, M.base, 0, 107, 0);   // pelataran cawan puncak
-  p.box(15, 5, 15, M.glass, 0, 109, 0);
-  const flame = new THREE.LatheGeometry([[0, 0], [4.2, 0.2], [4.6, 2.5], [4, 6], [2.9, 10], [1.5, 13], [0, 15]].map(([x, y]) => new THREE.Vector2(x, y)), 14); p.add(flame, M.gold, 0, 114, 0); // lidah api emas
+  const sq = (top, bottom, h, material, y) => p.add(new THREE.CylinderGeometry(top * Math.SQRT1_2, bottom * Math.SQRT1_2, h, 4, 1).toNonIndexed().rotateY(Math.PI / 4), material, 0, y + h / 2, 0); // frustum persegi berukuran sisi
+  p.box(24, 5, 24, M.marble, 0, 7.2, 0); sq(45, 26, 5, M.marble, 12.2); p.box(47, 1.2, 47, M.base, 0, 17.2, 0); // cawan: melebar ke atas, bibirnya pelataran
+  for (let k = -9; k <= 9; k++) for (const s of [-1, 1]) { p.box(.5, 1.6, .5, M.base, k * 2.45, 18.4, s * 22.8); p.box(.5, 1.6, .5, M.base, s * 22.8, 18.4, k * 2.45); } // pagar pelataran
+  sq(8.5, 13, 96.6, M.marble, 18.4);                                            // tugu: batang segi empat meruncing
+  sq(12, 8.5, 2, M.marble, 115); p.box(12.6, .9, 12.6, M.base, 0, 117, 0); p.cyl(3, 3.6, 1.6, M.bronze, 0, 117.9, 0, 16); // pelataran puncak dan dudukan api
+  for (const [r, x, z, h, tw] of [[3.6, 0, 0, 12.5, 2.2], [1.9, 2.1, .8, 8, -3], [1.7, -1.9, 1.3, 7, 3.4], [1.6, -.4, -2.2, 9, -2.6]]) { // lidah api emas: beberapa lidah terpilin
+    const g = new THREE.LatheGeometry([[0, 0], [r * .8, .3], [r, h * .2], [r * .72, h * .45], [r * .42, h * .7], [r * .2, h * .88], [0, h]].map(([u, v]) => new THREE.Vector2(u, v)), 18), q = g.attributes.position;
+    for (let n = 0; n < q.count; n++) { const y = q.getY(n), t = y / h, ang = t * tw, cx = q.getX(n), cz = q.getZ(n), wob = 1 + .28 * Math.sin(Math.atan2(cz, cx) * 3 + t * 9); q.setXYZ(n, (cx * Math.cos(ang) - cz * Math.sin(ang)) * wob + Math.sin(t * 4) * t * .9, y, (cx * Math.sin(ang) + cz * Math.cos(ang)) * wob); }
+    g.computeVertexNormals(); p.add(g, M.gold, x, 119.3, z);
+  }
   for (const s of [-1, 1]) for (const t of [-1, 1]) p.box(1.4, 3.2, 1.4, M.dark, s * 26, 4.2, t * 26);
   return p.build();
 };
@@ -59,7 +74,10 @@ const tuguSepeda = () => { const p = new Parts(); p.cyl(2.2, 2.6, 1, M.base, 0, 
 
 const istiqlal = () => {
   const p = new Parts(); p.box(150, 3, 112, M.stone, 0, 0, 0);
-  p.box(112, 28, 82, M.marble, 0, 3, 0); p.box(120, 1.6, 90, M.base, 0, 31, 0);   // gedung induk dan dek atap
+  p.box(108, 28, 78, M.dark, 0, 3, 0); p.box(120, 1.6, 90, M.base, 0, 31, 0);     // gedung induk (ceruk teduh) dan dek atap
+  for (let y = 8; y < 30; y += 5.5) p.box(114, .9, 84, M.marble, 0, y, 0);        // balkon tiap lantai
+  for (let x = -52; x <= 52; x += 4) for (const s of [-1, 1]) p.box(.8, 28, 1.6, M.base, x, 3, s * 41.6); // kisi-kisi tegak
+  for (let z = -36; z <= 36; z += 4) for (const s of [-1, 1]) p.box(1.6, 28, .8, M.base, s * 56.6, 3, z);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.box(7, 42, 7, M.marble, sx * 57, 3, sz * 42); // empat menara tangga sudut
   p.cyl(22.5, 22.5, 6, M.marble, 0, 32.6, 0, 36);
   p.add(new THREE.SphereGeometry(22.5, 36, 14, 0, TAU, 0, Math.PI / 2), M.steel, 0, 38.6, 0); p.cyl(0.5, 0.5, 9, M.gold, 0, 61, 0, 8); // kubah dan mastaka

@@ -343,6 +343,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { step, fly, nextRatio, stepDrone, makeDroneState, DRONE, aimPoint, SUN_REBUILD, LIMIT, DESERT_LIMIT, setLimit, FX, SHOCK_SPEED, doomLevel, ruinLevel, PLANET, QUAKE_TIME, ZEUS } from './drive.js';
 import { makeNuke } from './nuke.js';
 import { NukePass } from './nukepass.js';
@@ -410,11 +411,19 @@ scene.fog = new THREE.FogExp2(0xffffff, 0.0038);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.3, 4000);
 camera.layers.enable(1);
 const sky = makeSky();
+sky.renderOrder = -1; // kubah langit (500 m) tidak menulis kedalaman: harus digambar paling dulu, kalau tidak menimpa benda yang lebih jauh
 // pantulan lingkungan diambil dari langit yang sama
 const envScene = new THREE.Scene();
 envScene.add(sky.clone());
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(envScene, 0, 0.1, 1000).texture;
 scene.environmentIntensity = 0.9;
+// kota, siang cerah: pantulan kaca dan isian cahaya dari foto langit asli (Poly Haven, CC0); diunduh saat pertama kali diperlukan
+const duskEnv = scene.environment;
+let skyEnv = null, skyAsked = false;
+const citySky = () => {
+  if (skyAsked) return; skyAsked = true;
+  new RGBELoader().load('./assets/city/tex/sky.hdr', t => { skyEnv = new THREE.PMREMGenerator(renderer).fromEquirectangular(t).texture; t.dispose(); }, undefined, () => {});
+};
 
 const ambient = new THREE.HemisphereLight(0x9a7be0, 0x8a4326, 0.9);
 scene.add(sky, ambient);
@@ -1766,9 +1775,9 @@ renderer.setAnimationLoop(() => {
   else if (star.age === null && moon.age === null) orbit += dt * DAY_RATE; // matahari dan bulan beredar pelan (satu hari penuh 6 menit, senja dan fajar masing-masing ±40 detik); berhenti selama salah satunya meledak
   if (star.age === null) { skyArc(orbit, SUN_DIR); skyArc(orbit + Math.PI + 0.3, MOON_DIR); SKY.day.value = Math.max(0.03, THREE.MathUtils.smoothstep(SUN_DIR.y, -0.3, 0.32)); oasis.water.material.uniforms.sunDirection.value.copy(SUN_DIR); } // terang mengikuti tinggi matahari
   const day = SKY.day.value;
-  sun.intensity = (mapId === 'city' ? 2.9 : 3.4) * day * (1 + star.flare * 1.5);
-  ambient.intensity = (mapId === 'city' ? 1.25 : 0.9) + 0.5 * (1 - day); // malam: cahaya bulan kebiruan supaya masih bisa menyetir
-  scene.environmentIntensity = 0.12 + 0.78 * day;
+  sun.intensity = (mapId === 'city' ? 3.6 : 3.4) * day * (1 + star.flare * 1.5);
+  ambient.intensity = (mapId === 'city' ? 0.7 : 0.9) + 0.5 * (1 - day); // malam: cahaya bulan kebiruan supaya masih bisa menyetir
+  scene.environmentIntensity = 0.12 + (mapId === 'city' ? 0.58 : 0.78) * day; // kota: isian rata dikurangi supaya sisi teduh benar-benar teduh
   const nukeDoom = nuke.active ? doomLevel(nuke.age) : 0;
   const doom = Math.max(nukeDoom, planet.power * 0.75 * Math.min(1, planet.T / PLANET.hit) * (1 - planet.space), quake.chaos * 0.8);
   const gloom = Math.max(storm.power, tornado.power * 0.75, quake.power * 0.35);
@@ -1809,10 +1818,12 @@ renderer.setAnimationLoop(() => {
   tenseMusic();
   if (restoring > 0) { restoring -= dt; const k = restoring > 0 ? Math.exp(-4 * dt) : 0; for (const s of SCARS) { s.depth *= k; s.heat *= k; } syncScars(); }
   sky.position.copy(camera.position);
+  if (mapId === 'city') citySky();
+  { const d = scene.fog.color; const clear = mapId === 'city' && skyEnv && d.r - 2 > .6 && d.g < .3 && d.b < .3; scene.environment = clear ? skyEnv : duskEnv; if (clear) scene.environmentIntensity *= 0.42; } // fog = (siang + 2, kiamat, badai)
 
   // peta bayangan digeser per teksel saja: kalau ikut bergeser sepersekian teksel tiap frame, tepi bayangan berkedip-kedip
-  const span = (jag && (jaeger.ride?.shadow ?? jaeger.skill?.active?.shadow)) || 35;
-  if (span !== shadowSpan) { shadowSpan = span; Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, far: 130 + span * 3 }); sun.shadow.camera.updateProjectionMatrix(); }
+  const span = Math.max((jag && (jaeger.ride?.shadow ?? jaeger.skill?.active?.shadow)) || 35, mapId === 'city' ? (coarse ? 70 : 140) : 0); // kota: gedung harus ikut membayangi
+  if (span !== shadowSpan) { shadowSpan = span; Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, far: 130 + span * 3 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = mapId === 'city' ? 0.2 : 0.03; }
   const SHADOW_TEXEL = 2 * span / 2048, sunAway = 80 + (span - 35) * 1.6;
   shadowDir.copy(SUN_DIR).multiplyScalar(80).add(P.set(0, 16, 0)).normalize(); shadowRight.set(0, 1, 0).cross(shadowDir).normalize(); shadowUp.copy(shadowDir).cross(shadowRight).normalize(); // matahari bergerak: bidang peta bayangan ikut
   const along = (P.copy(focus).dot(shadowRight) / SHADOW_TEXEL), up_ = focus.dot(shadowUp) / SHADOW_TEXEL;
