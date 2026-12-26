@@ -1,14 +1,15 @@
 // Jaringan jalan: ruas OSM dipotong di setiap simpang, simpul yang berdekatan digabung menjadi satu persimpangan (J), dan rute dicari dengan A*. Dipakai lalu lintas, orang, peta, dan kendaraan darurat.
+import { makeLega } from './lega.js';
 const DRIVE = k => k <= 6 || k === 8;
 
-export function makeNet({ RK, wx, wz, K, lift }) {
+export function makeNet({ RK, wx, wz, K, lift, halang }) {
   // ---- ruas mentah ----
   const raw = [], CS = 40, seg = new Map();
   for (let i = 0; i < RK.k.length; i++) {
     if (!DRIVE(RK.k[i]) || RK.w[i] < 3) continue; // jalan setapak dan gang tidak dilewati mobil
     const p = []; for (let k = RK.o[i]; k < RK.o[i + 1]; k += 2) p.push(wx(RK.c[k]), wz(RK.c[k + 1])); if (p.length < 4) continue;
     const cum = [0]; for (let k = 2; k < p.length; k += 2) cum.push(cum.at(-1) + Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1])); const len = cum.at(-1); if (len < 3) continue;
-    raw.push({ p, cum, len, w: RK.w[i] * K, k: RK.k[i], ow: RK.ow[i], ln: RK.ln[i] || Math.max(1, Math.round(RK.w[i] / 3.3)), up: lift(i, len), id0: i, cut: [] }); }
+    raw.push({ p, cum, len, w: RK.w[i] * K, k: RK.k[i], ow: RK.ow[i], ln: RK.ln[i] || Math.max(1, Math.round(RK.w[i] / 3.3)), up: lift(i, len), id0: i, bawah: RK.y?.[i] < 0 /* terowongan jalan */, cut: [] }); }
   raw.forEach((r, id) => { for (let i = 0; i + 3 < r.p.length; i += 2) { const [a, b, c, d] = [r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3]]; for (let x = Math.floor((Math.min(a, c) - 1) / CS); x <= Math.floor((Math.max(a, c) + 1) / CS); x++) for (let z = Math.floor((Math.min(b, d) - 1) / CS); z <= Math.floor((Math.max(b, d) + 1) / CS); z++) { const k = x * 8192 + z; (seg.get(k) ?? seg.set(k, []).get(k)).push(id, i); } } });
   // ---- titik potong: silang, dan ujung jalan yang menempel di tengah jalan lain; beda ketinggian (jalan layang) bukan simpang ----
   const TOL = .8; for (const l of seg.values()) for (let i = 0; i < l.length; i += 2) { const A = raw[l[i]], sa = l[i + 1], ax = A.p[sa], az = A.p[sa + 1], bx = A.p[sa + 2] - ax, bz = A.p[sa + 3] - az, la = Math.hypot(bx, bz) || 1;
@@ -19,7 +20,7 @@ export function makeNet({ RK, wx, wz, K, lift }) {
   const roads = [], at = (r, s) => { let a = 0; while (a < r.cum.length - 2 && r.cum[a + 1] < s) a++; const t = (s - r.cum[a]) / Math.max(1e-6, r.cum[a + 1] - r.cum[a]); return [r.p[a * 2] + (r.p[a * 2 + 2] - r.p[a * 2]) * t, r.p[a * 2 + 1] + (r.p[a * 2 + 3] - r.p[a * 2 + 1]) * t]; };
   for (const r of raw) { const c = [0, ...r.cut.sort((a, b) => a - b).filter((s, i, l) => !i || s - l[i - 1] > 1.2), r.len];
     for (let i = 0; i + 1 < c.length; i++) { const s0 = c[i], s1 = c[i + 1], p = at(r, s0); for (let k = 0; k < r.cum.length; k++) if (r.cum[k] > s0 + .05 && r.cum[k] < s1 - .05) p.push(r.p[k * 2], r.p[k * 2 + 1]); p.push(...at(r, s1));
-      roads.push({ p, cum: null, len: 0, w: r.w, k: r.k, ow: r.ow, ln: r.ln, up: r.up ? s => r.up(Math.min(r.len, s + s0)) : null, id0: r.id0, n0: -1, n1: -1 }); } }
+      roads.push({ p, cum: null, len: 0, w: r.w, k: r.k, ow: r.ow, ln: r.ln, up: r.up ? s => r.up(Math.min(r.len, s + s0)) : null, id0: r.id0, bawah: r.bawah, n0: -1, n1: -1 }); } }
   // ---- simpul: ujung yang berimpit (dan setinggi) ----
   const nodes = [], NC = 3, nk = (x, z) => Math.floor(x / NC) * 65536 + Math.floor(z / NC), cell = new Map();
   roads.forEach((r, id) => { for (const e of [0, 1]) { const x = e ? r.p.at(-2) : r.p[0], z = e ? r.p.at(-1) : r.p[1], y = r.up ? r.up(e ? 1e9 : 0) : 0; let n = null; for (let a = -1; a <= 1 && !n; a++) for (let b = -1; b <= 1 && !n; b++) for (const q of cell.get(nk(x + a * NC, z + b * NC)) ?? []) if (Math.hypot(q.x - x, q.z - z) < 1.7 && Math.abs(q.y - y) < 1.4) { n = q; break; }
@@ -29,6 +30,7 @@ export function makeNet({ RK, wx, wz, K, lift }) {
   const G = 115, grid = new Map(), gk = (x, z) => Math.floor(x / G) * 4096 + Math.floor(z / G);
   roads.forEach((r, id) => { let last = null; const put = (x, z) => { const k = gk(x, z); if (k === last) return; last = k; const l = grid.get(k) ?? grid.set(k, []).get(k); if (l.at(-1) !== id) l.push(id); }; for (let k = 0; k + 3 < r.p.length; k += 2) { const n = Math.ceil(Math.hypot(r.p[k + 2] - r.p[k], r.p[k + 3] - r.p[k + 1]) / 60); for (let t = 0; t <= n; t++) put(r.p[k] + (r.p[k + 2] - r.p[k]) * t / n, r.p[k + 1] + (r.p[k + 3] - r.p[k + 1]) * t / n); } });
   const sample = (r, s, out) => { let a = 0; const c = r.cum; while (a < c.length - 2 && c[a + 1] < s) a++; const t = (s - c[a]) / Math.max(1e-6, c[a + 1] - c[a]), x0 = r.p[a * 2], z0 = r.p[a * 2 + 1], x1 = r.p[a * 2 + 2], z1 = r.p[a * 2 + 3], l = Math.hypot(x1 - x0, z1 - z0) || 1; out.x = x0 + (x1 - x0) * t; out.z = z0 + (z1 - z0) * t; out.dx = (x1 - x0) / l; out.dz = (z1 - z0) / l; return out; }; // titik dan arah pada jarak s
+  const lega = halang ? makeLega({ sample, halang }) : { letak: (r, s, c) => c, lebar: r => r.w, celah: () => ({}) }; // ruang yang tidak tertutup gedung
   // arah keluar dari simpul lewat ujung e ruas r (diukur beberapa meter ke dalam supaya lengkung kecil tidak menipu)
   const arah = (r, e) => { const o = {}, s = Math.min(6, r.len * .5); sample(r, e ? r.len - s : s, o); const x = o.x - (e ? r.p.at(-2) : r.p[0]), z = o.z - (e ? r.p.at(-1) : r.p[1]), l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
   // ---- persimpangan: simpul bercabang yang berdekatan (jalan kembar) menjadi satu ----
@@ -43,13 +45,13 @@ export function makeNet({ RK, wx, wz, K, lift }) {
   // ---- rute A*: dari (ruas, jarak) ke titik; cost = waktu; hasil [[ruas, arah], ...] ----
   const V = [22, 19, 14, 11, 9, 7, 6, 6, 9]; // m/dtk menurut kelas
   const dekat = (x, z, ok = () => true, R = 1) => { let b = null, bd = 1e9; for (let g = 0; g <= R && !b; g++) for (let a = -g; a <= g; a++) for (let c = -g; c <= g; c++) for (const id of grid.get(gk(x + a * G, z + c * G)) ?? []) { const r = roads[id]; if (!ok(r)) continue; for (let k = 0; k + 3 < r.p.length; k += 2) { const ex = r.p[k + 2] - r.p[k], ez = r.p[k + 3] - r.p[k + 1], l2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - r.p[k]) * ex + (z - r.p[k + 1]) * ez) / l2)), d = Math.hypot(r.p[k] + ex * t - x, r.p[k + 1] + ez * t - z); if (d < bd) { bd = d; b = { id, s: r.cum[k / 2] + Math.sqrt(l2) * t, d }; } } } return b; };
-  const rute = (dari, ke, { padat = () => 0, darurat = false } = {}) => { // dari/ke: {id, s}; dari.dir boleh kosong (dua arah)
+  const rute = (dari, ke, { padat = () => 0, darurat = false, jauh = Infinity } = {}) => { // dari/ke: {id, s}; dari.dir boleh kosong (dua arah). jauh: jalan yang lebih dari sekian meter dari tujuan tidak ditelusuri (tujuan yang tak terhubung tanpa batas ini = seluruh kota, ±90 ms)
     if (!dari || !ke) return null; const goal = roads[ke.id], gx = goal.p[0], gz = goal.p[1], best = new Map(), heap = [], push = o => { let i = heap.push(o) - 1; while (i) { const q = (i - 1) >> 1; if (heap[q].f <= o.f) break; heap[i] = heap[q]; i = q; } heap[i] = o; }, pop = () => { const t = heap[0], o = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1].f < heap[c].f) c++; if (heap[c].f >= o.f) break; heap[i] = heap[c]; i = c; } heap[i] = o; } return t; };
-    const biaya = (id, l) => { const r = roads[id]; return l / (V[r.k] * (r.k === 8 ? 1.3 : 1 - .8 * padat(id))) + 1.5; }, boleh = r => darurat || r.k !== 8, /* kendaraan darurat boleh lewat jalur busway */ H = n => Math.hypot(nodes[n].x - gx, nodes[n].z - gz) / 22;
+    const biaya = (id, l) => { const r = roads[id]; return (darurat && r.k > 4 ? 2.5 : 1) /* sirene menghindari gang sempit */ * l / (V[r.k] * (r.k === 8 ? 1.3 : 1 - .8 * padat(id))) + 1.5; }, boleh = r => (darurat || r.k !== 8) && lega.lebar(r) > 2.6, /* kendaraan darurat boleh lewat jalur busway */ H = n => Math.hypot(nodes[n].x - gx, nodes[n].z - gz) / 22;
     const masuk = (id, dir, g, prev) => { const key = id * 2 + (dir > 0 ? 1 : 0); if ((best.get(key)?.g ?? 1e9) <= g) return; const o = { id, dir, g, prev, key }; best.set(key, o); o.f = g + H(dir > 0 ? roads[id].n1 : roads[id].n0); push(o); };
     const r0 = roads[dari.id]; for (const d of dari.dir ? [dari.dir] : r0.ow ? [1] : [1, -1]) masuk(dari.id, d, dari.id === ke.id && (ke.s - dari.s) * d >= 0 ? 0 : biaya(dari.id, d > 0 ? r0.len - dari.s : dari.s), null);
     for (let it = 0; heap.length && it < 60000; it++) { const o = pop(); if (best.get(o.key) !== o) continue; const r = roads[o.id]; if (o.id === ke.id && (o.prev || (ke.s - dari.s) * o.dir >= 0)) { const out = []; for (let q = o; q; q = q.prev) out.unshift([q.id, q.dir]); return out; }
-      const n = nodes[o.dir > 0 ? r.n1 : r.n0]; for (const [id, e] of n.e) { const q = roads[id]; if (!boleh(q) || (q.ow && e) || (id === o.id && n.e.length > 1)) continue; const [ax, az] = arah(r, o.dir > 0 ? 1 : 0), [bx, bz] = arah(q, e), balik = ax * bx + az * bz > .75; masuk(id, e ? -1 : 1, o.g + biaya(id, q.len) + (balik ? 14 : 0), o); } }
+      const n = nodes[o.dir > 0 ? r.n1 : r.n0]; if (Math.hypot(n.x - gx, n.z - gz) > jauh) continue; for (const [id, e] of n.e) { const q = roads[id]; if (!boleh(q) || (q.ow && e) || (id === o.id && n.e.length > 1)) continue; const [ax, az] = arah(r, o.dir > 0 ? 1 : 0), [bx, bz] = arah(q, e), balik = ax * bx + az * bz > .75; masuk(id, e ? -1 : 1, o.g + biaya(id, q.len) + (balik ? 14 : 0), o); } }
     return null; };
-  return { roads, nodes, simpang, grid, gk, sample, arah, dekat, rute };
+  return { lega, roads, nodes, simpang, grid, gk, sample, arah, dekat, rute };
 }

@@ -1,5 +1,5 @@
 # Suara orang Indonesia dan pengumuman kereta dengan Supertonic 3 (bobot OpenRAIL-M, https://huggingface.co/Supertone/supertonic-3). Semuanya suara buatan mesin; kalimatnya karangan sendiri, bukan rekaman KAI Commuter atau MRT Jakarta.
-# <venv berisi supertonic>/bin/python scripts/suara-indonesia.py assets/sfx/kota    keluaran: orang.m4a, darurat.m4a, umumkan.m4a, suara-id.json {berkas: {kunci: [mulai, selesai]}}
+# <venv berisi supertonic>/bin/python scripts/suara-indonesia.py assets/sfx/kota [orang darurat umumkan polisi]   (kosong = semua)    keluaran: orang.m4a, darurat.m4a, umumkan.m4a, polisi.m4a, suara-id.json {berkas: {kunci: [mulai, selesai]}}
 import sys, json, subprocess, os, numpy as np
 from supertonic import TTS
 OUT = sys.argv[1]; SR = 44100; tts = TTS(auto_download=True); GAYA = {}
@@ -33,6 +33,15 @@ DARURAT = {
  'lari': [('M4', 'Lari! Lari!'), ('F2', 'Tolong! Tolong!'), ('M1', 'Awas! Gedungnya mau runtuh!'), ('F4', 'Ayo, cepat! Keluar semua!'), ('M5', 'Menjauh! Jangan ke sana!'), ('F1', 'Ibu! Ibu di mana?')],
  'api': [('M2', 'Kebakaran! Kebakaran!'), ('F3', 'Telepon pemadam! Cepat!'), ('M3', 'Ambil air! Cepat, ambil air!'), ('M5', 'Ayo bantu! Siram sebelah sini!'), ('M1', 'Beri jalan! Pemadam mau lewat!')],
  'nonton': [('F5', 'Ya ampun, apinya besar sekali.'), ('M4', 'Dari tadi terbakarnya, dari lantai atas.'), ('F2', 'Semoga tidak ada korban, ya.'), ('M2', 'Jangan dekat-dekat, Pak. Bahaya!')]}
+# pengeras suara mobil polisi dan petugas: motor di tol (tilang.js), rombongan pejabat (pejabat.js)
+POLISI = {
+ 'tilang_stop': [('M1', 'Motor di depan, menepi! Motor dilarang masuk tol!'), ('M3', 'Pengendara motor, menepi ke kiri! Sekarang!')],
+ 'tilang': [('M1', 'Selamat siang, Pak. Ini jalan tol, motor tidak boleh lewat. Saya tilang, ya.'), ('M3', 'Selamat siang. Tahu ini jalan tol? Bahaya, Pak. Ini surat tilangnya.')],
+ 'tilang_keluar': [('M1', 'Ikuti kami, Pak. Keluar di pintu keluar terdekat.'), ('M3', 'Silakan jalan pelan. Kami kawal sampai keluar tol.')],
+ 'kawal': [('M3', 'Beri jalan! Kendaraan di depan, tolong menepi!'), ('M1', 'Minggir ke kiri, ya, Pak! Rombongan mau lewat!')],
+ 'ri1_henti': [('M1', 'Berhenti dulu semuanya! Rombongan RI satu mau lewat!'), ('M3', 'Tunggu sebentar, ya. Jangan menyeberang dulu!'), ('M4', 'Mundur, mundur! Tetap di trotoar, ya!')],
+ 'ri1_buka': [('M1', 'Oke, sudah lewat. Silakan jalan lagi!'), ('M4', 'Terima kasih sudah menunggu. Silakan!')],
+ 'ri1_nonton': [('F2', 'Eh, lihat! Itu RI satu!'), ('M2', 'Wah, dikawal pakai kuda! Videoin, dong!'), ('F4', 'Pantas jalanannya ditutup.')]}
 STASIUN = ['Gondangdia', 'Tanah Abang', 'Palmerah', 'Juanda', 'Gambir', 'BNI City', 'Sawah Besar', 'Sudirman', 'Angke', 'Duri', 'Mangga Besar', 'Jayakarta', 'Jakarta Kota', 'Kampung Bandan', 'ASEAN', 'Bundaran HI', 'Dukuh Atas', 'Setiabudi', 'Bendungan Hilir', 'Istora', 'Senayan', 'Rasuna Said', 'Kuningan']
 TUJUAN = ['Bogor', 'Cikarang', 'Rangkasbitung', 'Tangerang', 'Lebak Bulus', 'Dukuh Atas', 'Jatimulya', 'Harjamukti', 'Jakarta Kota', 'Kampung Bandan', 'Tanah Abang', 'Duri', 'Bundaran HI']
 EJA = {'BNI City': 'Be En I Siti', 'ASEAN': 'Asean', 'Bundaran HI': 'Bundaran Ha I', 'Istora': 'Istora Mandiri'}; b = lambda n: EJA.get(n, n)
@@ -40,7 +49,12 @@ UMUM = { # potongan disambung saat diputar: pembuka + nama stasiun + penutup, se
  'krl_tiba': 'Perhatian. Di jalur ini, segera masuk, Commuter Line tujuan', 'krl_aman': 'Penumpang harap berdiri di belakang garis aman.', 'krl_dahulu': 'Dahulukan penumpang yang turun.', 'krl_dalam': 'Sesaat lagi, kereta Anda akan tiba di stasiun', 'krl_turun': 'Periksa kembali barang bawaan Anda, dan hati-hati saat melangkah keluar.', 'krl_tutup': 'Pintu kereta akan segera ditutup.', 'krl_selamat': 'Selamat datang di stasiun', 'krl_tujuan': 'Commuter Line ini, tujuan akhir stasiun',
  'mrt_tiba': 'Kereta menuju', 'mrt_segera': 'akan segera tiba. Mohon berdiri di belakang garis kuning.', 'mrt_dalam': 'Stasiun berikutnya,', 'mrt_turun': 'Mohon perhatikan celah peron, saat Anda keluar dari kereta.', 'mrt_tutup': 'Pintu akan ditutup.', 'lrt_dalam': 'Pemberhentian berikutnya, stasiun', 'lrt_turun': 'Pastikan tidak ada barang yang tertinggal.', 'palang': 'Perhatian, kereta akan segera melintas. Harap berhenti di belakang palang pintu.'}
 rata = lambda d, f=lambda w: w, l=1.05: [(f'{k}_{i}{v[0]}', f(ucap(t, v, l))) for k, L in d.items() for i, (v, t) in enumerate(L)]
-peta = {'orang': simpan('orang', rata(ORANG), '56k'), 'darurat': simpan('darurat', rata(DARURAT, teriak, 1.18), '56k')}
-U = [(k, pengeras(ucap(t, 'F1' if k.startswith(('krl', 'palang')) else 'F3' if k.startswith('mrt') else 'F5', 1.0))) for k, t in UMUM.items()]
-for s, v in (('krl', 'F1'), ('mrt', 'F3')): U += [(f'{s}:{n}', pengeras(ucap(b(n) + '.', v, .98))) for n in dict.fromkeys(STASIUN + TUJUAN)]
-peta['umumkan'] = simpan('umumkan', U, '48k'); json.dump(peta, open(f'{OUT}/suara-id.json', 'w'), separators=(',', ':')); print({k: len(v) for k, v in peta.items()})
+hanya = sys.argv[2:]; mau = lambda n: not hanya or n in hanya; lama = f'{OUT}/suara-id.json'; peta = json.load(open(lama)) if hanya and os.path.exists(lama) else {}
+if mau('orang'): peta['orang'] = simpan('orang', rata(ORANG), '56k')
+if mau('darurat'): peta['darurat'] = simpan('darurat', rata(DARURAT, teriak, 1.18), '56k')
+if mau('polisi'): peta['polisi'] = simpan('polisi', [(k, pengeras(w) if k.startswith(('tilang_stop', 'tilang_keluar', 'kawal')) else teriak(w) if k.startswith('ri1_henti') else w) for k, w in rata(POLISI)], '56k')
+if mau('umumkan'):
+    U = [(k, pengeras(ucap(t, 'F1' if k.startswith(('krl', 'palang')) else 'F3' if k.startswith('mrt') else 'F5', 1.0))) for k, t in UMUM.items()]
+    for s, v in (('krl', 'F1'), ('mrt', 'F3')): U += [(f'{s}:{n}', pengeras(ucap(b(n) + '.', v, .98))) for n in dict.fromkeys(STASIUN + TUJUAN)]
+    peta['umumkan'] = simpan('umumkan', U, '48k')
+json.dump(peta, open(lama, 'w'), separators=(',', ':')); print({k: len(v) for k, v in peta.items()})

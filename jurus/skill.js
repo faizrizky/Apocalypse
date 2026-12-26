@@ -59,7 +59,7 @@ export function bindSkills(target, getHost, poor = () => {}) {
   const getSkills = () => { const host = getHost(); return host?.active && host.skill ? host.skill.list : []; };
   const held = new Set();
   target.addEventListener('keydown', e => {
-    if (e.repeat) return;
+    if (e.repeat || e.target.closest?.('#peta, dialog, input, textarea')) return; // sedang mengetik atau peta terbuka: Spasi dan huruf jurus milik kotak itu
     const code = plain(e.code); let short = false, ran = false; // satu tombol bisa milik beberapa skill: mana kurang hanya kalau tidak ada yang jalan
     for (const skill of getSkills()) {
       const was = skill.phase;

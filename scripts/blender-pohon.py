@@ -32,10 +32,17 @@ def buang_serpihan(o, asli, tol): # segitiga yang membentang jauh dari ranting a
     import bmesh; from mathutils.bvhtree import BVHTree; me = asli.data; bvh = BVHTree.FromPolygons([v.co[:] for v in me.vertices], [p.vertices[:] for p in me.polygons]); bm = bmesh.new(); bm.from_mesh(o.data)
     def jauh(f): c = f.calc_center_median(); return max((bvh.find_nearest(q)[3] or 9) for q in (c, *[(e.verts[0].co + e.verts[1].co) / 2 for e in f.edges])) > tol
     x = [f for f in bm.faces if jauh(f)]; print('  serpihan', len(x), 'dari', len(bm.faces)); bmesh.ops.delete(bm, geom=x, context='FACES'); bm.to_mesh(o.data); bm.free(); bpy.data.objects.remove(asli)
-def bahan(gambar):
-    m = bpy.data.materials.new('b'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(gambar, check_existing=True); d = nt.nodes.new('ShaderNodeBsdfDiffuse'); e = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(t.outputs[0], d.inputs[0]); nt.links.new(d.outputs[0], e.inputs[0]); return m
+def bahan(gambar, potong=False, relief=None): # potong: latar hitam teksturnya tembus pandang; relief = (peta normal, sumbu kanan, sumbu atas): menggambar arah permukaan terhadap kartunya
+    m = bpy.data.materials.new('b'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = lambda t: nt.nodes.new('ShaderNode' + t); K = nt.links.new; t = N('TexImage'); t.image = bpy.data.images.load(gambar, check_existing=True); e = N('OutputMaterial'); d = N('BsdfDiffuse' if not relief else 'Emission'); K(d.outputs[0], e.inputs[0])
+    if not relief: K(t.outputs[0], d.inputs[0])
+    else:
+        n = N('TexImage'); n.image = bpy.data.images.load(relief[0], check_existing=True); n.image.colorspace_settings.name = 'Non-Color'; nm = N('NormalMap'); K(n.outputs[0], nm.inputs[1]); g = N('NewGeometry'); c = N('CombineColor'); c.inputs[2].default_value = 1
+        for k in (0, 1): v = N('VectorMath'); v.operation = 'DOT_PRODUCT'; K(nm.outputs[0], v.inputs[0]); v.inputs[1].default_value = relief[1 + k]; b = N('Math'); b.operation = 'MULTIPLY_ADD'; K(g.outputs['Backfacing'], b.inputs[0]); b.inputs[1].default_value = -1; b.inputs[2].default_value = .5; q = N('Math'); q.operation = 'MULTIPLY_ADD'; K(v.outputs['Value'], q.inputs[0]); K(b.outputs[0], q.inputs[1]); q.inputs[2].default_value = .5; K(q.outputs[0], c.inputs[k]) # sisi belakang dibalik
+        K(c.outputs[0], d.inputs[0])
+    if potong: s = N('SeparateColor'); K(t.outputs[0], s.inputs[0]); r = N('MapRange'); r.inputs[1].default_value = .02; r.inputs[2].default_value = .055; K(s.outputs[1], r.inputs[0]); x = N('MixShader'); K(r.outputs[0], x.inputs[0]); K(N('BsdfTransparent').outputs[0], x.inputs[1]); K(d.outputs[0], x.inputs[2]); K(x.outputs[0], e.inputs[0])
+    return m
 
-bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 48; sc.cycles.device = 'CPU'; sc.render.film_transparent = True; sc.view_settings.view_transform = 'Standard'; sc.render.resolution_x = sc.render.resolution_y = 512; sc.render.image_settings.color_mode = 'RGBA'
+bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 32; sc.cycles.device = 'CPU'; sc.render.film_transparent = True; sc.view_settings.view_transform = 'Standard'; sc.render.resolution_x = sc.render.resolution_y = 1536; sc.cycles.transparent_max_bounces = 24; sc.render.image_settings.color_mode = 'RGBA'
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 1.25
 cam = bpy.data.objects.new('kam', bpy.data.cameras.new('kam')); cam.data.type = 'ORTHO'; sc.collection.objects.link(cam); sc.camera = cam; jadi = []
 for kind, c in CFG.items():
@@ -48,13 +55,16 @@ for kind, c in CFG.items():
     S = c['vox'] * 1.9; rim = np.argsort(-cnt * (np.linalg.norm((mid - pusat) / np.ptp(mid, 0), axis=1) > c['tepi']))[:60]; ambil = [rim[0]]
     for i in rim: # empat contoh yang saling berjauhan
         if len(ambil) < 4 and all(np.linalg.norm(mid[i] - mid[j]) > c['vox'] * 3 for j in ambil): ambil.append(i)
-    daun, kulit = bahan(tex + 'leaves_diff_1k.jpg'), bahan(tex + ('branch' if kind == 'street' else 'branches') + '_diff_1k.jpg')
+    daun, kulit = bahan(tex + 'leaves_diff_1k.jpg', True), bahan(tex + ('branch' if kind == 'street' else 'branches') + '_diff_1k.jpg')
     for q, i in enumerate(ambil):
         p, a = mid[i], arah[i]; sel = np.nonzero((np.abs(fc - p) < S * .62).all(1))[0]; I = pulau(lP, lF[sel]); _, I = np.unique(I, return_inverse=True); I = I.reshape(-1); m = np.stack([np.bincount(I, fc[sel][:, k]) for k in range(3)], 1) / np.bincount(I)[:, None]; r = m - p; r -= (r @ a)[:, None] * a; dalam = np.linalg.norm(r, axis=1) < S * (.36 + .1 * rng.random(len(m))); F = lF[sel[dalam[I]]]
         o = jaring('contoh', lP, lU, F); o.data.materials.append(daun); B = np.linalg.norm(bP[bF].mean(1) - p, axis=1) < S * .4; o2 = jaring('contoh2', bP, bU, bF[B]) if B.any() else None
         if o2: o2.data.materials.append(kulit)
         for x in (batang, ranting): x.hide_render = True
-        cam.data.ortho_scale = S; cam.matrix_world = Matrix.Translation(Vector(p + a * S * 3)) @ Vector(a).to_track_quat('Z', 'Y').to_matrix().to_4x4(); sc.render.filepath = f'{OUT}/daun_{kind}_{q}.png'; (len(sys.argv) > 0 and 'tanpa-potret' not in sys.argv) and bpy.ops.render.render(write_still=True)
+        cam.data.ortho_scale = S; cam.matrix_world = Matrix.Translation(Vector(p + a * S * 3)) @ Vector(a).to_track_quat('Z', 'Y').to_matrix().to_4x4(); sc.render.filepath = f'{OUT}/daun_{kind}_{q}.png'; bpy.ops.render.render(write_still=True)
+        R = cam.matrix_world.to_3x3(); X, Y = R.col[0][:], R.col[1][:]; o.data.materials[0] = bahan(tex + 'leaves_diff_1k.jpg', True, (tex + 'leaves_nor_gl_1k.jpg', X, Y)); kb = 'branch' if kind == 'street' else 'branches'
+        if o2: o2.data.materials[0] = bahan(tex + kb + '_diff_1k.jpg', False, (tex + kb + '_nor_gl_1k.jpg', X, Y))
+        sc.view_settings.view_transform = 'Raw'; sc.render.filepath = f'{OUT}/relief_{kind}_{q}.png'; bpy.ops.render.render(write_still=True); sc.view_settings.view_transform = 'Standard'
         for x in (o, o2):
             if x: bpy.data.objects.remove(x)
         print(kind, 'contoh', q, len(F))

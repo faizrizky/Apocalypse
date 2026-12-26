@@ -9,15 +9,16 @@ export const LEBAR = 16, DALAM = 4.4; // ukuran asli portal, meter
 const jepit = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // sisi gedung terbaik untuk pintu masuk: ruang di depannya kosong, dekat jalan (jalan besar lebih disukai), dan tidak jauh dari titik asalnya
-export function cariPintu({ city, net }, b, lebar, px, pz, langkah = 7) {
+export function cariPintu({ city, net }, b, lebar, px, pz, langkah = 3.5) {
   let best = null; const hadang = (x, z) => { const i = city.buildingAt(x, z); return i >= 0 && i !== b && city.heightOf(i) > 2.5; };
   for (const { ax, az, bx, bz, len } of petakDinding(city.net.ring(b), city.gaya(b))) { if (len < lebar * .6) continue; const w = Math.min(lebar, len - .4), ux = (bx - ax) / len, uz = (bz - az) / len, nx = uz, nz = -ux, n = Math.max(1, Math.round((len - w) / langkah));
     for (let k = 0; k <= n; k++) { const t = w / 2 + .2 + (len - w - .4) * (n ? k / n : .5), x = ax + ux * t, z = az + uz * t; if (city.buildingAt(x + nx * .8, z + nz * .8) === b) continue; let bebas = 24; for (let d = 1; d < bebas; d += 2) for (const s of [0, .45, -.45]) if (hadang(x + nx * d + ux * w * s, z + nz * d + uz * w * s)) bebas = d;
       const ruas = r => r.k <= 6 && !r.dalam && !(r.up && r.up(r.len / 2) > .5), a = net.dekat(x + nx, z + nz, ruas, 1), c = net.dekat(x + nx * 5, z + nz * 5, ruas, 1), tepi = q => q ? q.d - net.roads[q.id].w / 2 : 60, jarak = tepi(a), depan = c && a && c.d < a.d + .5, kelas = c ? Math.max(0, 5 - net.roads[c.id].k) : 0;
-      const nilai = Math.min(bebas, 16) * 1.4 + (depan ? 8 + kelas * 1.6 : 0) - Math.max(0, jarak - 14) * .45 - Math.max(0, 6.6 - jarak) * 3 - Math.hypot(x - px, z - pz) * .05; if (!best || nilai > best.nilai) best = { nilai, x: x + nx * .06, z: z + nz * .06, a: Math.atan2(nx, nz), w, bebas, jarak: depan ? jarak : 20 }; } }
+      let tiang = 9; for (let d = .6; d < 5.4 && tiang === 9; d += 1.2) for (let u = -w / 2; u <= w / 2 + .1; u += w / 6) if (city.batang(x + nx * d + ux * u, z + nz * d + uz * u, .8)) { tiang = d; break; } // tiang atau pohon di tempat kanopi
+      const nilai = Math.min(tiang - 5.4, 0) * 3 + Math.min(bebas, 16) * 1.4 + (depan ? 8 + kelas * 1.6 : 0) - Math.max(0, jarak - 14) * .45 - Math.max(0, 6.6 - jarak) * 3 - Math.hypot(x - px, z - pz) * .05; if (!best || nilai > best.nilai) best = { nilai, x: x + nx * .06, z: z + nz * .06, a: Math.atan2(nx, nz), w, bebas, tiang, jarak: depan ? jarak : 20 }; } }
   return best;
 }
-export const ruangDepan = ({ city, net }, s) => { const f = Math.sin(s.a), c = Math.cos(s.a), q = net.dekat(s.x + f, s.z + c, r => r.k <= 6 && !r.dalam && !(r.up && r.up(r.len / 2) > .5), 1); let bebas = 20; for (let d = 1; d < bebas; d += 1.5) { const i = city.buildingAt(s.x + f * d, s.z + c * d); if (i >= 0 && i !== s.b && city.heightOf(i) > 2.5) bebas = d; } return Math.min(bebas, q ? q.d + 1 - net.roads[q.id].w / 2 : 20); };
+export const ruangDepan = ({ city, net }, s) => { const f = Math.sin(s.a), c = Math.cos(s.a), q = net.dekat(s.x + f, s.z + c, r => r.k <= 6 && !r.dalam && !(r.up && r.up(r.len / 2) > .5), 1); let bebas = 20; for (let d = 1; d < bebas; d += 1.5) { const i = city.buildingAt(s.x + f * d, s.z + c * d); if ((i >= 0 && i !== s.b && city.heightOf(i) > 2.5) || (d < 5 && [-.45, -.15, .15, .45].some(u => city.batang(s.x + f * d + c * u * s.w, s.z + c * d - f * u * s.w, .7)))) bebas = d; } return Math.min(bebas, q ? q.d + 1 - net.roads[q.id].w / 2 : 20); };
 
 export async function makePintu({ group, base, uDay, mobile, warna }) {
   const f = base + 'bangunan/', [glb, tP, nP, tM, nM, tT, nT, tL] = await Promise.all([muatGlb(f + 'pintu.glb'), muatTekstur(f + 'portal.webp', true), muatTekstur(f + 'portal_n.webp'), muatTekstur(f + 'muka.webp', true), muatTekstur(f + 'muka_n.webp'), muatTekstur(f + 'teras.webp', true), muatTekstur(f + 'teras_n.webp'), muatTekstur(f + 'pintu_layar.webp', true)]), geo = {}; glb.scene.traverse(o => { if (o.isMesh) geo[o.name] = o.geometry; });

@@ -1,4 +1,4 @@
-# Ramping GLB hasil blender-stasiun.py: normal dibuang (cahayanya sudah dipanggang), uv jadi uint16, penanda daun pintu jadi int8.  python3 scripts/pack-stasiun.py masuk.glb keluar.glb
+# Ramping GLB hasil blender-stasiun.py: normal dibuang (cahayanya sudah dipanggang) kecuali pada ruang yang memantul (_SIFAT), uv jadi uint16, penanda daun pintu jadi int8.  python3 scripts/pack-stasiun.py masuk.glb keluar.glb
 import json, struct, sys
 import numpy as np
 b = open(sys.argv[1], 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); B = b[20 + n + 8:]; T = {5123: '<u2', 5125: '<u4', 5126: '<f4'}; W = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3}
@@ -14,6 +14,7 @@ for m in j['meshes']:
         A = p['attributes']; uv = 'TEXCOORD_0' in A; g = baca(A['_GESER']); N = dict(POSITION=tulis(baca(A['POSITION']), 5126, 'VEC3', batas=True))
         if uv: N['TEXCOORD_0'] = tulis(np.round(np.clip(baca(A['TEXCOORD_0']), 0, 1) * 65535).astype('<u2'), 5123, 'VEC2', True)
         else: N['NORMAL'] = tulis(baca(A['NORMAL']), 5126, 'VEC3')
+        if '_SIFAT' in A and uv and baca(A['_SIFAT']).any(): N['_SIFAT'] = tulis(np.round(baca(A['_SIFAT']) * [255, 255, 25]).astype('u1'), 5121, 'VEC3', True); N['NORMAL'] = tulis(np.round(baca(A['NORMAL']) * 127).astype('i1'), 5120, 'VEC3', True) # pantulan, kekasaran, jenis x 25
         if np.allclose(g, np.round(g)): N['_GESER'] = tulis(np.round(g).astype('i1'), 5120, 'VEC3')
         else: N['_GESER'] = tulis(g, 5126, 'VEC3')
         i = baca(p['indices']); s = i.max() < 65536; p['indices'] = tulis(i.astype('<u2' if s else '<u4'), 5123 if s else 5125, 'SCALAR', idx=True); p['attributes'] = N

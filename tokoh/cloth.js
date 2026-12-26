@@ -6,6 +6,15 @@ const KIND = { // stiff: tarikan ke bentuk asal (per detik, di pangkal dan di uj
   Cloak: { stiff: [16, 7], drag: 0.93, wind: 1.1, out: [0, -1], up: true, wide: true }, Cloth: { stiff: [16, 10], drag: 0.86, wind: 0.35, out: [0, 1], up: true }, Hair: { stiff: [34, 16], drag: 0.86, wind: 0.45, out: [0, -1] }
 };
 
+// Garis cahaya di tepi badan, dan kain atau rambut yang tembus cahaya (inti/permukaan.js): aKain = seberapa besar titik itu ikut tulang jubah, kain, atau rambut
+const TIPIS = { Cloak: 1, Cloth: .8, Hair: .5 };
+export function tandaiKain(model) {
+  model.traverse(o => { if (!o.isMesh) return; let ada = false;
+    if (o.isSkinnedMesh) { const w = o.skeleton.bones.map(b => TIPIS[/^(Cloak|Cloth|Hair)[A-Z]\d_/.exec(b.name)?.[1]] ?? 0), I = o.geometry.attributes.skinIndex, S = o.geometry.attributes.skinWeight;
+      if (w.some(v => v) && !o.geometry.attributes.aKain) { const a = new Float32Array(I.count); for (let i = 0; i < I.count; i++) for (let k = 0; k < 4; k++) a[i] += w[I.getComponent(i, k)] * S.getComponent(i, k); o.geometry.setAttribute('aKain', new THREE.BufferAttribute(a, 1)); } ada = !!o.geometry.attributes.aKain; }
+    for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) { m.defines ??= {}; m.defines.GARIS_K = 1; if (ada) m.defines.KAIN_K = 1; m.needsUpdate = true; } });
+}
+
 export function makeCloth(rig, root) {
   const chains = new Map();
   for (const b of rig.bones) { const m = /^((Cloak|Cloth|Hair)([A-Z]))(\d)_/.exec(b.name); if (m) (chains.get(m[1]) ?? chains.set(m[1], { ...KIND[m[2]], hair: m[2] === 'Hair', bones: [], side: m[3] }).get(m[1])).bones.push(b); }

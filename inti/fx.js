@@ -109,6 +109,28 @@ export function makeParticles({ max, color, gravity = 0, drag = 1, grow = 0, swi
   return { mesh, emit, update };
 }
 
+// Pita uap: garis yang tertinggal di udara di belakang titik yang melesat (ujung sayap, tangan). Satu mesh untuk semua jalur; titiknya diletakkan menurut jarak, titik kepala selalu menempel di sumbernya.
+export function makePita({ jalur = 2, titik = 200, jarak = 2.5, umur = 2.4, lebar = [.1, .55] } = {}) {
+  const N = jalur * titik * 2, pos = new Float32Array(N * 3), arah = new Float32Array(N * 3), isi = new Float32Array(N * 3), idx = []; // isi: sisi, lahir, tebal
+  for (let j = 0; j < jalur; j++) for (let i = 0; i < titik - 1; i++) { const a = (j * titik + i) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const geo = new THREE.BufferGeometry(), attr = a => new THREE.BufferAttribute(a, 3).setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', attr(pos)); geo.setAttribute('arah', attr(arah)); geo.setAttribute('isi', attr(isi)); geo.setIndex(idx);
+  const material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { time: { value: 0 }, map: { value: puff }, sunDir: { value: SUN_DIR }, day: SKY.day, air: SKY.air, pack: SKY.pack }, vertexShader: `
+      attribute vec3 arah, isi; uniform float time; varying float vSisi, vTebal, vJauh; varying vec3 vRel;
+      void main() { float k = clamp((time - isi.y) / ${umur.toFixed(2)}, 0., 1.); vec3 c = position + vec3(sin(isi.y * 3.1), cos(isi.y * 2.3), sin(isi.y * 4.7)) * .5 * k * k; // arus udara membengkokkan yang sudah tua
+        vec3 v = c - cameraPosition, s = cross(arah, v); float d = length(v), w = mix(${lebar[0].toFixed(2)}, ${lebar[1].toFixed(2)}, sqrt(k)), t = max(w, d * .0011); c += s / max(length(s), 1e-4) * isi.x * t; // paling tipis kira-kira satu piksel
+        vSisi = isi.x; vJauh = isi.y * 9.; vTebal = isi.z * smoothstep(0., .03, k) * pow(1. - k, 1.4) * w / t * smoothstep(.5, 3., d); vRel = c - cameraPosition; gl_Position = projectionMatrix * viewMatrix * vec4(c, 1.); }`, fragmentShader: `
+      uniform sampler2D map; uniform vec3 sunDir, air; uniform float day, pack; varying float vSisi, vTebal, vJauh; varying vec3 vRel; ${FOG_GLSL}
+      void main() { float a = vTebal * (1. - vSisi * vSisi) * (.7 + .6 * texture2D(map, vec2(fract(vJauh * .13), .5 + vSisi * .2)).a); if (a < .004) discard; float s = pow(max(dot(normalize(vRel), sunDir), 0.), 4.);
+        gl_FragColor = vec4(applyAtmosphere((vec3(.93, .95, 1.) + vec3(1., .5, .18) * s * .5) * mix(.12, 1., day), vRel, pack, air), min(a, .9)); }` });
+  const mesh = new THREE.Mesh(geo, material); mesh.frustumCulled = false; mesh.layers.set(1); mesh.visible = false; isi.fill(-99);
+  const J = Array.from({ length: jalur }, () => ({ p: [], akhir: -99 })), D = new THREE.Vector3();
+  // tiap frame untuk tiap jalur: tempat sumbernya dan tebalnya sekarang (0 = tidak meninggalkan uap)
+  return { mesh, tarik(j, P, tebal, time) { const q = J[j].p; let e = q.at(-1); if (e && P.distanceTo(e) > 60) { q.length = 0; e = null; } /* pindah tempat: jangan ditarik garis */ if (tebal > .01) J[j].akhir = time; else if (!q.length) return;
+      const b = q.at(-2); if (!e || !b || e.distanceTo(b) >= jarak) { const n = P.clone(); q.push(n); e = n; if (q.length > titik) q.shift(); } e.copy(P); e.t = time; e.k = tebal;
+      for (let i = 0; i < titik; i++) { const p = q[Math.min(i, q.length - 1)], a = q[Math.max(0, Math.min(i, q.length - 1) - 1)], c = q[Math.min(i + 1, q.length - 1)], o = (j * titik + i) * 2; D.subVectors(c, a).normalize(); for (const s of [0, 1]) { const k = (o + s) * 3; p.toArray(pos, k); D.toArray(arah, k); isi[k] = s ? 1 : -1; isi[k + 1] = p.t; isi[k + 2] = p.k; } } },
+    update(time) { material.uniforms.time.value = time; mesh.visible = J.some(j => time - j.akhir < umur); if (mesh.visible) for (const k in geo.attributes) geo.attributes[k].needsUpdate = true; else for (const j of J) j.p.length = 0; } };
+}
+
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
 // sinar tembus dihitung di seperempat resolusi (jauh lebih ringan), lalu dijumlahkan ke gambar

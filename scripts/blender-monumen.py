@@ -1,27 +1,10 @@
 # Monumen Jakarta dibuat sendiri menurut ukuran asli dan foto: Monas, Istiqlal, Katedral, Selamat Datang, Arjuna Wijaya (Patung Kuda), dan tugu kecil. Meter, z ke atas, muka ke -y. AO dipanggang ke warna titik.
 # Blender -b --factory-startup -P scripts/blender-monumen.py -- <orang.glb> <kuda.glb> <folder keluaran> <nama>   (satu proses per monumen supaya bisa bersamaan)
-import bpy, bmesh, math, sys, json, struct, numpy as np
+import bpy, bmesh, math, os, sys, json, struct, numpy as np
 from mathutils import Vector, Matrix
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rakit import Rakit, persegi, ekspor, tulis
 ORANG, KUDA, OUT, NAMA = sys.argv[sys.argv.index('--') + 1:][:4]; TAU = math.tau; rng = np.random.default_rng(2)
-class Rakit:
-    def __init__(s): s.b = {}
-    def tambah(s, V, F, m, halus=False): B = s.b.setdefault((m, halus), [[], []]); o = len(B[0]); B[0] += [tuple(map(float, v)) for v in V]; B[1] += [tuple(i + o for i in f) for f in F]
-    def loft(s, R, m, atas=True, bawah=False, halus=False): # tumpukan cincin titik
-        n = len(R[0]); V = [p for r in R for p in r]; F = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(len(R) - 1) for j in range(n)]
-        if atas: F.append(tuple((len(R) - 1) * n + j for j in range(n)))
-        if bawah: F.append(tuple(reversed(range(n))))
-        s.tambah(V, F, m, halus)
-    def kotak(s, x, y, z, w, d, h, m, rz=0): c, q = math.cos(rz), math.sin(rz); P = [(x + a * w / 2 * c - b * d / 2 * q, y + a * w / 2 * q + b * d / 2 * c) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; s.loft([[(*p, z) for p in P], [(*p, z + h) for p in P]], m, bawah=True)
-    def putar(s, prof, m, n=32, x=0, y=0, halus=True, atas=True): s.loft([[(x + r * math.cos(j / n * TAU), y + r * math.sin(j / n * TAU), z) for j in range(n)] for r, z in prof], m, atas, False, halus)
-    def balok(s, p, q, r, m, n=4): # batang lurus
-        p, q = Vector(p), Vector(q); d = (q - p).normalized(); u = d.cross(Vector((0, 0, 1)) if abs(d.z) < .95 else Vector((1, 0, 0))).normalized(); v = d.cross(u); s.loft([[tuple(c + u * math.cos(a) * r + v * math.sin(a) * r) for a in [(j + .5) / n * TAU for j in range(n)]] for c in (p, q)], m, True, True)
-    def tempel(s, P, o, sx, n, t0, t1, m, lubang=None): # poligon 2D (u, z) menempel di dinding: o asal, sx arah mendatar, n arah keluar
-        o, sx, n = Vector(o), Vector(sx), Vector(n); A = lambda q, t: tuple(o + sx * q[0] + Vector((0, 0, q[1])) + n * t); k = len(P)
-        if lubang: V = [A(p, t1) for p in P] + [A(p, t1) for p in lubang] + [A(p, t0) for p in P] + [A(p, t0) for p in lubang]; F = [(j, (j + 1) % k, k + (j + 1) % k, k + j) for j in range(k)] + [(j, 2 * k + j, 2 * k + (j + 1) % k, (j + 1) % k) for j in range(k)] + [(k + j, k + (j + 1) % k, 3 * k + (j + 1) % k, 3 * k + j) for j in range(k)]
-        else: V = [A(p, t1) for p in P] + [A(p, t0) for p in P]; F = [tuple(range(k))] + [(j, k + j, k + (j + 1) % k, (j + 1) % k) for j in range(k)]
-        s.tambah(V, F, m)
-def persegi(h, z, c=.16, sisi=1): # bujur sangkar bersudut tumpul, setengah lebar h
-    k = h * (1 - c); P = [(-k, -h), (k, -h), (h, -k), (h, k), (k, h), (-k, h), (-h, k), (-h, -k)]; return [(x, y, z) for x, y in P]
 def lancip(w, h, n=7, x=0, z=0): # jendela gotik: tegak lalu dua busur bertemu
     r = w; t = h - w * .866; P = [(x + w / 2, z), *[(x - w / 2 + r * math.cos(a), z + t + r * math.sin(a)) for a in np.linspace(0, math.pi / 3, n)], *[(x + w / 2 - r * math.cos(a), z + t + r * math.sin(a)) for a in np.linspace(math.pi / 3, 0, n)][1:], (x - w / 2, z)]; return P
 def jendela(R, o, sx, n, w, h, z=0, x=0, b=.28, kaca='kaca', bingkai='batu_muda', t=.22): R.tempel(lancip(w + 2 * b, h + 1.9 * b, 7, x, z - b * .5), o, sx, n, 0, t, bingkai, lancip(w, h, 7, x, z)); R.tempel(lancip(w, h, 7, x, z), o, sx, n, 0, .04, kaca)
@@ -140,16 +123,27 @@ def katedral():
     R.tempel(lancip(2.9, 5.4, 10, 0, .9), o, sx, n, 0, .2, 'kayu'); R.kotak(0, y - .3, .9, .35, .35, 4, g); G = [(-4, 7.6), (4, 7.6), (0, 12.6)]; R.tempel([(-4.2, .9), (-2.9, .9), (-2.9, 7), (0, 11.4), (2.9, 7), (2.9, .9), (4.2, .9), (4.2, 7.2), (0, 13), (-4.2, 7.2)], o, sx, n, 0, 1.7, b)
     [jendela(R, o, sx, n, .8, 2.3, 9.2, t) for t in (-3.6, 3.6)]; return R
 
-def selamat():
-    R = Rakit(); R.putar([(6.4, 0), (6.4, .5), (5.2, .5), (5.2, 1), (4, 1), (4, 1.5)], 'granit', 48, halus=False)
-    E = lambda a, b, z, n=28: [(a * math.copysign(abs(math.cos(t)) ** .55, math.cos(t)), b * math.copysign(abs(math.sin(t)) ** .55, math.sin(t)), z) for t in np.linspace(0, TAU, n, False)]
-    R.loft([E(a, b, z) for a, b, z in ((2.9, 2.1, 1.5), (2.5, 1.75, 4), (2.15, 1.5, 8), (1.95, 1.35, 13), (1.95, 1.35, 17), (2.15, 1.5, 19.5), (2.6, 1.8, 21.2), (3.2, 2.15, 22.3), (3.3, 2.25, 22.6), (3.3, 2.25, 23.1))], 'granit_gelap', halus=True)
-    for x, nm, gy in ((-1.15, 'pria1', {'kanan': (150, 0), 'kiri': (14, 0)}), (1.15, 'wanita1', {'kiri': (150, 0), 'kanan': (6, 55)})): V, F = patung(nm, gy); pasang(R, V, F, 'perunggu', 3.0, (x, 0, 23.1)) # tinggi sosok 5 m, 7 m sampai ujung tangan
-    for k in range(9): a = k / 9 * TAU; R.putar([(.02, 27.1 + .05 * (k % 3)), (.13, 27.25 + .05 * (k % 3)), (.02, 27.42 + .05 * (k % 3))], 'perunggu', 7, .55 + .16 * math.cos(a), -1.35 + .16 * math.sin(a)) # buket
+def selamat(): # gerbang dua kaki beton cokelat dengan balok atas, patung di atasnya, lampu sorot berlengan di sudut (foto Antara, Wikimedia); berdiri langsung di kolam
+    R = Rakit(); m = 'beton_tua'; R.loft([[(x * a, y * b, z) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for z, a, b in ((-.6, 3.1, 2.3), (.55, 3.1, 2.3), (.7, 2.95, 2.15))], m)
+    K = lambda x, w, d, z, c=.07: [(x + u * (w / 2 - c * (abs(v) > .99)), v * (d / 2 - c * (abs(u) > .99)), z) for u, v in ((-.999, -.98), (-.9, -1), (.9, -1), (1, -.98), (1, .98), (.9, 1), (-.9, 1), (-1, .98))]
+    for s in (-1, 1): R.loft([K(s * (1.62 + .06 * (1 - t)), 1.1 + .12 * (1 - t) ** 2, 2.62 + .22 * (1 - t) ** 2, .7 + 20.9 * t) for t in np.linspace(0, 1, 9)], m); R.kotak(s * 1.04, 0, .9, .05, .34, 20.4, 'besi_hitam') # talang kabel di sisi dalam
+    for z in np.arange(1.4, 21, .42): R.balok((1.0, -.17, z), (1.0, .17, z), .018, 'besi_hitam', 4) # anak tangga perawatan
+    R.loft([K(0, 4.34, 2.62, 21.5), K(0, 4.34, 2.62, 22.75), K(0, 4.5, 2.8, 22.8), K(0, 4.5, 2.8, 23.05)], m, bawah=True); R.kotak(0, 0, 23.05, 3.1, 1.75, .22, m)
+    for sx in (-1, 1): # sosok 5 m, 7 m sampai ujung tangan; laki-laki dan perempuan melambai dengan tangan kanan, perempuan memegang buket di tangan kiri
+        V, F = patung(*(('pria1', {'kanan': (152, 0), 'kiri': (24, 0)}) if sx < 0 else ('wanita1', {'kanan': (150, 0), 'kiri': (72, 14)}))); pasang(R, V, F, 'perunggu_hijau', 3.0, (sx * .82, .1 * sx, 23.25))
+        if sx > 0: T = V[np.argsort(-V[:, 0])[:40]].mean(0) * 3; hx, hy, hz = T[0] + .82, T[1] + .1, T[2] + 23.25
+    for k in range(26): a, e = k * 2.39996, math.acos(1 - 1.7 * (k + .5) / 26); c = (hx + .12 + .36 * math.sin(e) * math.cos(a), hy + .36 * math.sin(e) * math.sin(a), hz + .28 + .34 * math.cos(e)); R.putar([(.02, c[2] - .1), (.12, c[2] - .03), (.13, c[2] + .05), (.03, c[2] + .1)], 'perunggu_hijau', 6, c[0], c[1])
+    R.loft([[(hx + .06 + r * math.cos(t), hy + r * math.sin(t), z) for t in np.linspace(0, TAU, 8, False)] for r, z in ((.05, hz - .45), (.1, hz - .1), (.26, hz + .2))], 'perunggu_hijau')
+    for sx in (-1, 1): # lengan lampu sorot
+        for sy in (-1, 1):
+            p, q = (sx * 2.2, sy * 1.35, 22.9), (sx * 3.35, sy * 1.95, 23.1); R.balok(p, q, .045, 'besi_hitam', 6); n = Vector((-sx * .55, -sy * .3, .78)).normalized()
+            for t in (.62, 1.0):
+                o = Vector(p).lerp(Vector(q), t) + Vector((0, 0, .28)); u = n.cross(Vector((0, 0, 1))).normalized(); w = u.cross(n); C = lambda k, d: [tuple(o + u * a * k + w * b * k + n * d) for a, b in ((-.27, -.2), (.27, -.2), (.27, .2), (-.27, .2))]
+                R.loft([C(.7, -.16), C(1, .0), C(1, .08)], 'besi_hitam', bawah=True); R.loft([C(.88, .081), C(.88, .095)], 'lampu_putih'); R.balok(tuple(o - Vector((0, 0, .28))), tuple(o - n * .1), .03, 'besi_hitam', 5)
     return R
 
-def kuda():
-    R = Rakit(); bpy.ops.import_scene.gltf(filepath=KUDA); A = [o for o in bpy.data.objects if o.type == 'ARMATURE']; pose = []; O = [o for o in bpy.data.objects if o.type == 'MESH' and len(o.data.polygons) > 300]
+def pose_kuda(): # empat sikap kuda dari animasinya: kepala ke -y, tinggi 1
+    bpy.ops.import_scene.gltf(filepath=KUDA); A = [o for o in bpy.data.objects if o.type == 'ARMATURE']; pose = []; O = [o for o in bpy.data.objects if o.type == 'MESH' and len(o.data.polygons) > 300]
     f0, f1 = map(int, bpy.data.actions[0].frame_range) if bpy.data.actions else (1, 1); print('KUDA', [(o.name, len(o.data.polygons)) for o in O], [(a.name, tuple(a.frame_range)) for a in bpy.data.actions])
     for q in range(4):
         bpy.context.scene.frame_set(int(f0 + (f1 - f0) * (.08 + .22 * q))); dg = bpy.context.evaluated_depsgraph_get(); V, F = [], []
@@ -157,6 +151,9 @@ def kuda():
         me = bpy.data.meshes.new('k'); me.from_pydata(V, [], F); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4 * np.ptp(np.array(V), 0).max()); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('k', me); bpy.context.scene.collection.objects.link(o); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, 2600 / max(1, sum(len(p.vertices) - 2 for p in me.polygons))); dg = bpy.context.evaluated_depsgraph_get(); m2 = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); P = np.array([v.co for v in m2.vertices]); s = np.ptp(P, 0); L = 0 if s[0] > s[1] else 1
         c = (P.max(0) + P.min(0)) / 2; P = P - [c[0], c[1], P[:, 2].min()]; P = P if L else np.stack([-P[:, 1], P[:, 0], P[:, 2]], 1); atas = P[P[:, 2] > np.percentile(P[:, 2], 97)]; P = P if atas[:, 1].mean() < 0 else P * [-1, -1, 1]; P /= P[:, 2].max(); pose.append((P, [tuple(p.vertices) for p in m2.polygons])) # kepala ke -y, tinggi 1
         bpy.data.objects.remove(o)
+    return pose
+def kuda():
+    R = Rakit(); pose = pose_kuda()
     R.loft([persegi(1, 0, .02), persegi(1, .8, .02)], 'granit'); V = R.b.pop(('granit', False)); sk = lambda x, y, z0, z1, m: R.kotak(0, 0, z0, x, y, z1 - z0, m)
     sk(11, 27, 0, .7, 'granit'); sk(9.6, 25.6, .7, 1.3, 'granit'); R.loft([[(x * a, y * b, z) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for z, a, b in ((1.3, 3.8, 11.6), (3.4, 3.2, 10.8), (3.9, 3.5, 11.1), (4.3, 3.5, 11.1))], 'granit_gelap')
     for i in range(8): # delapan kuda menarik kereta, makin ke muka makin melompat
@@ -170,6 +167,37 @@ def kuda():
     R.loft([[(0, 9.3 - .0, 9.2)] * 0 or [(math.cos(t) * r, 9.0 + math.sin(t) * r * .8, z) for t in np.linspace(0, TAU, 14, False)] for r, z in ((1.7, 9.6), (1.5, 9.9), (.7, 10.5), (.1, 11.6))], 'perunggu', bawah=True)
     V, F = patung('pria1', {'kiri': (12, 78), 'kanan': (6, 60)}); pasang(R, V, F, 'perunggu', 1.75, (-.35, 5.9, 6.0)); V, F = patung('pria2', {'kiri': (70, 40), 'kanan': (20, 95)}); pasang(R, V, F, 'perunggu', 1.85, (.35, 7.8, 6.7)) # Kresna memegang kendali, Arjuna memanah
     B = [(1.9 + .55 * math.cos(a) - .35, 6.4, 9.2 + 1.5 * math.sin(a)) for a in np.linspace(-1.35, 1.35, 12)]; [R.balok(B[i], B[i + 1], .05, 'perunggu', 5) for i in range(11)]; R.balok(B[0], B[-1], .015, 'perunggu', 3); return R
+
+def alas(R, a, b, h, m='granit', t=.86): # alas patung: blok batu berlapis, menyempit ke atas, di atas undakan
+    R.kotak(0, 0, -.3, a * 2.5, b * 2.3, .5, m); R.kotak(0, 0, .2, a * 2.1, b * 1.95, .22, m); L = lambda k, z: [(x * a / 2 * k, y * b / 2 * k, z) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; n = max(3, round(h / .55))
+    for i in range(n): z0, z1 = .42 + (h - .42) * i / n, .42 + (h - .42) * (i + 1) / n; k0, k1 = 1.12 - (1.12 - t) * i / n, 1.12 - (1.12 - t) * (i + 1) / n; R.loft([L(k0, z0), L(k1, z1 - .03), L(k1 - .015, z1)], m)
+def rapat(V, F): p = sorted({i for f in F for i in f}); n = {k: i for i, k in enumerate(p)}; return np.asarray(V)[p], [tuple(n[i] for i in f) for f in F] # buang titik yang tidak terpakai
+def ringkas(V, F, k): # sosok di alas tinggi tidak perlu serapat orang di jalan
+    me = bpy.data.meshes.new('r'); me.from_pydata([tuple(v) for v in V], [], F); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('r', me); bpy.context.scene.collection.objects.link(o); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = k
+    m2 = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); r = np.array([v.co for v in m2.vertices]), [tuple(p.vertices) for p in m2.polygons]; bpy.data.objects.remove(o); return r
+def miring(V, a, o=(0, 0, 0)): V = np.asarray(V) - o; c, q = math.cos(a), math.sin(a); return np.stack([V[:, 0], V[:, 1] * c - V[:, 2] * q, V[:, 1] * q + V[:, 2] * c], 1) + o # angguk pada sumbu x
+def tabung(R, P, r, m, n=12): # tabung halus melalui titik-titik dengan jari-jari sendiri, ujungnya membulat
+    P = [Vector(p) for p in P]; C = []
+    for i, p in enumerate(P): d = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized(); u = d.cross(Vector((1, 0, 0))).normalized(); v = d.cross(u); C.append([tuple(p + u * math.cos(a) * r[i] + v * math.sin(a) * r[i]) for a in np.linspace(0, TAU, n, False)])
+    R.loft(C, m, True, True, True)
+def diponegoro(): # kuda mengangkat kaki depan, penunggang bersorban dan berjubah, tangan kanan ke depan; alas batu abu-abu (foto Shutterstock, Alamy: hanya dilihat)
+    R = Rakit(); H = 4.3; alas(R, 2.9, 5.2, H); m = 'perunggu'; P, F = pose_kuda()[1]; P = P * 4.6; kb = np.array([0, P[P[:, 2] < .5][:, 1].max(), .1]); P = miring(P, -math.radians(34), kb); P[:, 2] -= P[:, 2].min(); P[:, 1] -= .7; R.tambah(P + [0, 0, H], F, m, True)
+    y0 = .05; pg = P[(abs(P[:, 0]) < .3) & (abs(P[:, 1] - y0) < .3)]; z0 = pg[:, 2].max() + H - .12; V, G = patung('pria1', {'kanan': (18, 72), 'kiri': (24, 30)}); k = 2.45; V = V * k; pinggul = .83 * k; ada = V[:, 2] > pinggul; V, G = rapat(miring(V - [0, 0, pinggul], -math.radians(10)), [t for t in G if all(ada[i] for i in t)]); R.tambah(V + [0, y0, z0], G, m, True); kp = V[V[:, 2] > V[:, 2].max() - .3].mean(0) + [0, y0, z0]
+    for s in (-1, 1): tabung(R, [(s * .1, y0 + .05, z0 + .1), (s * .4, y0 - .25, z0 + .02), (s * .72, y0 - .8, z0 - .3), (s * .8, y0 - .85, z0 - .5), (s * .8, y0 - .6, z0 - 1.1), (s * .8, y0 - .45, z0 - 1.6), (s * .8, y0 - .5, z0 - 1.74)], (.24, .29, .25, .22, .19, .13, .1), m); tabung(R, [(s * .8, y0 - .38, z0 - 1.72), (s * .8, y0 - .62, z0 - 1.74), (s * .8, y0 - .92, z0 - 1.74), (s * .8, y0 - 1.02, z0 - 1.72)], (.09, .13, .1, .04), m, 10)
+    R.putar([(.2, kp[2] - .2), (.33, kp[2] - .15), (.37, kp[2] - .04), (.33, kp[2] + .07), (.17, kp[2] + .15), (.03, kp[2] + .17)], m, 18, kp[0], kp[1] + .03) # sorban
+    J = [[(x * w + .15 * math.sin(k * 1.7 + x * 5), y0 + .34 + k * .5 + .12 * math.cos(x * 7 + k), z0 + 1.55 - k * .5 + .15 * math.sin(k * 1.3 + x * 4)) for x in np.linspace(-1, 1, 9)] for k, w in enumerate((.5, .74, .95, 1.1, 1.2, 1.05))]; Q = lambda o, b: [(o + i * 9 + j, o + i * 9 + j + 1, o + i * 9 + j + 10, o + i * 9 + j + 9)[::b] for i in range(5) for j in range(8)]; R.tambah([p for r in J for p in r] + [(x, y + .05, z - .04) for r in J for x, y, z in r], Q(0, 1) + Q(54, -1), m, True); return R # jubah berkibar
+def ikada(): # lima pemuda, satu mengibarkan bendera; alas batu berjenjang 4 m
+    R = Rakit(); H = 4.0; alas(R, 3.6, 3.6, H, 'batu_muda', .8); m = 'perunggu'
+    for x, y, rz, n, g, s, z in ((0, .1, 0, 'pria1', {'kanan': (160, 10), 'kiri': (150, 14)}, 1.95, .5), (-.75, -.45, .35, 'pria2', {'kanan': (150, 0), 'kiri': (30, 20)}, 1.85, 0), (.8, -.4, -.4, 'pria1', {'kiri': (140, 10), 'kanan': (20, 40)}, 1.85, 0), (-.7, .7, 2.6, 'pria1', {'kiri': (120, 0), 'kanan': (60, 20)}, 1.8, 0), (.75, .75, -2.5, 'pria2', {'kanan': (155, 0), 'kiri': (35, 0)}, 1.8, 0)):
+        V, F = ringkas(*rapat(*patung(n, g)), .4); pasang(R, miring(V, math.radians(7)), F, m, s, (x, y, H + z), rz)
+    R.loft([[(r * math.cos(t), r * math.sin(t) + .1, z) for t in np.linspace(0, TAU, 9, False)] for r, z in ((1.0, H), (.75, H + .35), (.45, H + .52))], m); R.balok((.15, -.1, H + 2.2), (-.3, -.35, H + 6.2), .05, m, 7)
+    B = [[(-.3 + .11 * (1 - k / 4) * 0 + u * 1.7, -.35 + .22 * math.sin(u * 5 + k * .5), H + 6.1 - k * .3 - u * .25) for u in np.linspace(0, 1, 9)] for k in range(5)]; R.tambah([p for r in B for p in r] + [(x, y + .03, z) for r in B for x, y, z in r], [(i * 9 + j, i * 9 + j + 1, i * 9 + j + 10, i * 9 + j + 9) for i in range(4) for j in range(8)] + [(45 + i * 9 + j + 9, 45 + i * 9 + j + 10, 45 + i * 9 + j + 1, 45 + i * 9 + j) for i in range(4) for j in range(8)], m, True); return R
+def chairil(): # patung dada di alas batu ramping
+    R = Rakit(); alas(R, 1.3, 1.3, 2.3, 'granit_gelap', .92); V, F = patung('pria2', {}); V = V * 3.1; b = V[:, 2].max() * .77; ada = V[:, 2] > b; ada &= abs(V[:, 0]) < .78; F = [t for t in F if all(ada[i] for i in t)]; R.tambah(*rapat(V - [0, 0, b - 2.42], F), 'perunggu', True); R.loft([[(w * math.cos(t), d * math.sin(t), z) for t in np.linspace(0, TAU, 16, False)] for w, d, z in ((.3, .26, 2.28), (.34, .28, 2.36), (.56, .3, 2.48))], 'perunggu'); return R
+def kartini(): # tiga sosok perempuan di alas bundar
+    R = Rakit(); R.putar([(3.0, -.3), (3.0, .3), (2.5, .3), (2.5, .6), (1.9, .6), (1.85, 1.9), (1.95, 2.0), (1.95, 2.1)], 'granit', 40, halus=False)
+    for x, y, rz, g in ((0, -.6, 0, {'kanan': (20, 50), 'kiri': (16, 30)}), (-.85, .35, -.5, {'kanan': (70, 10), 'kiri': (20, 0)}), (.85, .35, .5, {'kiri': (75, 10), 'kanan': (20, 0)})): V, F = ringkas(*rapat(*patung('wanita1', g)), .4); pasang(R, V, F, 'perunggu', 1.7, (x, y, 2.1), rz)
+    return R
 
 def jam():
     R = Rakit(); R.putar([(2.6, 0), (2.6, .35), (2.2, .35), (2.2, .7), (1.5, .7), (1.5, 1.6), (1.25, 1.8)], 'granit', 8, halus=False); R.loft([[(r * (1 + (.06 if j % 2 else -.02)) * math.cos(j / 32 * TAU), r * (1 + (.06 if j % 2 else -.02)) * math.sin(j / 32 * TAU), z) for j in range(32)] for r, z in ((.95, 1.8), (.8, 2.4), (.62, 9.2), (.6, 9.8))], 'marmer')
@@ -189,54 +217,83 @@ def sepeda():
     for k in range(32): a = k / 32 * TAU; d = .5 if k % 2 else -.5; R.balok(((.22 if k % 4 < 2 else -.22), .28 * math.cos(a + d), 10.6 + .28 * math.sin(a + d)), (0, 2.8 * math.cos(a), 10.6 + 2.8 * math.sin(a)), .014, 'baja', 3)
     R.balok((-.35, 0, 10.6), (.35, 0, 10.6), .3, 'baja', 16); [R.balok((s * .32, 0, 10.6), (s * .32, 0, 7.6), .09, 'baja', 8) for s in (-1, 1)]; return R
 
-def halte(ujung): # halte TransJakarta: petak 6 m yang diulang sepanjang denah, dan ujung 2,4 m dengan gerbang tap dan tangga landai. x = memanjang
-    R = Rakit(); L = 2.4 if ujung else 6.0; x0 = -L / 2; W = 2.7; k = 0 if not ujung else 1
-    R.kotak(0, 0, 0, L, 2 * W + .1, .92, 'beton'); R.kotak(0, 0, .92, L, 2 * W + .3, .1, 'granit'); D = lambda y: 4.95 - .075 * y * y
-    ys = np.linspace(-4, 4, 15); T = [(y, D(y)) for y in ys] + [(y, D(y) - .14) for y in ys[::-1]]; R.loft([[(x, y, z) for y, z in T] for x in (x0, L / 2 + .35 * k)], 'putih', True, True) # atap lengkung
-    R.tambah([(x, y, D(y) + .012) for x in (x0, L / 2 + .35 * k) for y in ys], [(i, i + 15, i + 16, i + 1) for i in range(14)], 'atap_halte')
-    for x in np.arange(x0 + .3, L / 2, .6): [R.balok((x, ys[i], D(ys[i]) + .03), (x, ys[i + 1], D(ys[i + 1]) + .03), .022, 'putih') for i in range(0, 14)]
-    for s in (-1, 1):
-        R.balok((x0, s * 4.02, D(4) - .08), (L / 2 + .35 * k, s * 4.02, D(4) - .08), .1, 'cat_biru', 8); R.kotak(0, s * 1.15, 4.62, L * .8, .16, .05, 'lampu_putih')
-        R.balok((x0, s * W, 1), (x0, s * W, D(W) - .1), .085, 'putih', 10); R.balok((x0, s * W, 3.6), (x0, s * 3.8, D(3.8) - .12), .05, 'putih', 8); R.balok((x0, s * W, 3.95), (x0, s * .2, D(.2) - .12), .04, 'putih', 6)
-        R.kotak(0, s * W, 3.3, L, .12, .62, 'cat_biru'); R.kotak(0, s * W, 3.26, L, .16, .05, 'baja'); R.kotak(0, s * W, 1.02, L, .1, .12, 'baja'); R.kotak(0, s * (W + .0), 4.0 - .06, L, .08, .06, 'baja')
-        if not ujung: # pintu geser kaca di tengah petak, kaca tetap di kiri-kanannya, garis kuning peron
-            for x in (-2.0, 2.0): R.kotak(x, s * W, 1.14, 1.9, .03, 2.12, 'kaca_bening')
-            for x in (-1.05, 1.05, -2.0, 2.0): R.kotak(x, s * W, 1.14, .07, .11, 2.12, 'baja')
-            for x in (-.5, .5): R.kotak(x, s * (W - .07), 1.06, .98, .03, 2.2, 'kaca_bening'); [R.kotak(x + t * .47, s * (W - .07), 1.06, .05, .05, 2.2, 'besi_hitam') for t in (-1, 1)]
-            R.kotak(0, s * (W + .02), 1.02, 2.1, .3, .015, 'kuning'); R.kotak(-2.0, s * (W + .02), 2.0, 1.86, .035, .14, 'cat_biru'); R.kotak(2.0, s * (W + .02), 2.0, 1.86, .035, .14, 'cat_biru')
-        else: R.kotak(0, s * W, 1.14, L - .1, .03, 2.12, 'kaca_bening'); R.balok((L / 2, s * W, 1), (L / 2, s * W, D(W) - .1), .085, 'putih', 10)
-    if not ujung: # bangku sandar dan papan petunjuk
-        for x in (-1.2, 1.2): R.balok((x, 0, 1.02), (x, 0, 1.8), .035, 'baja', 8)
-        R.balok((-1.7, 0, 1.8), (1.7, 0, 1.8), .06, 'cat_biru', 10); R.kotak(0, 0, 3.35, 1.5, .1, .42, 'besi_hitam'); [R.balok((x, 0, 3.77), (x, 0, 4.7), .018, 'baja') for x in (-.6, .6)]; [R.kotak(0, s * .056, 3.4, 1.4, .012, .32, 'layar') for s in (-1, 1)]
-    else: # gerbang tap, tangga, dan pagar
-        for y in (-1.6, -.55, .5, 1.55): R.kotak(.3, y, 1.02, 1.15, .22, .98, 'baja'); R.kotak(.55, y, 2.0, .3, .2, .1, 'layar')
-        for y in (-1.6, -.55, .5, 1.55): R.kotak(.3, y + .13, 1.35, .45, .03, .5, 'kaca_bening') # sayap kaca terbuka
-        for i in range(5): R.kotak(L / 2 + .16 + i * .32, 0, 0, .32, 4.2, .92 - (i + 1) * .155, 'granit')
-        for y in (-2.1, 2.1): R.balok((L / 2, y, 1.95), (L / 2 + 1.7, y, 1.0), .03, 'baja', 8); R.balok((L / 2 + 1.7, y, 0), (L / 2 + 1.7, y, 1.0), .03, 'baja', 8); R.balok((L / 2, y, 1), (L / 2, y, 1.95), .03, 'baja', 8)
+def kotaintan(): # Jembatan Kota Intan, jembatan jungkit kayu Belanda di Kali Besar: dua gerbang kayu di atas pilar putih, balok timbang, rantai, dan pagar kayu (foto detikcom, Antara, Alamy, dan Street View, hanya dilihat). x = memanjang
+    R = Rakit(); K = 'kayu_intan'; L = 15; zd = lambda x: .1 + .42 * (1 - (x / L) ** 2) # lantai sedikit melengkung
+    for s in (-1, 1): # pilar tembok putih dengan haluan bulat, dan pangkal di tepi kali
+        X = s * 5.2; P = lambda b, h: [(X + (.78 + b) * math.cos(t), (3.0 if math.sin(t) > 0 else -3.0) + (.78 + b) * 1.25 * math.sin(t), h) for t in [k / 24 * TAU + .001 for k in range(24)]]
+        R.loft([P(.2, -2.64), P(.16, -2.3), P(.02, -2.15), P(0, -1.5), P(0, -.8), P(0, 0)], 'kapur_air', False, False, True); R.loft([P(0, 0), P(0, .02)], 'kapur', True, False, True)
+        for e in (-1, 1): R.putar([(.8, 0), (.76, .12), (.55, .36), (.22, .52), (0, .56)], 'kapur', 20, X, e * 3.05)
+        for e in (-1, 1): # tiang kapur di pintu masuk
+            R.kotak(s * 14.7, e * 2.62, -.3, .62, .62, 1.55, 'kapur'); R.kotak(s * 14.7, e * 2.62, 1.25, .78, .78, .1, 'kapur'); R.loft([[(s * 14.7 + a * h, e * 2.62 + b * h, z) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for h, z in ((.33, 1.35), (.2, 1.52), (.05, 1.72))], 'kapur')
+        R.kotak(s * 13.6, 0, -4.4, 1.5, 5.6, 4.34, 'kapur')
+    N = 60; X = np.linspace(-L, L, N + 1) # papan lantai melintang, satu per satu dengan celah
+    for a, b in zip(X[:-1], X[1:]): j = rng.uniform(-.006, .006); g = .012; R.loft([[(a + g, -2.2 + j * 6, zd(a) + j - .07), (b - g, -2.2 + j * 6, zd(b) + j - .07), (b - g, 2.2 + j * 6, zd(b) + j - .07), (a + g, 2.2 + j * 6, zd(a) + j - .07)], [(a + g, -2.2 + j * 6, zd(a) + j), (b - g, -2.2 + j * 6, zd(b) + j), (b - g, 2.2 + j * 6, zd(b) + j), (a + g, 2.2 + j * 6, zd(a) + j)]], 'dek_intan', True, True)
+    S = np.linspace(-L, L, 13)
+    for y, w, h in ((-2.12, .2, .52), (-.75, .16, .4), (.75, .16, .4), (2.12, .2, .52)): R.loft([[(x, y - w / 2, zd(x) - .075 - h), (x, y + w / 2, zd(x) - .075 - h), (x, y + w / 2, zd(x) - .075), (x, y - w / 2, zd(x) - .075)] for x in S], K, True, True) # gelagar
+    for x in np.linspace(-12, 12, 9): R.kotak(x, 0, zd(x) - .5, .16, 4.5, .16, K)
+    T = [x for x in np.linspace(-14.2, 14.2, 19) if abs(abs(x) - 5.2) > .5] # pagar: tiang, dua batang, dan sokong miring ke luar
+    for e in (-1, 1):
+        y = e * 2.12
+        for x in T: R.kotak(x, y, zd(x) - .1, .13, .13, 1.12, K); R.kotak(x, e * 2.55, zd(x) - .3, .11, 1.0, .11, K); R.balok((x, e * 2.98, zd(x) - .22), (x, y + e * .05, zd(x) + .72), .05, K)
+        for z, r, t in ((1.0, .1, .075), (.52, .045, .06)):
+            for a, b in ((-14.7, -5.45), (-4.95, 4.95), (5.45, 14.7)): Q = np.linspace(a, b, 7); R.loft([[(x, y - r, zd(x) + z), (x, y + r, zd(x) + z), (x, y + r, zd(x) + z + t), (x, y - r, zd(x) + z + t)] for x in Q], K, True, True)
+    for s in (-1, 1): # gerbang: dua tiang berpelipit, lengkung, ambang, sokong, dan balok timbang
+        X = s * 5.2; z0 = zd(X); H = 5.15
+        for e in (-1, 1):
+            y = e * 1.86; R.loft([[(X + a * h, y + b * h, z) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for h, z in ((.34, z0 - .5), (.34, z0 + .5), (.3, z0 + .56), (.3, z0 + .62), (.25, z0 + .7), (.22, z0 + H - 1.0), (.26, z0 + H - .97), (.26, z0 + H - .88), (.31, z0 + H - .82), (.31, z0 + H - .7), (.24, z0 + H - .66), (.24, z0 + H))], K)
+            R.balok((X + s * .1, y, z0 + H - 1.1), (X + s * 3.3, e * 2.05, zd(X + s * 3.3) - .05), .11, K); R.balok((X - s * .1, y, z0 + H - 1.1), (X - s * 2.6, e * 2.05, zd(X - s * 2.6) + .02), .1, K); R.balok((X, y + e * .1, z0 + 2.6), (X, e * 3.1, z0 - .1), .07, K)
+            B = [(e * 1.64, z0 + H - 2.0)] + [(e * 1.64 * math.cos(t), z0 + H - 2.0 + 1.42 * math.sin(t)) for t in np.linspace(.12, math.pi / 2, 9)] + [(0, z0 + H - .2), (e * 1.64, z0 + H - .2)]; R.loft([[(X + d, y_, z_) for y_, z_ in B] for d in (-.09, .09)], K, True, True) # isian lengkung
+        R.kotak(X, 0, z0 + H - .2, .44, 4.5, .3, K); R.kotak(X, 0, z0 + H + .1, .56, 4.7, .07, K)
+        for e in (-1, 1):
+            y = e * 1.42; Z = z0 + H + .2; ujung = [(-s * 5.1, .11, .02), (-s * 2.6, .15, .02), (0, .2, 0), (s * 2.0, .19, 0), (s * 3.6, .17, 0)]
+            R.loft([[(X + dx, y - .12, Z - .02), (X + dx, y + .12, Z - .02), (X + dx, y + .12, Z + 2 * h), (X + dx, y - .12, Z + 2 * h)] for dx, h, _ in ujung], K, True, True); R.kotak(X, y, z0 + H + .16, .5, .36, .1, K)
+            R.balok((X, y, Z + 1.05), (X - s * 4.7, y, Z + .24), .016, 'besi_intan', 6); R.balok((X, y, Z + 1.05), (X + s * 3.3, y, Z + .36), .016, 'besi_intan', 6); R.balok((X, y, Z + .3), (X, y, Z + 1.1), .06, K)
+            A, C = np.array((X - s * 4.95, y, Z - .02)), np.array((X - s * 4.7, e * 2.0, zd(X - s * 4.7) + .1)); n = 34 # rantai: mata rantai bergantian arah
+            for k in range(n): p = A + (C - A) * (k + .5) / n; d = (C - A) / n * .74; u = np.array((0, .028, 0)) if k % 2 else np.array((.028, 0, 0)); [R.balok(tuple(p - d + u * g), tuple(p + d + u * g), .009, 'besi_intan', 4) for g in (-1, 1)]
+            C = np.array((X + s * 3.35, y, zd(X + s * 3.35) + .9)); A = np.array((X + s * 3.35, y, Z)); R.balok(tuple(A), tuple(C), .012, 'besi_intan', 5)
+        R.kotak(X - s * 5.0, 0, z0 + H + .2, .2, 3.3, .2, K); R.kotak(X - s * 2.6, 0, z0 + H + .24, .16, 2.9, .16, K); [R.balok((X - s * a, -1.42, z0 + H + .32), (X - s * b, 1.42, z0 + H + .32), .05, K) for a, b in ((2.6, 5.0), (5.0, 2.6))]
+        for k in range(8): R.kotak(X + s * (1.75 + k * .235), 0, z0 + H + .56, .2, 3.25, .09, K) # papan pemberat di sisi darat
+        R.kotak(X + s * 3.5, 0, z0 + H + .2, .24, 3.3, .3, K)
     return R
-R = dict(halte=lambda: halte(False), halteujung=lambda: halte(True), monas=monas, istiqlal=istiqlal, katedral=katedral, selamat=selamat, kuda=kuda, jam=jam, m66=m66, sepeda=sepeda)[NAMA]()
-for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-PJ = dict(monas=4, istiqlal=8, katedral=2.6).get(NAMA, 2.5); jadi = []; K = 3.0 # rusuk terpanjang supaya AO terekam; ukuran ubin tekstur (m)
-for (m, halus), (V, F) in R.b.items():
-    me = bpy.data.meshes.new(m); me.from_pydata(V, [], F); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
-    for _ in range(6):
-        E = [e for e in bm.edges if e.calc_length() > PJ and m in ('marmer', 'granit', 'batu', 'granit_gelap', 'atap_hijau')]
-        if not E: break
-        bmesh.ops.subdivide_edges(bm, edges=E, cuts=1, use_grid_fill=True)
-    bmesh.ops.triangulate(bm, faces=bm.faces[:]); uv = bm.loops.layers.uv.new('UVMap')
-    for f in bm.faces:
-        n = f.normal; a = max(range(3), key=lambda i: abs(n[i])); f.smooth = halus
-        for l in f.loops: c = l.vert.co; l[uv].uv = ((c.x, c.y) if a == 2 else (c.y, c.z) if a == 0 else (c.x, c.z)); l[uv].uv = l[uv].uv / K
-    bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(f'{NAMA}__{m}' + ('_h' if halus else ''), me); bpy.context.scene.collection.objects.link(o); me.color_attributes.new('Color', 'BYTE_COLOR', 'CORNER'); me.color_attributes.active_color = me.color_attributes['Color']; me.materials.append(bpy.data.materials.new('m')); jadi.append(o)
-bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, -.01)); alas = bpy.context.object
-sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 24; w = bpy.data.worlds.new('w'); sc.world = w; w.light_settings.distance = 9 if NAMA in ('monas', 'istiqlal') else 4; sc.render.bake.target = 'VERTEX_COLORS'
-for o in jadi:
-    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='AO', target='VERTEX_COLORS'); me = o.data; n = len(me.vertices) # titik yang terkubur di benda lain gelap total: ambil nilai tetangganya
-    lv = np.empty(len(me.loops), np.int64); me.loops.foreach_get('vertex_index', lv); C = np.empty(len(lv) * 4, np.float32); ca = me.color_attributes['Color'].data; ca.foreach_get('color', C); a = np.bincount(lv, C[::4], n) / np.maximum(1, np.bincount(lv, minlength=n)); E = np.empty(len(me.edges) * 2, np.int64); me.edges.foreach_get('vertices', E); E = E.reshape(-1, 2); ok = a > .1; mati = ~ok
-    if o.name.split('__')[1].startswith(('baja', 'besi', 'emas', 'kaca', 'lampu', 'layar')): a[:] = np.maximum(a, .85); mati[:] = True; ok[:] = True # batang tipis: ujungnya selalu terkubur di sambungan
-    for _ in range(12):
-        s = np.bincount(E[:, 0], a[E[:, 1]] * ok[E[:, 1]], n) + np.bincount(E[:, 1], a[E[:, 0]] * ok[E[:, 0]], n); k = np.bincount(E[:, 0], ok[E[:, 1]], n) + np.bincount(E[:, 1], ok[E[:, 0]], n); isi = ~ok & (k > 0); a[isi] = s[isi] / k[isi] * .92; ok |= isi
-    C = np.where(np.repeat(mati[lv], 4), np.repeat(a[lv], 4), C); C[3::4] = 1; ca.foreach_set('color', C)
-bpy.data.objects.remove(alas); bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in jadi]
-bpy.ops.export_scene.gltf(filepath=f'{OUT}/{NAMA}.glb', export_format='GLB', use_selection=True, export_materials='NONE', export_vertex_color='ACTIVE', export_all_vertex_colors=True, export_yup=True)
-P = np.concatenate([np.array([v.co for v in o.data.vertices]) for o in jadi]); print('MONUMEN', NAMA, 'segitiga', sum(len(o.data.polygons) for o in jadi), 'ukuran', P.min(0).round(1), P.max(0).round(1), flush=True)
+def gapurajaksa(): # gapura Jalan Jaksa: dua menara rangka putih berkepala merah di alas tembok, lengkung rangka setengah lingkaran, spanduk (Street View Mei 2025, hanya dilihat). Rentang 8 m di x, muka ke -y
+    R = Rakit(); W = 'besi_putih'; M = 'cat_merah'; h = .5
+    for s in (-1, 1):
+        X = s * 4.0; R.kotak(X, 0, 0, 1.36, 1.36, .12, 'granit'); R.kotak(X, 0, .12, 1.24, 1.24, 1.2, 'putih'); R.kotak(X, 0, 1.32, 1.3, 1.3, .07, 'granit')
+        K = [(X - h, -h), (X + h, -h), (X + h, h), (X - h, h)]
+        for x, y in K: R.balok((x, y, 1.39), (x, y, 3.95), .06, W, 8); R.balok((x, y, 3.95), (x, y, 5.7), .062, M, 8)
+        for (a, b), (c, d) in zip(K, K[1:] + K[:1]):
+            for z, m in ((1.75, W), (2.45, W), (3.95, M), (4.8, M), (5.68, M)): R.balok((a, b, z), (c, d, z), .038, m, 6)
+            for z0, z1, m in ((1.75, 2.45, W), (3.95, 4.8, M), (4.8, 5.68, M)): R.balok((a, b, z0), (c, d, z1), .028, m, 6); R.balok((c, d, z0), (a, b, z1), .028, m, 6)
+        R.balok((X, -h, 5.68), (X, h, 5.68), .03, M, 6); R.balok((X, 0, 5.68), (X, 0, 5.85), .03, W, 6); R.loft([[(X + r * math.cos(t), r * math.sin(t), z) for t in np.linspace(0, math.tau, 13)[:-1]] for r, z in ((.02, 5.83), (.13, 5.9), (.17, 6.02), (.13, 6.14), (.02, 6.2))], W, True)
+    n = 22; L = lambda r, y: [(r * math.cos(math.pi * i / n), y, 4.75 + (r - .45) * .74 * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    for y in (-.22, .22):
+        A, B = L(3.5, y), L(2.98, y); [R.balok(p, q, .048, W, 7) for T in (A, B) for p, q in zip(T, T[1:])]; [R.balok(A[i], B[i], .02, W, 5) for i in range(1, n)]; [R.balok(*((A[i], B[i + 1]) if i % 2 else (B[i], A[i + 1])), .02, W, 5) for i in range(n)]; R.balok((-3.6, y, 4.62), (3.6, y, 4.62), .05, W, 8)
+    A, B = L(3.5, -.22), L(3.5, .22); [R.balok(p, q, .02, W, 5) for p, q in list(zip(A, B))[1:-1]]; [R.balok((x, -.22, 4.62), (x, .22, 4.62), .025, W, 5) for x in (-3, -1.5, 0, 1.5, 3)]
+    R.kotak(0, -.3, 4.5, 5.0, .03, .72, 'putih'); R.kotak(-2.25, -.302, 4.5, .5, .034, .72, M); R.kotak(2.25, -.302, 4.5, .5, .034, .72, M)
+    for d, sx in ((-1, (1, 0, 0)), (1, (-1, 0, 0))): tulis(R, 'WILAYAH KELURAHAN KEBON SIRIH', (0, -.3 + d * .02, 4.6), sx, (0, d, 0), .2, .012, 'biru_gelap', lebar=3.7, fon='Arial Bold'); tulis(R, 'Selamat Datang', (0, -.3 + d * .02, 4.92), sx, (0, d, 0), .17, .012, M, lebar=2.0)
+    return R
+def passerbaroe(): # gapura Passer Baroe di Jalan Gereja Ayam: dua menara rangka pipa krem di alas merah, bubungan rangka, kaca segitiga, papan merah (Street View April 2025, hanya dilihat). Rentang 8 m di x, muka ke -y
+    R = Rakit(); B = 'besi_krem'; E = 6.6; P = 10.3
+    for s in (-1, 1):
+        X = s * 4.0; R.loft([[(X + a * h, b * h, z) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for h, z in ((.62, 0), (.62, .95), (.54, 1.02), (.54, 1.1))], 'cat_merah'); R.kotak(X, 0, 1.1, .8, .8, .08, 'granit')
+        for a in (-1, 1):
+            for b in (-1, 1):
+                x, y = X + a * .24, b * .24; R.balok((x, y, 1.1), (x, y, 5.3), .05, B, 8); T = [(x, y, 5.3)] + [(X + a * (.24 + 1.7 * (t ** 1.5)), y + b * .2 * t, 5.3 + 1.25 * t) for t in np.linspace(.2, 1, 6)]; [R.balok(p, q, .042, B, 6) for p, q in zip(T, T[1:])] # cabang melengkung seperti pohon
+        for k in range(6): z = 1.5 + k * .76; [R.balok((X + p[0] * .24, p[1] * .24, z), (X + q[0] * .24, q[1] * .24, z), .022, B, 4) for p, q in (((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1)))]
+        for b in (-1, 1): # sayap ke luar dan kaki kuda-kuda
+            y = b * .44; R.balok((X, y, E), (s * 6.5, y, E), .045, B, 8); R.balok((X, y, E), (0, y, E), .045, B, 8); R.balok((s * 6.5, y, E), (X + s * .5, y, E + .62), .04, B, 8); R.balok((X + s * .5, y, E + .62), (s * 2.35, y, E + 1.55), .045, B, 8); R.balok((s * 2.35, y, E + 1.55), (0, y, P), .05, B, 8); R.balok((s * 4.4, y, E), (s * 2.1, y, E + 1.05), .035, B, 8); R.balok((s * 2.1, y, E + 1.05), (0, y, P - .62), .035, B, 8)
+            for a, c in (((5.4, E), (4.5, E + .62)), ((4.0, E), (4.5, E + .62)), ((4.0, E), (3.4, E + 1.05)), ((3.2, E), (3.4, E + 1.05)), ((3.2, E), (2.35, E + 1.55)), ((2.1, E + 1.05), (2.35, E + 1.55)), ((1.4, E + 1.72), (1.55, E + 2.27)), ((1.4, E + 1.72), (.78, P - .75)), ((.7, P - 1.29), (.78, P - .75))): R.balok((s * a[0], y, a[1]), (s * c[0], y, c[1]), .026, B, 4)
+        for x, z in ((6.5, E), (4.5, E + .62), (2.35, E + 1.55), (4.0, E), (5.4, E)): R.balok((s * x, -.44, z), (s * x, .44, z), .03, B, 6)
+    [R.balok((0, -.44, z), (0, .44, z), .03, B, 6) for z in (P, P - .62)]; R.putar([(.1, P - .1), (.14, P + .1), (.05, P + .22), (.12, P + .4), (.12, P + .75), (.04, P + .9), (.03, P + 1.5), (0, P + 1.6)], 'besi_hitam', 12)
+    G = [(-2.15, E + .1), (2.15, E + .1), (0, E + 2.75)]; R.loft([[(x, y, z) for x, z in G] for y in (-.06, .06)], 'kaca_langit', True, True)
+    for p, q in zip(G, G[1:] + G[:1]): R.balok((p[0], 0, p[1]), (q[0], 0, q[1]), .075, 'putih')
+    for b in (-1, 1): # pohon palem dan pita BATAVIA di kedua muka
+        o, sx, n = (0, b * .06, 0), (-b, 0, 0), (0, b, 0)
+        for k in range(9): a = math.radians(18 + k * 18); r = .74 + .3 * math.sin(a); c, w = math.cos(a), math.sin(a); R.tempel([(c * .12, E + 1.0 + w * .12), (c * r * .6 - w * .1, E + 1.0 + w * r * .6 + c * .1), (c * r, E + 1.0 + w * r), (c * r * .6 + w * .1, E + 1.0 + w * r * .6 - c * .1)], o, sx, n, 0, .03, 'biru_gelap')
+        R.tempel([(-.07, E + .55), (.07, E + .55), (.05, E + 1.05), (-.05, E + 1.05)], o, sx, n, 0, .03, 'biru_gelap'); R.tempel([(-.95, E + .3), (.95, E + .3), (.95, E + .62), (-.95, E + .62)], o, sx, n, .03, .06, 'putih'); tulis(R, 'BATAVIA', (0, b * .12, E + .37), sx, n, .18, .02, 'biru_gelap')
+    R.kotak(0, 0, E - 1.05, 5.4, .3, .98, 'merah_papan'); R.kotak(0, 0, E - 1.09, 5.5, .36, .05, 'putih'); R.kotak(0, 0, E - .08, 5.5, .36, .05, 'putih'); R.kotak(0, 0, E - 1.42, .82, .26, .33, 'merah_papan')
+    for b in (-1, 1): tulis(R, 'PASSER BAROE', (0, b * .15, E - .84), (-b, 0, 0), (0, b, 0), .6, .05, 'putih', 4.9); tulis(R, '1820', (0, b * .13, E - 1.36), (-b, 0, 0), (0, b, 0), .2, .03, 'kuning')
+    return R
+
+R = dict(kotaintan=kotaintan, passerbaroe=passerbaroe, gapurajaksa=gapurajaksa, diponegoro=diponegoro, ikada=ikada, chairil=chairil, kartini=kartini, monas=monas, istiqlal=istiqlal, katedral=katedral, selamat=selamat, kuda=kuda, jam=jam, m66=m66, sepeda=sepeda)[NAMA]()
+ekspor(R, NAMA, OUT, dict(monas=4, istiqlal=8, katedral=2.6).get(NAMA, 2.5), 9 if NAMA in ('monas', 'istiqlal') else 4)

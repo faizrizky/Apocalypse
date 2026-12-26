@@ -4,6 +4,7 @@ import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import { Water } from 'three/addons/objects/Water.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SUN_DIR, SKY, BLAST, QUAKE, AIR_GLSL } from './atmosphere.js';
+import { LANGIT_AWAN } from './awan.js';
 import { SHOCK_SPEED, CHASM } from './drive.js';
 
 // sama dengan quakeOffset() di drive.js; hasil: (tinggi tambahan, seberapa dalam jurang 0..1)
@@ -82,10 +83,11 @@ export function makeSky() {
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5); }
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+1.),f.x), f.y); }
+      ${LANGIT_AWAN}
       float cloudF(vec2 p){ float a = 0., w = .5; p += .7 * vec2(n(p * 1.3 + 4.), n(p * 1.3 + 17.)); for (int i = 0; i < 5; i++) { a += w * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; w *= .5; } return a; }
       ${AIR_GLSL}
       void main(){
-        vec3 v = normalize(d); float y = max(v.y, 0.);
+        vec3 v = normalize(d); float y = max(v.y, 0.), tembus = 1.;
         vec3 c = mix(vec3(1.,.36,.12), vec3(.30,.07,.22), smoothstep(0.,.18,y));
         c = mix(c, vec3(.015,.012,.08), smoothstep(.15,.7,y));
         vec2 p = v.xz / (y + .12) * vec2(1.2, 3.);
@@ -99,12 +101,13 @@ export function makeSky() {
         c = mix(night, c, day);
         if (morning > 0.) {  // kota: langit Jakarta menurut jam (AIR_GLSL), awan cumulus lebar dan selubung tipis yang disinari matahari
           vec3 sk = jakartaAir(v, sunDir); float e = sunDir.y, az = dot(normalize(v.xz + 1e-5), normalize(sunDir.xz + 1e-5)) * .5 + .5, a4 = az * az * az * az, noon = smoothstep(.07, .5, e), low = smoothstep(-.09, .09, e), lit0 = smoothstep(-.3, -.08, e);
-          sk += vec3(.8, .9, 1.1) * star * .35 * (1. - lit0);
+          sk += vec3(.8, .9, 1.1) * star * .6 * (1. - lit0);
           vec2 q = v.xz / (y + .2) * .95 + vec2(time * .006, time * .002), dl = sunDir.xz * .16 + 1e-4; float f = cloudF(q), f2 = cloudF(q + dl), veil = cloudF(q * vec2(.35, .8) + 31.);
-          float cover = smoothstep(.46, .6, f) * smoothstep(.0, .1, y), thin = smoothstep(.42, .8, veil) * smoothstep(.02, .2, y), l = clamp(.6 + (f - f2) * 6., 0., 1.) * (1. - .5 * smoothstep(.58, .78, f));
-          vec3 hi = mix(mix(vec3(.45, .38, .4), vec3(1.15, .6, .27), a4), vec3(1.04, 1.02, .98), noon), dk = mix(vec3(.24, .225, .29), vec3(.5, .57, .67), noon);
-          hi = mix(mix(vec3(.11, .1, .15), vec3(.7, .2, .08), a4), hi, low); dk = mix(vec3(.05, .05, .085), dk, low); hi = mix(vec3(.12, .095, .09), hi, lit0); dk = mix(vec3(.05, .043, .046), dk, lit0);
-          sk = mix(sk, mix(sk, hi, .7), thin * .5); sk = mix(sk, mix(dk, hi, l) + hi * pow(s, 12.) * .35 * low, cover * .92);
+          float cover = smoothstep(.5, .66, f) * smoothstep(.0, .1, y), thin = smoothstep(.46, .85, veil) * smoothstep(.02, .2, y), l = clamp(.6 + (f - f2) * 6., 0., 1.) * (1. - .5 * smoothstep(.58, .78, f));
+          vec3 hi = mix(mix(vec3(.62, .42, .44), vec3(1.4, .66, .24), a4), vec3(1.16, 1.12, 1.06), noon), dk = mix(vec3(.23, .215, .33), vec3(.44, .54, .7), noon);
+          hi = mix(mix(vec3(.11, .1, .15), vec3(.7, .2, .08), a4), hi, low); dk = mix(vec3(.05, .05, .085), dk, low); hi = mix(vec3(.075, .07, .088), hi, lit0); dk = mix(vec3(.022, .026, .045), dk, lit0);
+          sk = mix(sk, mix(sk, hi, .7), thin * .32); sk = mix(sk, mix(dk, hi, l) + hi * pow(s, 12.) * .35 * low, (awanK.y > .5 ? 0. : cover) * .92);
+          if (awanK.y > .5) { vec4 a3 = awan3(v); sk = sk * a3.a + a3.rgb; tembus = mix(1., a3.a, morning); }
           c = mix(c, sk, morning);
         }
         if (doom > 0.) {  // langit kiamat: awan jelaga bergulung dengan celah merah menyala
@@ -132,7 +135,7 @@ export function makeSky() {
           c = mix(c, sky * (.9 + .5 * smoothstep(.5, .9, cl) * pow(s, 2.)), heaven);
         }
         float ang = s > 0. ? length(cross(v, sunDir)) : 2.;              // jarak sudut dari matahari
-        if (sunSize > .01) c += (1. - storm) * mix(vec3(1.,.8,.5), mix(vec3(1., .3, .08), vec3(1., .92, .76), smoothstep(.03, .4, sunDir.y)) * smoothstep(-.06, 0., sunDir.y), morning) * (1. - smoothstep(.037, .049, ang / sunSize * mix(1., 2.2, morning))) * mix(vec3(4.), vec3(1.6,.35,.1), doom);
+        if (sunSize > .01) c += tembus * (1. - storm) * mix(vec3(1.,.8,.5), mix(vec3(1., .3, .08), vec3(1., .92, .76), smoothstep(.03, .4, sunDir.y)) * smoothstep(-.06, 0., sunDir.y), morning) * (1. - smoothstep(.037, .049, ang / sunSize * mix(1., 2.2, morning))) * mix(vec3(4.), vec3(1.6,.35,.1), doom);
         c += vec3(.5,.07,.03) * ember * exp(-ang * 7.) * (.35 + n(v.xy * 14. + v.z * 9.)); // nebula sisa ledakan
         gl_FragColor = vec4(c, 1.);
       }`
@@ -432,18 +435,18 @@ export function makeRocks() {
 }
 
 // jejak ban: ring buffer berisi potongan pita yang menempel di pasir
-export function makeTracks(max = 3000) {
+export function makeTracks(max = 3000, tinggi = heightAt, color = 0x3a1a0c) {
   const pos = new Float32Array(max * 18);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x3a1a0c, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide }));
   mesh.frustumCulled = false;
   mesh.layers.set(1);
   let n = 0;
   const add = (a, b, width = 0.42) => {
     const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1;
     const sx = -dz / len * width / 2, sz = dx / len * width / 2;
-    const corner = (p, s) => [p.x + sx * s, heightAt(p.x + sx * s, p.z + sz * s) + 0.04, p.z + sz * s];
+    const corner = (p, s) => [p.x + sx * s, tinggi(p.x + sx * s, p.z + sz * s, p.y + .4) + 0.04, p.z + sz * s];
     pos.set([corner(a, -1), corner(a, 1), corner(b, 1), corner(a, -1), corner(b, 1), corner(b, -1)].flat(), (n++ % max) * 18);
     geo.attributes.position.needsUpdate = true;
   };

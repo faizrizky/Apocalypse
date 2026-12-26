@@ -5,8 +5,8 @@
 import { gambarBertahap, keTarget } from '../inti/panas.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { makeCloth } from './cloth.js';
-import { makeFlame, makeParticles, makeThruster } from '../inti/fx.js';
+import { makeCloth, tandaiKain } from './cloth.js';
+import { makeFlame, makeParticles, makePita, makeThruster } from '../inti/fx.js';
 import { SKY } from '../inti/atmosphere.js';
 import { clone as cloneModel } from 'three/addons/utils/SkeletonUtils.js';
 import { detectProfile } from './bones.js';
@@ -122,6 +122,8 @@ function retarget(src, names, rig) {
 // takeoff = 'hammer': cara terbang Thor (putar palu dulu), 'none': tidak bisa terbang, selain itu kuda-kuda roket ala Gipsy
 // moves (opsional): awal nama klip bawaan model untuk idle/walk/run, combo = urutan klip pukulan per klik,
 // skills = { <kind skill>: [{ clip, hold, fire, up }] } klip yang menggantikan badan selama skill itu (hold = detik ditahan saat mengisi, fire = detik pose menembak, up = varian bidikan ke atas)
+// tebal jejak uap 0..1 dari laju (m/dtk) dan laju belok (rad/dtk): mulai tampak saat turbo, atau saat berbelok dengan percepatan samping di atas 3 g
+export const tebalUap = (v, belok) => Math.min(1, smoothstep(v, 60, 170) * .55 + smoothstep(v * Math.abs(belok), 30, 120));
 export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust, onCue, boosters = true, takeoff = 'jet', moves = {}, size = 1, build = 1, gaitStyle, toe = 0, splay = 0, collide = null, ambientDust = () => true, onBytes }) {
   const S = GIPSY * size * build /* build: model disamakan menurut pinggul, padahal panjang kaki dan badannya berbeda; pengali ini menyamakan tinggi sebenarnya */, pace = Math.sqrt(size); // size: tinggi relatif Gipsy (manusia ±0,14 = 1,9 m); langkah tidak ikut mengecil sebanyak badan supaya tetap enak dikendalikan
   const gltf = await new GLTFLoader().loadAsync(url, e => onBytes?.('model', e)), model = normalise(gltf.scene);
@@ -223,7 +225,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   root.updateMatrixWorld(true); model.traverse(o => { if (o.isSkinnedMesh) o.skeleton.update(); });
   const floorGap = loco[0] ? new THREE.Box3().setFromObject(model, true).min.y / S : 0; // tinggi titik terendah badan dari tanah pada pose diam (sol sepatu setebal ini di bawah tulang kaki)
   // rangka Thor di filenya melayang: klip menutupinya, tapi pose prosedural (skill, kuda-kuda, bidikan) ikut melayang. Celahnya diukur di pose berdiri prosedural
-  const cloth = makeCloth(rig, root);
+  const cloth = makeCloth(rig, root); tandaiKain(model);
   const poseGap = mixer ? (rig.apply(STAND, lean), Math.max(0, new THREE.Box3().setFromObject(model, true).min.y / S)) : 0;
 
 
@@ -238,7 +240,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   const sparks = makeParticles({ max: 3200, color: 0xffa458, drag: 0.5, gravity: -5, fire: true });
   const smoke = makeParticles({ max: 2200, color: 0x6b5a4a, drag: 0.9, gravity: 1.6, grow: 6, swirl: 0.7 });
   scene.add(sparks.mesh, smoke.mesh);
-  const light = new THREE.PointLight(0xff9a40, 0, 220, 1);
+  const light = new THREE.PointLight(0xff9a40, 0, 220, 1); let flareK = 0;
   scene.add(light);
   const additive = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const fireball = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), additive(new THREE.Color(9, 5, 1.6)));
@@ -271,6 +273,8 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     const k = smoothstep(self.t, 0, 0.14) * (1 - smoothstep(self.t, 0.8, 1.2)), x = -16.5, z = 13, c = Math.cos(self.heading), s = Math.sin(self.heading); if (k <= 0) return null;
     SLAM_REACH.k = k; SLAM_REACH.R.set(x, 4.9 + (floorAt(self.x + (c * x + s * z) * S, self.z + (c * z - s * x) * S) - self.y) / S, z).multiplyScalar(rig.unit); return SLAM_REACH;
   };
+  // adegan boleh memegang sesuatu (setir, gagang pintu, helm): R dan L titik dunia, kR dan kL bobotnya (kota/naik.js)
+  const SCENE_REACH = { k: 0, kR: 0, kL: 0, R: new THREE.Vector3(), L: new THREE.Vector3(), pole: null }, sceneReach = r => { root.updateMatrixWorld(true); for (const s of ['R', 'L']) { lean.parent.worldToLocal(SCENE_REACH[s].copy(r[s])); SCENE_REACH['k' + s] = r['k' + s]; } SCENE_REACH.k = Math.max(r.kR, r.kL); SCENE_REACH.pole = r.pole; return SCENE_REACH; };
   const floorAt = (x, z) => Math.max(heightAt(x, z), waterAt(x, z));
   let dropK = 1, standK = 1, runK = 0, setK = 0;
   // pembauran dua tahap: mulai dan berhentinya sama-sama halus. approach() biasa langsung melaju penuh sejak frame pertama, terlihat sebagai sentakan
@@ -431,6 +435,9 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   const vapor = makeParticles({ max: 900, color: 0xe6eef6, drag: 2.2, grow: 3.5, gravity: 0.5, swirl: 0.6 });
   scene.add(vapor.mesh);
   let burstN = 0, shockLight = -9;
+  // jejak uap dari kedua tangan: udara lembap mengembun saat melesat, paling tebal saat berbelok tajam (reel DhZDkxzRTNp)
+  const jejak = makePita(), ujung = nozzles.filter(n => n.kind === 'hand').map(n => n.to); scene.add(jejak.mesh);
+  const jejakUap = time => { const k = self.mode === 'fly' && self.active ? tebalUap(Math.hypot(self.vx, self.vy, self.vz), yawRate) : 0; ujung.forEach((u, i) => jejak.tarik(i, u.getWorldPosition(P), k * .8, time)); jejak.update(time); };
   const boostRing = time => {
     const b = bursts[burstN++ % 2];
     V.set(self.vx, self.vy, self.vz).normalize();
@@ -725,7 +732,8 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       }
       if (!self.faced) self.heading += yawRate * dt * (ride?.turn ?? 1);
       const lim = LIMIT - (ride?.margin ?? 0); let nx = clamp(self.x + Math.sin(self.heading) * walkV * dt, -lim, lim), nz = clamp(self.z + Math.cos(self.heading) * walkV * dt, -lim, lim);
-      if (collide && !ride) { const p = { x: nx, z: nz }; if (collide(p, 5 * S)) { nx = p.x; nz = p.z; walkV *= 0.6; } } // gedung (peta kota) menahan karakter, menyusuri dindingnya
+      if (collide && !ride) { const p = { x: nx, z: nz }; if (collide(p, 5 * S)) { const maju = ((p.x - self.x) * Math.sin(self.heading) + (p.z - self.z) * Math.cos(self.heading)) / (walkV * dt || 1); nx = p.x; nz = p.z; walkV *= 0.6 + 0.4 * clamp(maju, 0, 1); } } // melambat hanya sebanyak langkah yang tertahan: menyusuri dinding atau lorong gerbang tetap lancar
+      // gedung (peta kota) menahan karakter, menyusuri dindingnya
       if (ride || waterAt(nx, nz) === -Infinity || waterAt(self.x, self.z) !== -Infinity) { self.x = nx; self.z = nz; } else walkV = 0; // tidak masuk danau
       self.y = approach(self.y, floorAt(self.x, self.z), 14, dt);
       self.vx = Math.sin(self.heading) * walkV; self.vz = Math.cos(self.heading) * walkV; self.vy = 0;
@@ -763,11 +771,11 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     } else if (self.mode === 'fly') {
       const fwd = (input.up ? 1 : 0) - (input.down ? 0.45 : 0), lift = (input.brake ? 1 : 0) - (input.descend ? 1 : 0), press = !!(input.boost && input.up), rush = self.rush /* laju super dash (superdash.js) */, turbo = !!rush || (press && windup >= WINDUP), charging = press && !turbo;
       if (!press) windup = 0;
-      const fk = FX.k > 1 ? 1.2 : 1, top = (turbo ? 175 : charging ? 20 : 42) * fk, climb = (turbo ? 46 : 22) * fk; // kota: langit lebih tinggi, jadi sedikit lebih cepat
+      const fk = FX.k > 1 ? 1.2 : 1, top = (turbo ? 175 : charging ? 20 : 42) * fk, climb = (turbo ? 46 : 22) * fk, tinggi = self.y - floorAt(self.x, self.z); // kota: langit lebih tinggi, jadi sedikit lebih cepat
       if (!self.faced) self.heading += yawRate * dt * (turbo ? 0.75 : 1);
       const s = Math.sin(self.heading), c = Math.cos(self.heading), ease = 1 - Math.exp(-(turbo ? 2.6 : charging ? 2.2 : 1.15) * dt);
-      self.vx += (s * fwd * top - self.vx) * ease; self.vz += (c * fwd * top - self.vz) * ease;
-      self.vy = approach(self.vy, lift * climb, 2, dt);
+      const gas = top * (input.gas ?? 1); self.vx += (s * fwd * gas - self.vx) * ease; self.vz += (c * fwd * gas - self.vz) * ease;
+      self.vy = approach(self.vy, lift < 0 ? -Math.min(climb, 8 * size + tinggi * 1.6) : lift * climb, lift < 0 ? 4 : 2, dt); // turun melambat dekat tanah supaya bisa berhenti di ketinggian rendah
       if (rush) { self.vx = rush.x; self.vy = rush.y; self.vz = rush.z; if (Math.hypot(rush.x, rush.z) > 1) self.heading += turnTo(Math.atan2(rush.x, rush.z) - self.heading) * (1 - Math.exp(-14 * dt)); }
       boostK = approach(boostK, turbo ? 1 : 0, rush ? 9 : turbo ? 3.4 : 2, dt);
       self.charge = approach(self.charge, charging ? 1 : 0, charging ? 8 : 16, dt);
@@ -805,7 +813,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       hands = feet = clamp(0.4 + v / top * 0.45 + Math.max(0, self.vy) / climb * 0.25 + 0.3 * boostK, 0.35, 1.3);
       hands *= 1 - 0.9 * self.aim;
       hands *= 1 - 0.75 * self.charge; feet *= 1 - 0.6 * self.charge; // api mengecil selama menahan tenaga
-      if (input.descend && self.y - floorAt(self.x, self.z) < 34) to('land');
+      if (input.descend && tinggi < 21 * size) to('land'); // 1,5 kali tinggi badan (3 m untuk manusia): di atas itu masih bisa terbang rendah
     } else if (self.mode === 'land') {
       const h = self.y - floorAt(self.x, self.z);
       const hero = gaitStyle === 'armor', near = hero ? smoothstep(h / Math.min(self.vy, -1), -0.42, -0.06) : 0; // Iron Man: jatuh cepat, sudah merunduk sebelum menyentuh tanah (superhero landing seperti di intro.js)
@@ -837,6 +845,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     } else if (self.mode !== 'rag') rig.offset.slerp(Q.identity(), 1 - Math.exp(-5 * dt));
     if (self.mode !== 'fly') { boostK = approach(boostK, 0, 3, dt); self.charge = approach(self.charge, 0, 8, dt); windup = 0; }
     self.boost = boostK; self.punch = approach(self.punch, 0, 3.2, dt);
+    jejakUap(time);
     if (boostK > 0.2) { // selama turbo: garis kecepatan melesat melewati badan, uap menarik di belakang
       V.set(self.vx, self.vy, self.vz); const sp = V.length() || 1; V.divideScalar(sp);
       for (let i = Math.floor(dt * 320 * boostK + Math.random()); i > 0; i--) { const a = Math.random() * 6.28, r = rnd(3, 16); A.set(Math.cos(a), Math.sin(a), 0).applyQuaternion(Q2.setFromUnitVectors(Z_AXIS, V)); sparks.emit(N.copy(self.focus).addScaledVector(A, r).addScaledVector(V, rnd(-6, 18)), B.copy(V).multiplyScalar(-rnd(120, 260)), rnd(0.25, 0.6), rnd(0.25, 0.6), 0.8, -1e3); }
@@ -870,7 +879,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     const s = Math.sin(self.heading), c = Math.cos(self.heading);
     dropK = self.ride || self.mode === 'scene' || self.mode === 'rag' ? 0 : approach(dropK, airborne() || rise > 0.05 ? 0 : 1, 16, dt); // memudar, supaya telapak tidak melompat saat lepas landas dan mendarat
     const drop = dropK < 0.01 ? null : (side, x, z) => dropK * clamp((floorAt(self.x + (c * x + s * z) * S, self.z + (c * z - s * x) * S) - self.y) / S, -9, 9); // telapak mengikuti kontur pasir
-    rig.apply(springs.x, lean, { drop, aim: self.aim > 0.001 ? { k: self.aim, dir: aimDir } : null, reach: slamReach() ?? holdReach(self.mode === 'stand' || self.mode === 'fly' ? self.skill?.reach : null, dt) });
+    rig.apply(springs.x, lean, { drop, aim: self.aim > 0.001 ? { k: self.aim, dir: aimDir } : null, reach: self.mode === 'scene' && self.act.reach ? sceneReach(self.act.reach) : slamReach() ?? holdReach(self.mode === 'stand' || self.mode === 'fly' ? self.skill?.reach : null, dt) });
     if (mixer) { // klip menimpa pose prosedural, dibaurkan masuk-keluar
       // skill dengan klip sendiri (kamehameha): klip ditahan di pose mengisi selama tombol ditahan, lalu lanjut ke pose menembak
       const sk = self.skill?.active, list = sk && special[sk.kind];
@@ -977,9 +986,9 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     if (muzzle > 0.05) light.position.copy(flashAt); else light.position.set(self.x, self.y + 4, self.z);
     light.color.set(self.flare.k > 1 ? self.flare.color ?? 0x9cc8ff : gaitStyle === 'armor' ? 0xffcf96 : 0xff9a40);
     light.distance = 220 * Math.max(size, 0.2);
-    light.intensity = size ** 1.5 * (1500 * self.power * (self.mode === 'brace' ? 0.35 : 1) + 1500 * muzzle + 5000 * Math.max(0, 1 - (time - boom) / 0.6) + 70000 * Math.max(0, 1 - (time - shockLight) / 0.35)) * (0.9 + Math.random() * 0.2);
+    light.intensity = size ** 1.5 * (1500 * self.power * (self.mode === 'brace' ? 0.35 : 1) + 1500 * muzzle + 5000 * Math.max(0, 1 - (time - boom) / 0.6) + 70000 * Math.max(0, 1 - (time - shockLight) / 0.35)) * (1 + 0.05 * noise(7, 0)); // nyala api berayun halus: diacak tiap frame membuat semua gedung di sekitarnya berkedip saat malam
 
-    if (self.flare.k > 1) { light.position.copy(self.flare.at); light.intensity = self.flare.k; }
+    flareK = self.flare.k > 1 ? approach(flareK, self.flare.k, 14, dt) : 0; if (self.flare.k > 1) { light.position.copy(self.flare.at); light.intensity = flareK; } // jurus mengacak terangnya tiap frame: dihaluskan di sini untuk semuanya
     else if (gaitStyle === 'armor' && light.intensity < 1.6 * (1 - SKY.day.value)) { light.intensity = 1.6 * (1 - SKY.day.value); light.color.set(0xc4d6ff); light.position.set(self.x - Math.sin(self.heading - 0.6) * 1.8, self.y + 3, self.z - Math.cos(self.heading - 0.6) * 1.8); } // malam: cahaya bulan tipis dari belakang atas, kalau tidak zirah logamnya jadi siluet hitam
 
     // ledakan lepas landas: bola api, cincin kejut, tiang debu
@@ -994,7 +1003,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       if (boosters && !thrustLoop) thrustLoop = onCue('thrust');
     } else if (thrustLoop) { thrustLoop.stop?.(1.2); thrustLoop = null; }
     // kamera menatap titik berat badan, sedikit tertinggal
-    if (self.ride) P.copy(self.ride.focus);
+    if (self.ride) P.copy(self.ride.focus); else if (self.mode === 'scene' && self.act.fokus) P.copy(self.act.fokus);
     else if (self.mode === 'stand') P.set(self.x, self.y + rise + 9.8 * size, self.z); // di tanah kamera tenang, tidak ikut naik-turun langkah atau kuda-kuda
     else { pelvisBone.getWorldPosition(P); chestBone.getWorldPosition(V); P.lerp(V, 0.5); }
     if (self.rush || self.focus.distanceToSquared(P) > 3600) self.focus.copy(P); /* super dash: kamera harus tepat di badan */ else self.focus.lerp(P, 1 - Math.exp(-(self.mode === 'rag' ? 7 : 13) * dt));
@@ -1021,6 +1030,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     const P = renderer.info.programs, hitung = setInterval(() => kabar?.(.6 * P.filter(p => p.isReady()).length / P.length), 250); await Promise.all(siap); clearInterval(hitung);
     // gambar sungguhan ke target 1x1: shader peta bayangan (mis. Zeus berangka) hanya terkompilasi saat benar-benar digambar
     for (const i of spares.length ? [2, 1] : [1]) { swap(i); await gambarBertahap(renderer, scene, camera, show, k => kabar?.(.6 + .4 * k)); }
+    lalu = performance.now(); for (const p of [...renderer.info.programs]) { p.getUniforms(); if (performance.now() - lalu > 40) { await frame(); lalu = performance.now(); } } // shader yang belum sempat digambar diperiksa sekarang: pemeriksaan pertama menahan gambar 30-110 ms
     await frame(); await frame(); // dua frame sungguhan: kompilasi shader bayangan dan unggah geometri terjadi sekarang, bukan saat dipakai
     if (self.mode === 'hidden') parts.forEach((p, i) => { p.visible = was[i]; });
   };

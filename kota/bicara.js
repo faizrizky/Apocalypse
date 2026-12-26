@@ -1,5 +1,5 @@
 // Suara orang Indonesia di jalan, saat darurat, dan pengumuman stasiun (scripts/suara-indonesia.py). Kalimat dipilih menurut siapa yang ada di dekat kamera; pengumuman disambung dari potongan: pembuka + nama stasiun + penutup.
-const BERKAS = { orang: 'kotaOrang', darurat: 'kotaDarurat', umumkan: 'kotaUmumkan' }, LUAR = { Gondangdia: 'Bogor', Palmerah: 'Rangkasbitung', Sudirman: 'Cikarang', 'BNI City': 'Cikarang', Duri: 'Tangerang', Senayan: 'Lebak Bulus', ASEAN: 'Lebak Bulus', 'Rasuna Said': 'Jatimulya', Kuningan: 'Jatimulya', Setiabudi: 'Jatimulya' }; // ujung jalur di luar peta
+const BERKAS = { orang: 'kotaOrang', darurat: 'kotaDarurat', umumkan: 'kotaUmumkan', polisi: 'kotaPolisi' }, LUAR = { Gondangdia: 'Bogor', Palmerah: 'Rangkasbitung', Sudirman: 'Cikarang', 'BNI City': 'Cikarang', Duri: 'Tangerang', Senayan: 'Lebak Bulus', ASEAN: 'Lebak Bulus', 'Rasuna Said': 'Jatimulya', Kuningan: 'Jatimulya', Setiabudi: 'Jatimulya' }; // ujung jalur di luar peta
 const acak = L => L[Math.floor(Math.random() * L.length)];
 // stasiun akhir menurut arah kereta
 export const tujuan = t => { const P = t.c.plat, p = t.dir > 0 ? P.at(-1) : P[0], n = p?.st?.name; return n && t.c.open[t.dir > 0 ? 1 : 0] ? LUAR[n] ?? n : n; };
@@ -7,7 +7,8 @@ export const tujuan = t => { const P = t.c.plat, p = t.dir > 0 ? P.at(-1) : P[0]
 export function makeBicara({ city, life, base = './assets/sfx/kota/' }) {
   let peta = null, minta = false, jeda = 4, peron = 0, cekToko = 0, dekatToko = [], sapaan = new Map(); const kelompok = {}, baru = [];
   const siapkan = audio => { minta = true; for (const n of Object.values(BERKAS)) audio.preload(n); fetch(base + 'suara-id.json').then(r => r.json()).then(d => { peta = d; for (const b in d) for (const k in d[b]) { const g = k.replace(/_\d+[FM]$/, ''); if (g !== k) (kelompok[g] ??= []).push([b, k, k.at(-1)]); } }).catch(e => console.warn('suara orang tidak dimuat:', e)); };
-  const ucap = (audio, b, k, o) => { const r = peta?.[b]?.[k]; if (!r || !audio.play(BERKAS[b], { ...o, offset: r[0], until: r[1] })) return 0; return (r[1] - r[0]) / (o.rate ?? 1); };
+  const TOA = 3.4; // rekaman pengumuman pelan (-23 LUFS), padahal pengeras suara stasiun paling keras di peron
+  const ucap = (audio, b, k, o) => { const r = peta?.[b]?.[k]; if (!r || !audio.play(BERKAS[b], { ...o, volume: (o.volume ?? 1) * (b === 'umumkan' ? TOA : 1), offset: r[0], until: r[1] })) return 0; return (r[1] - r[0]) / (o.rate ?? 1); };
   const sebut = (audio, g, o, jenis) => { let L = kelompok[g]; if (!L) return 0; if (jenis) L = L.filter(k => k[2] === jenis); const segar = L.filter(k => !baru.includes(k[1])); if (!segar.length) return 0; const [b, k] = acak(segar); baru.push(k); if (baru.length > 16) baru.shift(); return ucap(audio, b, k, o); };
   const rangkai = (audio, K, o) => { let t = o.delay ?? 0; for (const k of K) { const l = ucap(audio, 'umumkan', k, { ...o, delay: t }); if (l) t += l + .12; } return t; };
 
@@ -25,6 +26,7 @@ export function makeBicara({ city, life, base = './assets/sfx/kota/' }) {
   const jalan = (dt, audio, cam, low, calm, day, pan) => { if (!minta) siapkan(audio); if (!peta) return; jeda -= dt; const J = (x, z) => Math.hypot(x - cam.x, z - cam.z), KJ = life.kejadian;
     // kabar langsung: petugas SPBU, palang perlintasan
     for (const e of life.spbu?.kabar.splice(0) ?? []) { const d = J(e.x, e.z); if (d < 22 && calm > .5) sebut(audio, e.selesai ? 'selesai' : 'spbu', { volume: .9 * vol(d, 30) * low, pan: pan(e), wet: .06 }); }
+    for (const e of [...(life.tilang?.kabar.splice(0) ?? []), ...(life.pejabat?.kabar.splice(0) ?? [])]) { const d = J(e.x, e.z); if (d < 70) sebut(audio, e.g, { volume: 1.5 * vol(d, 90) * calm, pan: pan(e), wet: .12 }); }
     for (const o of life.rail?.cross ?? []) { if (o.closed && !o.sebut && J(o.x, o.z) < 45) ucap(audio, 'umumkan', 'palang', { volume: .34 * calm * vol(J(o.x, o.z), 60), delay: 2.5, wet: .3, pan: pan(o) }); o.sebut = o.closed; }
     if (jeda > 0) return; let ada = null; const coba = (g, x, z, R, b, jenis, V = .5) => { const d = J(x, z); if (d > R) return; const w = b * (1.2 - d / R) * (.4 + Math.random()); if (!ada || w > ada.w) ada = { w, g, x, z, d, R, jenis, V }; };
     for (const p of life.peds) { if (p.state === 2) coba('lari', p.x, p.z, 45, 9, p.sex === 'wanita' ? 'F' : 'M', .75); }
@@ -33,7 +35,7 @@ export function makeBicara({ city, life, base = './assets/sfx/kota/' }) {
     if (!ada && calm > .5) {
       for (const p of life.peds) if (!p.state) coba(Math.random() < .06 ? 'kagum' : 'obrol', p.x, p.z, 21, 1, p.sex === 'wanita' ? 'F' : 'M', .45);
       for (const v of life.traffic.veh) { if (v.state || J(v.x, v.z) > 22) continue; if (v.kosong) coba('ojol', v.x, v.z, 21, 1.8, null, .45); else if (v.cls === 'tj' && v.v < .3 && !v.wait) coba('halte', v.x, v.z, 18, 3, null, .4); }
-      if (jeda <= 0 && (life.kejadian?.polisi ?? []).length) for (const { o } of life.kejadian.polisi) if (o.visible) coba('polisi', o.position.x, o.position.z, 24, 2.4, null, .55);
+      if (jeda <= 0 && (life.kejadian?.polisi ?? []).length) for (const o of life.kejadian.polisi) if (o.x !== undefined) coba('polisi', o.x, o.z, 24, 2.4, null, .55);
       if (performance.now() > cekToko) { cekToko = performance.now() + 700; dekatToko = (life.toko?.list ?? []).filter(t => Math.abs(t.x - cam.x) < 24 && Math.abs(t.z - cam.z) < 24); }
       for (const t of dekatToko) { const buka = (sapaan.get(t) ?? 0) < performance.now(); if (t.j === 0 && buka) coba('mini', t.x, t.z, 12, 4, null, .4); else if (t.j === 5 && buka) coba('mal', t.x, t.z, 20, 4, null, .45); else if (t.j === 3 || t.j === 4) { if (day > .12) coba('jualan', t.x, t.z, 23, 1.3, null, .5); } else if (t.j === 8 || t.j === 2) coba('parkir', t.x, t.z, 18, .9, null, .45); if (ada && ada.x === t.x && ada.z === t.z) ada.t = t; } }
     if (!ada) { jeda = .8; return; } if (ada.t) sapaan.set(ada.t, performance.now() + 40000);

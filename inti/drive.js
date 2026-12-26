@@ -45,7 +45,8 @@ export function step(car, input, dt) {
 // resolusi adaptif: turunkan saat fps rendah, naikkan lagi saat longgar
 export function nextRatio(fps, ratio, max, min = 0.75) {
   if (fps < 40) return Math.max(min, ratio * 0.85);
-  if (fps > 57) return Math.min(max, ratio * 1.1);
+  if (fps < 54) return Math.max(min, ratio * 0.92); // 45-53 fps: sebagian frame terlewat, terasa patah-patah
+  if (fps > 57) return Math.max(ratio, Math.min(max, ratio * 1.1)); // lancar tidak pernah menurunkan, walau batas yang dipelajari lebih rendah
   return ratio;
 }
 

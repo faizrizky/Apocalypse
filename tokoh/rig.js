@@ -169,6 +169,8 @@ export function makeRig(model, names) {
   // miring dan serong kepala dibuang, tunduk dan dongaknya tetap: apa pun yang dilakukan badan (memutar untuk melempar, condong), wajah menghadap ke arah jurusnya
   let gaze = null; const hF = new THREE.Vector3(), hL = new THREE.Vector3(), hU = new THREE.Vector3(), hQ = new THREE.Quaternion(), hR = new THREE.Quaternion(), hW = new THREE.Quaternion(), hP = new THREE.Quaternion(), hM = new THREE.Matrix4(), hN = new THREE.Matrix4();
   const leveled = new Map(); // koreksi terakhir per pemanggil (root) dan ruas leher: diikuti bertahap, tidak melompat saat sasarannya melompat (ganti klip/jurus)
+  // putaran dari tulang kepala ke kerangka wajah (+z hidung, +y ubun-ubun): untuk benda yang dipakai di kepala (helm di kota/naik.js)
+  rig.wajah = () => { if (!gaze) return data.get(neck.at(-1)).w.clone().invert(); const z = gaze.fwd.clone().normalize(), x = gaze.left.clone().addScaledVector(z, -gaze.left.dot(z)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z)); };
   rig.level = (root, k = 1) => {
     if (!gaze || k < 0.001) return; root.getWorldQuaternion(hR);
     const last = leveled.get(root) ?? leveled.set(root, neck.map(() => new THREE.Quaternion())).get(root);

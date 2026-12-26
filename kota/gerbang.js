@@ -7,16 +7,18 @@ import { struktur } from './rusak.js';
 const HW = 1.5, ZT = 2.6, ZB = -4.2, Y0 = .48, YB = -3.48, ZE = -10.5, YP = -.72, KOTAK = { a0: -4.42, a1: 3.3, b: 1.6 }; // sama dengan scripts/blender-gerbang.py; KOTAK = bagian tanah yang dibuang, tepinya tertutup dinding granit
 
 // buang bagian tanah di dalam kotak: tiap segitiga dipotong empat sisi, potongan di luar dipertahankan dengan semua atributnya
-export function potongTanah(g, R) { // g dalam koordinat dunia; mengembalikan geometri baru, atau g sendiri kalau tidak kena
+export function potongTanah(g, R) { // g dalam koordinat dunia; mengembalikan geometri baru, atau g sendiri kalau tidak kena. q.k = ukuran kotak sendiri (underpass.js); beberapa kotak boleh kena segitiga yang sama
   const P = g.attributes.position, I = g.index, n = I ? I.count : P.count, names = Object.keys(g.attributes), baru = Object.fromEntries(names.map(k => [k, []])), idx = []; let nv = P.count, kena = 0;
   for (let t = 0; t < n; t += 3) {
-    const v = [0, 1, 2].map(k => I ? I.getX(t + k) : t + k); let sisa = null, r = null;
-    for (const q of R) { const y0 = P.getY(v[0]), y1 = P.getY(v[1]), y2 = P.getY(v[2]); if (Math.min(y0, y1, y2) > q.y + 1.6 || Math.max(y0, y1, y2) < q.y - 1.6) continue; /* segitiga jalan bisa panjang dan miring */ const L = v.map(i => { const x = P.getX(i) - q.x, z = P.getZ(i) - q.z; return [x * q.fx + z * q.fz, x * -q.fz + z * q.fx]; }), a = L.map(l => l[0]), b = L.map(l => l[1]); if (Math.min(...a) > KOTAK.a1 || Math.max(...a) < KOTAK.a0 || Math.min(...b) > KOTAK.b || Math.max(...b) < -KOTAK.b) continue; r = q; sisa = L.map((l, i) => [l[0], l[1], +(i === 0), +(i === 1), +(i === 2)]); break; }
-    if (!r) { idx.push(...v); continue; }
-    const tulis = K => { if (K.length < 3) return; const at = nv; for (const k of K) { for (const nm of names) { const A = g.attributes[nm]; for (let c = 0; c < A.itemSize; c++) baru[nm].push(A.array[v[0] * A.itemSize + c] * k[2] + A.array[v[1] * A.itemSize + c] * k[3] + A.array[v[2] * A.itemSize + c] * k[4]); } nv++; } for (let i = 1; i + 1 < K.length; i++) idx.push(at, at + i, at + i + 1); };
-    const luar = []; for (const f of [k => k[0] - KOTAK.a1, k => KOTAK.a0 - k[0], k => k[1] - KOTAK.b, k => -KOTAK.b - k[1]]) { // f > 0 = di luar sisi ini
-      const L = [], D = []; sisa.forEach((p, i) => { const q = sisa[(i + 1) % sisa.length], a = f(p), b = f(q); (a > 0 ? L : D).push(p); if (a > 0 !== b > 0) { const t = a / (a - b), m = p.map((x, k) => x + (q[k] - x) * t); L.push(m); D.push(m); } }); luar.push(L); sisa = D; if (sisa.length < 3) break; }
-    if (sisa.length < 3) { idx.push(...v); continue; } kena++; luar.forEach(tulis);
+    const v = [0, 1, 2].map(k => I ? I.getX(t + k) : t + k), V = v.map(i => [P.getX(i), P.getZ(i)]), y0 = P.getY(v[0]), y1 = P.getY(v[1]), y2 = P.getY(v[2]), lo = Math.min(y0, y1, y2), hi = Math.max(y0, y1, y2); let keping = [[[1, 0, 0], [0, 1, 0], [0, 0, 1]]], kini = false;
+    for (const q of R) { if (lo > q.y + 1.6 || hi < q.y - 1.6) continue; /* segitiga jalan bisa panjang dan miring */ const k_ = q.k ?? KOTAK, W = V.map(([x, z]) => { x -= q.x; z -= q.z; return [x * q.fx + z * q.fz, x * -q.fz + z * q.fx]; }), a = W.map(l => l[0]), b = W.map(l => l[1]); if (Math.min(...a) > k_.a1 || Math.max(...a) < k_.a0 || Math.min(...b) > k_.b || Math.max(...b) < -k_.b) continue;
+      const A = p => p[0] * a[0] + p[1] * a[1] + p[2] * a[2], B = p => p[0] * b[0] + p[1] * b[1] + p[2] * b[2], hasil = []; let ini = false;
+      for (const K0 of keping) { let sisa = K0; const luar = []; for (const f of [p => A(p) - k_.a1, p => k_.a0 - A(p), p => B(p) - k_.b, p => -k_.b - B(p)]) { // f > 0 = di luar sisi ini
+          const L = [], D = []; sisa.forEach((p, i) => { const r = sisa[(i + 1) % sisa.length], a = f(p), b = f(r); (a > 0 ? L : D).push(p); if (a > 0 !== b > 0) { const t = a / (a - b), m = p.map((x, k) => x + (r[k] - x) * t); L.push(m); D.push(m); } }); luar.push(L); sisa = D; if (sisa.length < 3) break; }
+        if (sisa.length < 3) hasil.push(K0); else { ini = true; hasil.push(...luar.filter(L => L.length > 2)); } }
+      if (ini) { kini = true; keping = hasil; } }
+    if (!kini) { idx.push(...v); continue; } kena++;
+    for (const K of keping) { const at = nv; for (const k of K) { for (const nm of names) { const A = g.attributes[nm]; for (let c = 0; c < A.itemSize; c++) baru[nm].push(A.array[v[0] * A.itemSize + c] * k[0] + A.array[v[1] * A.itemSize + c] * k[1] + A.array[v[2] * A.itemSize + c] * k[2]); } nv++; } for (let i = 1; i + 1 < K.length; i++) idx.push(at, at + i, at + i + 1); }
   }
   if (!kena) return g; const h = new THREE.BufferGeometry(); for (const nm of names) { const A = g.attributes[nm], a = new A.array.constructor(A.array.length + baru[nm].length); a.set(A.array); a.set(baru[nm], A.array.length); h.setAttribute(nm, new THREE.BufferAttribute(a, A.itemSize, A.normalized)); }
   h.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1)); h.boundingSphere = g.boundingSphere?.clone() ?? null; h.boundingBox = g.boundingBox?.clone() ?? null; return h;

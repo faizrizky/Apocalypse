@@ -37,6 +37,8 @@ const sambung = (m, nama, ubah) => { const dulu = m.onBeforeCompile, k0 = Object
 // benda berdiri (InstancedMesh, kaki di titik asalnya): rebah kalau terhempas. turun = tinggi titik asal di atas tanah
 export const robohkan = (m, turun = 0) => sambung(m, 'roboh' + turun, sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + RUSAK_GLSL + TUMBANG).replace('#include <project_vertex>', WT(turun) + 'wT.xyz = tumbang(wT.xyz, oT);' + LANJUT).replace('#include <worldpos_vertex>', BAYANG); });
 // jala gabungan (pagar, kabel): bagian yang terhempas amblas sedalam `jatuh` meter
+// kawat: garis selalu setebal satu piksel, jadi makin jauh makin tembus pandang sesuai tebal aslinya (dari udara tidak menjadi pita hitam)
+export const kawat = m => { m.transparent = true; m.depthWrite = false; return sambung(m, 'kawat', sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= min(1., 22. * gl_FragCoord.w);'); }); };
 export const amblaskan = (m, jatuh, ambang = .22) => sambung(m, 'amblas' + jatuh + ambang, sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + RUSAK_GLSL).replace('#include <project_vertex>', WT(0) + `wT.y -= smoothstep(${ambang.toFixed(2)}, ${(ambang + .28).toFixed(2)}, rusakAt(wT.xz).b) * ${jatuh.toFixed(1)};` + LANJUT).replace('#include <worldpos_vertex>', BAYANG); });
 // cat dan stiker di tanah: berlubang di atas kawah
 export const lubangi = m => sambung(m, 'lubang', sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRs;').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -80,6 +82,7 @@ export const rusak = {
   tambah: (x, z, { r = 0, d = 0, retak = r * 2.2, tumbang = 0, gelap = 1, laju = 500, putar = 0, x2 = x, z2 = z } = {}) => {
     const e = { x, z, x2, z2, r, d: Math.min(d, MAKS), retak, tumbang, gelap, laju, putar, umur: .05 }; list.push(e); aktif.add(e); versi++;
     if (list.length > 700) { const i = list.findIndex(q => q.r < 8 && q.tumbang < 20 && !aktif.has(q)); list.splice(Math.max(0, i), 1); } return e; },
+  hempasAt: (x, z) => { if (!ada) return 0; for (const { n, sel, a, u } of [D, J]) { const i = Math.floor((x - u.value.x) / sel), j = Math.floor((z - u.value.y) / sel); if (i >= 0 && j >= 0 && i < n && j < n) return a[(j * n + i) * 4 + 2] / 255; } return 0; },
   depthAt: (x, z) => { if (!ada) return 0; const { n, sel, a, u } = D, p = (x - u.value.x) / sel - .5, q = (z - u.value.y) / sel - .5, i = Math.floor(p), j = Math.floor(q); if (i < 1 || j < 1 || i > n - 3 || j > n - 3) return 0; const f = p - i, g = q - j, o = (j * n + i) * 4, w = n * 4, v = ((a[o] * (1 - f) + a[o + 4] * f) * (1 - g) + (a[o + w] * (1 - f) + a[o + w + 4] * f) * g) / 255; return v * v * MAKS; },
   hempas: (x, z) => { if (!ada) return 0; for (const { n, sel, a, u } of [D, J]) { const i = Math.floor((x - u.value.x) / sel), j = Math.floor((z - u.value.y) / sel); if (i > 0 && j > 0 && i < n - 1 && j < n - 1) return a[(j * n + i) * 4 + 2] / 255; } return 0; },
   putus: (x, z) => ada && rusak.hempas((Math.floor(x / 7) + .5) * 7, (Math.floor(z / 7) + .5) * 7) > PUTUS, // blok beton di titik ini sudah jatuh
