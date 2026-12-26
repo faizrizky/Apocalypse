@@ -22,9 +22,9 @@ export const susunTitik = (poi, kereta, terkenal = [], pusat) => { const T = [];
 export const susunAlamat = (alamat, titik) => { const ada = new Map(); for (const t of titik) { const k = normal(t.n).replace(/^(stasiun|halte) /, ''); (ada.get(k) ?? ada.set(k, []).get(k)).push(t); } const L = [];
   for (const [n, j, x, z, k, al, lain] of alamat.A) { const q = ada.get(normal(n).replace(/^(stasiun|halte) /, '')); if (q?.some(t => Math.hypot(t.x - x, t.z - z) < 150)) continue; const [kunci, w, h, sub] = JENIS[j], kel = alamat.kel[k] ?? ''; L.push({ j: kunci, n, x, z, w, h, sub: j === 13 ? kel || sub : [al || sub, kel].filter(Boolean).join(', '), kata: lain, r: 0 }); }
   return L; };
-// semua kata harus ada (di nama, alamat, kelurahan, atau nama lain); nama yang cocok paling depan muncul dulu, lalu yang terdekat
+// semua kata harus ada (di nama, alamat, kelurahan, atau nama lain); nama yang cocok paling depan muncul dulu, lalu kalimat yang utuh (RS kelas A), lalu yang terdekat
 export const cariTempat = (T, teks, x, z, maks = 60) => { const q = normal(teks), kata = q.split(' ').filter(Boolean); if (!kata.length) return []; const L = [];
-  for (const t of T) { const n = t.nn ??= normal(t.n), s = t.ss ??= ' ' + n + ' ' + normal(`${t.sub} ${t.kata ?? ''}`); if (!kata.every(k => s.includes(k))) continue; const depan = kata.every(k => (' ' + n).includes(' ' + k)); L.push([(n === q ? 0 : n.startsWith(q) ? 1 : depan ? 2 : kata.every(k => n.includes(k)) ? 3 : 4) * 1e6 + Math.hypot(t.x - x, t.z - z), t]); }
+  for (const t of T) { const n = t.nn ??= normal(t.n), s = t.ss ??= ' ' + n + ' ' + normal(`${t.sub} ${t.kata ?? ''}`); if (!kata.every(k => s.includes(k))) continue; const depan = kata.every(k => (' ' + n).includes(' ' + k)); L.push([(n === q ? 0 : n.startsWith(q) ? 1 : depan ? 2 : (s + ' ').includes(` ${q} `) ? 3 : kata.every(k => n.includes(k)) ? 4 : 5) * 1e6 + Math.hypot(t.x - x, t.z - z), t]); }
   return L.sort((a, b) => a[0] - b[0]).slice(0, maks).map(a => a[1]); };
 export const jenisTempat = (T, j, x, z, maks = 60) => T.filter(t => t.j === j).map(t => [Math.hypot(t.x - x, t.z - z), t]).sort((a, b) => a[0] - b[0]).slice(0, maks).map(a => a[1]);
 export const tulisDaftar = (ul, L, ket, klik) => { ul.textContent = ''; const el = (n, t, p) => { const e = document.createElement(n); e.textContent = t; p.append(e); return e; };

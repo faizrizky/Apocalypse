@@ -1,0 +1,5 @@
+// pencocokan sekolah resmi dengan nama di peta (scripts/sekolah-resmi.mjs)
+import assert from 'node:assert/strict'; import { banding, pecah, rapi } from '../scripts/sekolah-resmi.mjs'; const b = (a, c, d = true) => banding(pecah(a), pecah(c), d);
+assert.equal(b('SDN BENDUNGAN HILIR 03', 'SD Negeri 01, 02, dan 03 Bendungan Hilir'), 2); assert.equal(b('SD Negeri Petojo Utara 01 Pagi', 'SD Negeri Petojo Selatan 01'), 0); assert.equal(b('SDN Cideng 07', 'SD Negeri Cideng 04, 09, 10, 13 Pagi'), 0);
+assert.equal(b('SMAN 4 JAKARTA', 'SMAN 15, SMKN 04 Muhammadiyah'), 0); assert.equal(b('SMP Negeri 40 Jakarta', 'SMPN 40', false), 2); assert.equal(b('SMAS MUHAMMADIYAH 13 JAKARTA', 'SMA Muhamadiyah 13'), 2); assert.equal(b('SMP BHINNEKA TUNGGAL IKA', 'SD Bhinneka Tunggal Ika'), 1); assert.equal(b('SMP Muhammadiyah 6', 'SMP Muhammadiyah 13'), 0);
+assert.equal(rapi('SDN BENDUNGAN HILIR 09 PG'), 'SDN Bendungan Hilir 09 Pagi'); assert.equal(rapi('SMAS IKKT'), 'SMAS IKKT'); console.log('sekolah OK');

@@ -29,8 +29,8 @@ export function kumpulkan(elemen, jalur) {
   return { tepi: tepi.filter(a => !brt.some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < 12)), brt };
 }
 
-// letak yang dibetulkan dari citra satelit dan Street View (hanya dilihat): Pecenongan = dua peron pendek di kedua tepi kali; CSW 2 di median bawah menara barat
-const LETAK = { Pecenongan: [[1794.8, -1874.3, .205, 5.7, 23.4], [1793.4, -1852, .205, 5.7, 13.6]], 'CSW 2': [[-1559.5, 6116.4, 3.1416, 5.6, 26]] };
+// letak yang dibetulkan dari citra satelit dan Street View (hanya dilihat): Pecenongan = dua peron pendek di kedua tepi kali; CSW 2 di median bawah menara barat; Taman Sari di antara busway dan kali, bukan di tengah kali
+const LETAK = { Pecenongan: [[1794.8, -1874.3, .205, 5.7, 23.4], [1793.4, -1852, .205, 5.7, 13.6]], 'CSW 2': [[-1559.5, 6116.4, 3.1416, 5.6, 26]], 'Taman Sari': [[527.2, -3899.5, 1.335, 5.6, 41]] };
 // halte BRT yang belum punya denah digeser ke celah terlebar di antara aspal; celah di bawah 3,2 m berarti halte sementara di tepi jalan
 export function letakkan(h, denah, aspal) {
   const pindah = []; h.brt = h.brt.filter(b => { const [x, z, nama, , R, tingkat, sudut] = b; b[7] = 0; if (tingkat || denah.some(q => x > q[0] - 18 && x < q[1] + 18 && z > q[2] - 18 && z < q[3] + 18)) return true;

@@ -27,7 +27,7 @@ V = {
   'j5': dict(f='ev_j5', L=4.38, a=-90, cat='S_cat', roda=[(1 - 3.49 / 4.38, .356), (1 - .87 / 4.38, .356)], depan=[], belakang=[], lampu=([.70, .95, 2.05], [.68, 1.0, -2.1])),
   'atto1': dict(f='ev_atto1', L=3.925, a=-90, cat='S_cat', roda=[(1 - 3.23 / 3.925, .302), (1 - .73 / 3.925, .302)], depan=[], belakang=[], lampu=([.62, .80, 1.75], [.65, .98, -1.85])),
   'airev': dict(f='ev_airev', L=2.974, a=-90, cat='S_cat', roda=[(1 - 2.48 / 2.974, .262), (1 - .47 / 2.974, .262)], depan=[], belakang=[], lampu=([.60, .72, 1.42], [.61, .73, -1.46])),
-  'ioniq5': dict(f='ev_ioniq5', px=2048, nl=(8000, 4000, 1500), L=4.635, a=-90, cat='S_cat', roda=[(1 - 3.845 / 4.635, .378), (1 - .845 / 4.635, .378)], depan='^lampu', belakang='^merah', lampu=([.70, .785, 2.15], [.64, .89, -2.25])),
+  'ioniq5': dict(f='ev_ioniq5', px=4096, ss=2, nl=(8000, 4000, 1500), L=4.635, a=-90, cat='S_cat', roda=[(1 - 3.845 / 4.635, .378), (1 - .845 / 4.635, .378)], depan='^lampu', belakang='^merah', lampu=([.70, .785, 2.15], [.64, .89, -2.25])),
   'garuda': dict(f='ev_garuda', L=5.05, a=-90, cat='S_cat', roda=[(1 - 4.05 / 5.05, .405), (1 - .92 / 5.05, .405)], depan=[], belakang=[], lampu=([.77, .93, 2.45], [.79, 1.02, -2.45])),
   'alphard': dict(f='ev_alphard', L=4.975, a=-90, cat='S_cat', roda=[(1 - 3.95 / 4.975, .345), (1 - .95 / 4.975, .345)], depan=[], belakang=[], lampu=([.76, .87, 2.3], [.68, 1.08, -2.38])),
   # pengawal (blender-iring.py): motor besar, dan kuda yang tanpa roda
@@ -208,7 +208,7 @@ def go(name):
     m = bpy.data.materials.new('low'); m.use_nodes = True; lm.materials.append(m); nd = m.node_tree.nodes.new('ShaderNodeTexImage'); m.node_tree.nodes.active = nd; hi.select_set(True)
     def bake(typ, samples, ray, sel=True, **kw):
         im = bpy.data.images.new('b', PX, PX, alpha=True, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; nd.image = im; sc.cycles.samples = samples; hi.select_set(sel)
-        bpy.ops.object.bake(type=typ, use_selected_to_active=sel, cage_extrusion=ray * .5, max_ray_distance=ray, margin=6, margin_type='EXTEND', use_clear=True, **kw); a = np.empty(PX * PX * 4, np.float32); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(PX, PX, 4)
+        bpy.ops.object.bake(type=typ, use_selected_to_active=sel, cage_extrusion=ray * .5, max_ray_distance=ray, margin=6 * c.get('ss', 1), margin_type='EXTEND', use_clear=True, **kw); a = np.empty(PX * PX * 4, np.float32); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(PX, PX, 4)
     R1 = .03 if motor else .06 if L < 8 else .1; rgb = bake('EMIT', 8, R1)[..., :3]
     ao = bake('AO', 40, R1)[..., 0]; nrm = bake('NORMAL', 4, R1, normal_space='TANGENT')[..., :3] * 2 - 1; pos = bake('POSITION', 1, .01, False)[..., :3]; ons = bake('NORMAL', 1, .01, False, normal_space='OBJECT')[..., :3] * 2 - 1
     for mt, (g, p, dp, bl) in zip(me.materials, info):
@@ -252,8 +252,9 @@ def go(name):
     ao = np.clip(ao, 0, 1); ao = (ao * 2 + np.roll(ao, 1, 0) + np.roll(ao, -1, 0) + np.roll(ao, 1, 1) + np.roll(ao, -1, 1)) / 6
     # AO menggelapkan celah
     srgb *= np.clip(.32 + .68 * np.clip(ao, 0, 1) ** .75, 0, 1)[..., None]
-    np.savez_compressed(f'{OUT}/{name}_peta.npz', pos=pos.astype(np.float16), ons=ons.astype(np.float16), code=code.astype(np.float16))
-    def save(a, fn): im = bpy.data.images.new('s', PX, PX, alpha=True); im.alpha_mode = 'CHANNEL_PACKED'; im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.clip(a, 0, 1).astype(np.float32).reshape(-1)); im.filepath_raw = fn; im.file_format = 'PNG'; im.save(); bpy.data.images.remove(im)
+    ss_ = c.get('ss', 1); kecil = lambda a: a.reshape(PX // ss_, ss_, PX // ss_, ss_, -1).mean((1, 3)) # dipanggang lebih besar lalu dirata-rata: tepi warna tidak bertangga
+    np.savez_compressed(f'{OUT}/{name}_peta.npz', pos=pos[::ss_, ::ss_].astype(np.float16), ons=ons[::ss_, ::ss_].astype(np.float16), code=kecil(code)[..., 0].astype(np.float16))
+    def save(a, fn): a = kecil(a); im = bpy.data.images.new('s', PX // ss_, PX // ss_, alpha=True); im.alpha_mode = 'CHANNEL_PACKED'; im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.clip(a, 0, 1).astype(np.float32).reshape(-1)); im.filepath_raw = fn; im.file_format = 'PNG'; im.save(); bpy.data.images.remove(im)
     save(np.dstack([srgb, code]), f'{OUT}/{name}.png'); nx = np.clip(nrm[..., :2], -.75, .75); save(np.dstack([nx * .5 + .5, hd.astype(np.float32), 1 - tl.astype(np.float32)]), f'{OUT}/{name}_n.png')
     mean = lambda w: [round(float(v), 3) for v in (x[w].mean(), z[w].mean(), -y[w].mean())] if w.any() else None
     # LOD dan ekspor; roda kanan = roda kiri diputar 180 derajat

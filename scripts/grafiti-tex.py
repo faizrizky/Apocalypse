@@ -1,6 +1,7 @@
 # Atlas grafiti untuk kota/grafiti.js: 8 karya besar (1024 x 512, 2 kolom x 4 baris) dan 8 coretan cepat (512 x 256, 4 kolom x 2 baris). Semua digambar sendiri.
 # pakai: python3 scripts/grafiti-tex.py assets/city/tex/grafiti.webp
 import sys, math, random
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 F = '/System/Library/Fonts/'; HITAM = (F + 'Avenir Next.ttc', 8); Q = 2
 def font(f, u): return ImageFont.truetype(f[0], u, index=f[1])
@@ -28,30 +29,6 @@ def leleh(A, m, warna, R, n): # lelehan cat dari tepi bawah bentuk
     isi(A, L, warna)
 def aus(A, R, kuat): # cat yang gugur dan pudar
     w, h = A.size; N = Image.effect_noise((w // 10, h // 10), 90).resize((w, h), Image.BICUBIC).filter(ImageFilter.GaussianBlur(1.2)); g = N.point(lambda v: 255 if v > 128 - 118 + kuat * 3 else max(0, 255 - (128 - 118 + kuat * 3 - v) * 9)); A.putalpha(ImageChops.multiply(A.getchannel('A'), g)); return A
-def karya(teks, warna, luar, blok, awan, benih, miring=.12, f=HITAM):
-    w, h = 1024 * Q, 512 * Q; R = random.Random(benih); M = Image.new('L', (w, h)); huruf = []; n = len(teks); uk = 330 * Q
-    lebar = [font(f, uk).getlength(c) for c in teks]; total = sum(lebar) * .84; k = min(1, w * .78 / total); uk = round(uk * k); x = (w - sum(lebar) * k * .84) / 2 - lebar[0] * k * .08
-    for i, c in enumerate(teks): # tiap huruf diputar, digeser, dan saling menindih
-        L = Image.new('L', (uk * 2, uk * 2)); ImageDraw.Draw(L).text((uk, uk), c, font=font(f, round(uk * R.uniform(.98, 1.16))), fill=255, anchor='mm'); L = L.transform(L.size, Image.AFFINE, (1, miring, -miring * uk, 0, 1 / R.uniform(1.08, 1.3), uk * .12), Image.BICUBIC).rotate(R.uniform(-11, 11), Image.BICUBIC); L = bulat(L, 9 * Q)
-        y = h / 2 + math.sin(i / max(1, n - 1) * math.pi) * -.05 * h + R.uniform(-.03, .03) * h; O = Image.new('L', (w, h)); O.paste(L, (round(x + lebar[i] * k * .5 - uk), round(y - uk))); huruf.append(O); M = ImageChops.lighter(M, O); x += lebar[i] * k * .84
-    A = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-    a = Image.new('L', (w, h)); d = ImageDraw.Draw(a) # awan warna di belakang
-    for _ in range(26): X, Y, r = R.uniform(.24, .76) * w, h * .54 + R.uniform(-.2, .2) * h, R.uniform(.09, .19) * h; d.ellipse((X - r * 1.5, Y - r, X + r * 1.5, Y + r), fill=255)
-    a = bulat(a, 10 * Q); isi(A, a, awan); B = Image.new('L', (w, h)); d = ImageDraw.Draw(B)
-    for _ in range(22): X, Y, r = R.uniform(.08, .92) * w, h * .54 + R.uniform(-.32, .32) * h, R.uniform(5, 24) * Q; d.ellipse((X - r, Y - r, X + r, Y + r), outline=255, width=round(2.5 * Q))
-    isi(A, B, awan); semprot(A, a, awan, R, 3200, 34 * Q)
-    T = gemuk(M, 13 * Q); S = T
-    for i in range(1, 15): S = ImageChops.lighter(S, geser(T, round(-i * 2.1 * Q), round(i * 2.1 * Q))) # tebal huruf
-    isi(A, gemuk(S, 7 * Q), luar); isi(A, S, blok); isi(A, T, '#0d0d10')
-    G = gradasi((w, h), [rgb(c) for c in warna]); d = ImageDraw.Draw(G)
-    for _ in range(46): X, Y, r = R.uniform(0, w), R.uniform(.45, .85) * h, R.uniform(4, 26) * Q; d.ellipse((X - r, Y - r, X + r, Y + r), fill=(*rgb(warna[-1]), 255), outline=(*rgb(warna[0]), 255), width=Q)
-    for i, O in enumerate(huruf): # huruf kiri di atas huruf kanannya
-        O2 = huruf[-1 - i]; isi(A, gemuk(O2, 9 * Q), '#0d0d10'); A.paste(G, (0, 0), O2); kilau = ImageChops.subtract(O2, geser(O2, 7 * Q, 9 * Q)); kilau = ImageChops.multiply(kilau, Image.linear_gradient('L').rotate(180).resize((w, h)).point(lambda v: 255 if v > 120 else 0)); isi(A, kilau.filter(ImageFilter.GaussianBlur(.8 * Q)), '#ffffff')
-        gelap = ImageChops.subtract(O2, geser(O2, -10 * Q, -12 * Q)); isi(A, gelap.point(lambda v: int(v * .3)), '#000000')
-    leleh(A, T, '#0d0d10', R, 7); leleh(A, a, awan, R, 9); d = ImageDraw.Draw(A)
-    for _ in range(5): # kilap bintang
-        X, Y, r = R.uniform(.12, .88) * w, R.uniform(.2, .5) * h, R.uniform(14, 30) * Q; d.polygon([(X + math.cos(k * math.pi / 4) * (r if k % 2 == 0 else r * .16), Y + math.sin(k * math.pi / 4) * (r if k % 2 == 0 else r * .16)) for k in range(8)], fill='#ffffff')
-    return aus(A, R, 2)
 def awanMega(d, x, y, s, W, balik=1): # megamendung: lapisan lengkung bertingkat
     for i, c in enumerate(W):
         k = 1 - i * .15; P = []
@@ -98,20 +75,61 @@ def muralKali():
         ex = X + k * u * .68; d.ellipse((ex - 12 * Q * s, Y - u * .28 - 4 * Q, ex + 12 * Q * s, Y - u * .28 + 20 * Q * s), fill='#ffffff', outline='#0d0d10', width=3 * Q); d.ellipse((ex - 4 * Q * s, Y - u * .22, ex + 6 * Q * s, Y - u * .22 + 10 * Q * s), fill='#0d0d10')
     for _ in range(60): x, y, r = R.uniform(0, w), R.uniform(.08, .7) * h, R.uniform(3, 11) * Q; d.ellipse((x - r, y - r, x + r, y + r), outline='#dff8f4', width=2 * Q)
     tulisMural(A, 'JAGA CILIWUNG', w * .5, h * .17, 84 * Q, '#ffffff', '#0a3d7a'); A.putalpha(bingkaiMural(R, w, h)); return aus(A, R, 4)
+# ---- gaya jalanan Jakarta (Street View Kebon Jeruk II, Sukarjo Wiryopranoto, KS Tubun, Jembatan Tiga; hanya dilihat): huruf gelembung satu warna yang tidak rata dengan garis tepi goyang, dan coretan tangan tipis
+def derau(w, h, sel, R): g = np.random.default_rng(R.randint(0, 1 << 30)).random((max(2, h // sel + 2), max(2, w // sel + 2))); return np.asarray(Image.fromarray((g * 255).astype('uint8')).resize((w, h), Image.BICUBIC), 'f') / 255
+def goyang(M, R, kuat, sel): # garis tangan tidak pernah lurus: titik digeser derau halus
+    w, h = M.size; a = np.asarray(M); X, Y = np.meshgrid(np.arange(w), np.arange(h)); dx, dy = ((derau(w, h, sel, R) - .5) * 2 * kuat for _ in 'xy'); return Image.fromarray(a[np.clip(Y + dy, 0, h - 1).astype(int), np.clip(X + dx, 0, w - 1).astype(int)])
+def lapis(A, m, warna, k=1): L = Image.new('RGBA', A.size, warna); L.putalpha(Image.fromarray(np.clip(np.asarray(m, 'f') * 255 * k, 0, 255).astype('uint8'))); A.alpha_composite(L) # bukan isi(): cat setengah tembus tidak boleh menghitam
+def pudar(A, R, bawah, warna=.82): # matahari dan hujan: alfa turun tidak merata, bopeng tembok, warna mengusam
+    w, h = A.size; a = np.asarray(A, 'f').copy(); n = derau(w, h, 150 * Q, R) * .6 + derau(w, h, 34 * Q, R) * .4; bopeng = np.clip((derau(w, h, 5 * Q, R) + derau(w, h, 16 * Q, R) * .7 - .4) * 9, 0, 1); a[..., 3] *= (bawah + (1 - bawah) * np.clip(n * 1.5 - .1, 0, 1)) * bopeng
+    abu = a[..., :3].mean(-1, keepdims=True); a[..., :3] = abu + (a[..., :3] - abu) * warna; return Image.fromarray(a.clip(0, 255).astype('uint8'))
+def lempar(teks, cat, garis, benih, kosong=0):
+    w, h = 1024 * Q, 512 * Q; R = random.Random(benih); A = Image.new('RGBA', (w, h), (0, 0, 0, 0)); n = len(teks); lb = w * .84 / n; G = np.zeros((h, w), 'f'); C = np.zeros((h, w), 'f')
+    for i in reversed(range(n)): # huruf kiri menutupi garis huruf kanannya
+        L = Image.new('L', (w, h)); f = font(HITAM, round(h * .74)); l = f.getlength(teks[i]); t = Image.new('L', (h, h)); ImageDraw.Draw(t).text((h / 2, h / 2), teks[i], font=f, fill=255, anchor='mm'); sx = lb * R.uniform(1.12, 1.3) / l
+        t = t.resize((round(h * sx), round(h * R.uniform(1.0, 1.22))), Image.BICUBIC).rotate(R.uniform(-13, 13), Image.BICUBIC, expand=True); L.paste(t, (round(w * .08 + lb * (i + .5) - t.width / 2), round(h * R.uniform(.47, .54) - t.height / 2)))
+        L = goyang(gemuk(bulat(L, 15 * Q), 15 * Q), R, 15 * Q, 90 * Q); b = np.asarray(L.filter(ImageFilter.GaussianBlur(7 * Q)), 'f') / 255; dalam = np.clip((b - .5) * 12 + .5, 0, 1); tb = .15 + .22 * derau(w, h, 60 * Q, R)
+        G = G * (1 - dalam); C = np.maximum(C, dalam); G = np.maximum(G, np.clip((tb - np.abs(b - .47)) * 9, 0, 1))
+        if R.random() < .7: # sapuan pendek di dalam huruf
+            d = Image.new('L', (w, h)); X, Y = w * .08 + lb * (i + R.uniform(.25, .6)), h * R.uniform(.28, .45); ImageDraw.Draw(d).line([(X, Y), (X + R.uniform(-8, 20) * Q, Y + R.uniform(30, 80) * Q)], fill=255, width=6 * Q); G = np.maximum(G, np.asarray(d.filter(ImageFilter.GaussianBlur(2 * Q)), 'f') / 255 * dalam * .8)
+    if kosong < 1: # cat isi disapu cepat: bergaris miring, sering meleset dari tepinya
+        X, Y = np.meshgrid(np.arange(w), np.arange(h)); u = (X * .9 + Y * .44 + derau(w, h, 200 * Q, R) * 60 * Q) / (15 * Q); s = np.interp(u, np.arange(400), np.random.default_rng(benih).random(400)); m = np.asarray(goyang(Image.fromarray((C * 255).astype('uint8')), R, 13 * Q, 46 * Q).filter(ImageFilter.GaussianBlur(4 * Q)), 'f') / 255; lapis(A, m * np.clip(s * 1.5 + .45 - kosong, .1, .95), cat)
+    M = Image.fromarray((G * 255).astype('uint8')); semprot(A, M, garis, R, 1600, 13 * Q); lapis(A, G * (.8 + .2 * derau(w, h, 30 * Q, R)), garis); leleh(A, M, garis, R, 4); return pudar(A, R, .5)
+# huruf coretan: garis pena dalam kotak 1 x 1, y ke bawah
+PENA = {'A': [[(0, 1.05), (.45, 0), (.85, 1.05)], [(.1, .65), (.95, .55)]], 'B': [[(.12, -.05), (.1, 1), (.12, .05), (.7, .2), (.18, .48), (.85, .75), (.05, 1.02)]], 'E': [[(.85, 0), (.2, .08), (.15, .45), (.7, .42), (.18, .5), (.1, .95), (.9, .9)]], 'H': [[(.12, -.05), (.08, 1.05)], [(.05, .55), (.85, .42)], [(.85, -.1), (.75, 1.1)]],
+        'K': [[(.15, -.08), (.1, 1.08)], [(.9, -.05), (.12, .55), (.95, 1.1)]], 'N': [[(.02, 1.08), (.14, 0), (.72, 1), (.92, -.18)]], 'O': [[(.6, .02), (.08, .3), (.15, .9), (.7, .95), (.85, .4), (.45, -.02), (.3, .1)]], 'R': [[(.05, 1.08), (.14, 0), (.8, .18), (.2, .52), (1.0, 1.15)]], 'P': [[(.05, 1.1), (.14, 0), (.85, .16), (.8, .42), (.12, .55)]], 'S': [[(.95, .02), (.35, 0), (.12, .32), (.8, .6), (.6, 1.02), (-.05, .92)]],
+        'T': [[(-.08, .1), (1.05, -.05)], [(.52, 0), (.4, 1.12)]], 'U': [[(.1, 0), (.08, .8), (.45, 1.02), (.8, .7), (.88, -.05)]], 'Z': [[(0, .08), (.95, 0), (.02, .98), (1.08, .88)]], '3': [[(.1, .02), (.8, .1), (.35, .42), (.85, .75), (.05, 1.05)]], '2': [[(.05, .2), (.6, -.02), (.75, .4), (.02, 1), (1, .92)]], '7': [[(0, .05), (.9, 0), (.3, 1.1)]], '*': [[(.5, .1), (.5, .7)], [(.2, .25), (.8, .55)], [(.8, .22), (.2, .58)]]}
+def halus(P, n=14): # Catmull-Rom
+    P = [P[0], *P, P[-1]]; o = []
+    for a, b, c, d in zip(P, P[1:], P[2:], P[3:]): o += [tuple(.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3) for k in (0, 1)) for t in (i / n for i in range(n))]
+    return o + [P[-1]]
+def tulisan(d, teks, x, y, u, R, tebal, miring): # satu tarikan per huruf, lebar cat berubah menurut laju tangan
+    lj = u * R.uniform(.62, .8)
+    for c in teks:
+        if c == ' ': x += lj * .5; continue
+        b, dy = R.uniform(.85, 1.25), R.uniform(-.08, .08) * u
+        for G in PENA[c]:
+            P = halus([(x + (px + R.uniform(-.05, .05)) * lj * .95 + (1 - py) * miring * u, y + dy + (py + R.uniform(-.05, .05)) * u * b) for px, py in G]); f = R.uniform(0, 6)
+            for i, (a, q) in enumerate(zip(P, P[1:])): d.line((*a, *q), fill=255, width=max(2, round(tebal * (.75 + .35 * math.sin(f + i * .16))))); r = tebal * .36; d.ellipse((q[0] - r, q[1] - r, q[0] + r, q[1] + r), fill=255)
+        x += lj * R.uniform(.92, 1.12)
+    return x
+def cat(A, M, warna, R, lelehan): M = goyang(M, R, 4 * Q, 40 * Q).filter(ImageFilter.GaussianBlur(1.6 * Q)); semprot(A, M, warna, R, 1100, 9 * Q); lapis(A, np.asarray(M, 'f') / 255, warna); leleh(A, M, warna, R, lelehan)
 def coretan(i):
-    w, h = 512 * Q, 256 * Q; R = random.Random(40 + i); A = Image.new('RGBA', (w, h), (0, 0, 0, 0)); M = Image.new('L', (w, h)); d = ImageDraw.Draw(M); warna = ['#121216', '#c3271f', '#1d3f9e', '#e9e7df', '#1b7a43', '#121216', '#d9d6cc', '#a01a68'][i]; T = ['Rozz', 'KIDZ 77', 'Nekat', 'HALU', 'gaspol', 'Boy Kali', 'SAVE BUMI', 'Ndoro'][i]
-    f = [(F + 'Supplemental/Brush Script.ttf', 0), (F + 'Supplemental/Chalkduster.ttf', 0), (F + 'Supplemental/SignPainter.ttc', 0), HITAM, (F + 'Supplemental/Brush Script.ttf', 0), (F + 'Supplemental/Bradley Hand Bold.ttf', 0), (F + 'Supplemental/Phosphate.ttc', 0), (F + 'Supplemental/SignPainter.ttc', 0)][i]; u = 190 * Q
-    while font(f, u).getlength(T) > w * .84: u -= 4
-    d.text((w / 2, h * .5), T, font=font(f, u), fill=255, anchor='mm', stroke_width=(2 if i not in (3, 6) else 0) * Q, stroke_fill=255); M = M.rotate(R.uniform(-7, 9), Image.BICUBIC); M = bulat(M, 2.4 * Q); d = ImageDraw.Draw(M)
-    if i in (0, 2, 4, 7): P = [(w * (.12 + t / 24 * .76), h * (.8 + math.sin(t / 24 * 5 + i) * .035 - t / 24 * .06)) for t in range(25)]; d.line(P, fill=255, width=7 * Q, joint='curve')
-    if i in (0, 5): X, Y = w * .5, h * .15; d.line([(X - 34 * Q, Y + 16 * Q), (X - 30 * Q, Y - 16 * Q), (X - 12 * Q, Y + 4 * Q), (X, Y - 24 * Q), (X + 12 * Q, Y + 4 * Q), (X + 30 * Q, Y - 16 * Q), (X + 34 * Q, Y + 16 * Q)], fill=255, width=6 * Q, joint='curve') # mahkota
-    if i in (3, 6): isi(A, gemuk(M, 11 * Q), '#121216')
-    semprot(A, gemuk(M, 3 * Q), warna, R, 1500, 13 * Q); isi(A, M.filter(ImageFilter.GaussianBlur(1.3 * Q)), warna); leleh(A, M, warna, R, 5); return aus(A, R, 6)
+    w, h = 512 * Q, 256 * Q; R = random.Random(90 + i); A = Image.new('RGBA', (w, h), (0, 0, 0, 0)); M = Image.new('L', (w, h)); d = ImageDraw.Draw(M); T = ['SRP', 'BEK*', '3223 HBA', 'OKTZ', 'NSK 77', 'REZT', 'TUBE', 'KOZ'][i]; u = min(h * .56, w * .8 / len(T) / .74)
+    x1 = tulisan(d, T, w * .08, h * .5 - u * .55, u, R, R.uniform(8, 13) * Q, R.uniform(.05, .3)); y = h * .5 + u * .62
+    if i in (0, 3, 6): d.line(halus([(w * .1, y), (x1 * .6, y - 6 * Q), (x1 + 20 * Q, y - 22 * Q), (x1 * .5, y + 16 * Q)]), fill=255, width=6 * Q)
+    if i in (1, 5): X = x1 + 14 * Q; d.line(halus([(w * .12, y + 6 * Q), (X, y - 4 * Q)]), fill=255, width=7 * Q); d.line([(X - 26 * Q, y - 24 * Q), (X, y - 4 * Q), (X - 22 * Q, y + 18 * Q)], fill=255, width=7 * Q)
+    cat(A, M, ['#1f3f93', '#16161a', '#16161a', '#16161a', '#8f2a20', '#16161a', '#27408c', '#d5d6d3'][i], R, 3); return pudar(A, R, .62)
+def tumpuk(): # tembok yang sudah berkali-kali dicoret: banyak tangan, banyak warna, yang lama sudah pudar
+    w, h = 1024 * Q, 512 * Q; R = random.Random(7); A = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    for j, (T, warna) in enumerate([('BEN', '#8b8d8c'), ('KZ 3', '#5d6f9e'), ('TRS', '#9a4a40'), ('OKS', '#24489c'), ('NUZ', '#1a1a1e'), ('RAT 7', '#1a1a1e'), ('SB', '#1f3f93'), ('HEK*', '#1a1a1e'), ('Z2', '#a3271e'), ('TOK', '#1a1a1e')]):
+        M = Image.new('L', (w, h)); u = h * R.uniform(.2, .44); tulisan(ImageDraw.Draw(M), T, w * R.uniform(.02, .9 - .19 * len(T)), h * R.uniform(.04, .92) - u * .5 if j else h * .3, u, R, R.uniform(6, 12) * Q, R.uniform(0, .3)); B = Image.new('RGBA', (w, h), (0, 0, 0, 0)); cat(B, M, warna, R, 2); A.alpha_composite(pudar(B, R, .3 + j * .06))
+    return A
+K = [lambda: lempar('SRPK', '#dcdeda', '#15151a', 1), lambda: lempar('TUZ', '#86aed0', '#1c2f66', 2, .55), lambda: lempar('OKEB', '#b7bcc0', '#101014', 3, .1), lambda: lempar('NSKR', '#ffffff', '#141418', 4, 1), lambda: pudar(muralMonas(), random.Random(14), .62, .74), lambda: pudar(muralOndel(), random.Random(15), .62, .74), lambda: pudar(muralKali(), random.Random(16), .62, .74), tumpuk]
 def karyaKe(i): return K[i]().resize((1024, 512), Image.LANCZOS) if i < 8 else coretan(i - 8).resize((512, 256), Image.LANCZOS)
-K = [lambda: karya('JAKARTA', ['#ffe14a', '#ff7a2f', '#ff2e7e'], '#ffffff', '#5b1a8f', '#39c5e8', 1), lambda: karya('SANTUY', ['#c7f6ff', '#2fa8ff', '#1a3fd0'], '#ffffff', '#0b1a4a', '#ff8ac2', 2), lambda: karya('GASPOL', ['#f2ff6a', '#5fdc3a', '#0a8f4c'], '#101014', '#f4f4f0', '#ffb02e', 3), lambda: karya('NEKAT', ['#ffffff', '#c9ced6', '#7c838f'], '#e8262a', '#101014', '#2a2d34', 9), muralMonas, muralOndel, muralKali, lambda: karya('BETAWI', ['#ffd3ec', '#ff5fb0', '#8d2be0'], '#fff36b', '#1a0b3d', '#38e0b0', 12)]
 if __name__ == '__main__':
     from multiprocessing import get_context
     A = Image.new('RGBA', (2048, 2560), (0, 0, 0, 0))
     with get_context('fork').Pool(6) as P:
         for i, g in enumerate(P.imap(karyaKe, range(16))): A.paste(g, (i % 2 * 1024, i // 2 * 512) if i < 8 else ((i - 8) % 4 * 512, 2048 + (i - 8) // 4 * 256))
-    A.save(sys.argv[1], quality=70, alpha_quality=70, method=5)
+    A.save(sys.argv[1], quality=55, alpha_quality=60, method=6)

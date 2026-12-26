@@ -3,14 +3,16 @@ import * as THREE from 'three';
 import { amblaskan } from './rusak.js';
 
 const acak = (a, b = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
-const MURAL = [4, 5, 6], KARYA = [0, 1, 2, 3, 7]; // petak 0-7: karya 2:1 besar; 8-15: coretan cepat
-// tempat: [{ ax, az, bx, bz, nx, nz, y0, y1, benih, R?, jenis }] -> [{ x, y, z, yaw, w, h, petak, R }]; y0 = tanah di depan dinding, y1 = puncak dinding
+const MURAL = [4, 5, 6], KARYA = [0, 1, 2, 3, 7]; // petak 0-3: huruf gelembung, 4-6: mural, 7: coretan bertumpuk; 8-15: coretan cepat
+// peluang menurut tempat: [dindingnya dicoret, mural penuh, karya besar]; di Street View rumah jarang kena, kolong dan pagar proyek sering
+const PELUANG = { rumah: [.34, .03, .4], tembok: [.45, .03, .35], underpass: [1, .45, .55] };
+// tempat: [{ ax, az, bx, bz, nx, nz, y0, y1, benih, R?, jenis = 'rumah' }] -> [{ x, y, z, yaw, w, h, petak, R }]; y0 = tanah di depan dinding, y1 = puncak dinding
 export function susunGrafiti(tempat) {
-  const out = []; for (const d of tempat) { const len = Math.hypot(d.bx - d.ax, d.bz - d.az), H = d.y1 - d.y0, q = k => acak(d.benih, k), yaw = Math.atan2(d.nx, d.nz); if (H < 1.1 || len < 1.2) continue;
+  const out = []; for (const d of tempat) { const len = Math.hypot(d.bx - d.ax, d.bz - d.az), H = d.y1 - d.y0, q = k => acak(d.benih, k), yaw = Math.atan2(d.nx, d.nz), [kena, penuh, karya] = PELUANG[d.jenis ?? 'rumah']; if (H < 1.1 || len < 1.2 || !d.R && q(9) > kena) continue;
     const taruh = (f, w, petak, bawah) => out.push({ x: d.ax + (d.bx - d.ax) * f + d.nx * .02, z: d.az + (d.bz - d.az) * f + d.nz * .02, y: d.y0 + bawah + w / 4, yaw, w, h: w / 2, petak, R: d.R });
     if (d.R) { if (H > 3.2) taruh(.5, Math.min(d.R * 2, 2.2), 8 + Math.floor(q(1) * 8), .7 + q(2) * .5); continue; } // pilar: coretan melingkar
-    const maks = Math.min(len - .5, (H - .5) * 2, 12); if (maks >= 7.4 && q(3) < .45) { taruh(.5, maks, MURAL[Math.floor(q(4) * 3)], .25); continue; } // satu dinding penuh
-    let u = .3; for (let k = 5; u < len - 1.5; k += 4) { const besar = q(k) < .55, w = Math.min(besar ? 3 + q(k + 1) * 3.2 : 1.4 + q(k + 1) * 1.6, (H - .35) * 2, len - u - .2); if (w < 1.1) break; taruh((u + w / 2) / len, w, besar ? KARYA[Math.floor(q(k + 2) * 5)] : 8 + Math.floor(q(k + 2) * 8), besar ? .2 : Math.min(H - w / 2 - .05, .5 + q(k + 3) * .9)); u += w + .3 + q(k + 3) * (d.jenis === 'underpass' ? 9 : 3.5); } }
+    const maks = Math.min(len - .5, (H - .5) * 2, 12); if (maks >= 7.4 && q(3) < penuh) { taruh(.5, maks, MURAL[Math.floor(q(4) * 3)], .25); continue; } // satu dinding penuh
+    let u = .3 + (d.jenis === 'underpass' ? 0 : q(10) * Math.max(0, Math.min(len - 3, len * .6))); /* bergerombol, tidak rata sepanjang dinding */ for (let k = 11; u < len - 1.5; k += 4) { const besar = q(k) < karya, w = Math.min(besar ? 3 + q(k + 1) * 3.2 : 1.4 + q(k + 1) * 1.6, (H - .35) * 2, len - u - .2); if (w < 1.1) break; taruh((u + w / 2) / len, w, besar ? KARYA[Math.floor(q(k + 2) * 5)] : 8 + Math.floor(q(k + 2) * 8), besar ? .2 : Math.min(H - w / 2 - .05, .5 + q(k + 3) * .9)); u += w + .3 + q(k + 3) * (d.jenis === 'underpass' ? 9 : 3.5); } }
   return out; }
 
 export const muatGrafiti = async dasar => { const [mural, tex] = await Promise.all([fetch(dasar + 'grafiti.json').then(r => r.ok ? r.json() : Promise.reject(new Error('grafiti.json ' + r.status))), new THREE.TextureLoader().loadAsync(dasar + 'tex/grafiti.webp')]); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; return { mural, tex }; };

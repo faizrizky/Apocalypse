@@ -71,7 +71,7 @@ export function makeLife(city, scene, models, uDay, mobile, trainModels, peopleM
 
   // ---- kendaraan, lampu lalu lintas, papan jalan ----
   const place = (mesh, slot, x, y, z, yaw, pitch, roll, k) => { e.set(pitch, yaw, roll, 'YXZ'); q.setFromEuler(e); pos.set(x, y, z); sc.setScalar(k); m4.compose(pos, q, sc); mesh.setMatrixAt(slot, m4); };
-  const TF = makeTraffic({ net, ground, K, sig: city.net.sig, group, models, people: peopleModels, uDay, mobile, jam: macet.jam, padat: macet.padat }), veh = TF.veh, kill = TF.kill;
+  const TF = makeTraffic({ net, halte: city.halte && { brt: city.halte.brt, tepi: city.halte.rambu }, ground, K, sig: city.net.sig, group, models, people: peopleModels, uDay, mobile, jam: macet.jam, padat: macet.padat }), veh = TF.veh, kill = TF.kill;
   const signals = makeSignals({ heads: TF.heads, panah: TF.panah, lamp: TF.lamp, K, ground, group }), signs = makeSigns({ RK, street: city.net.street, K, wx, wz, ground, group, blocked: (x, z) => city.buildingAt(x, z) >= 0 });
 
   // ---- pejalan kaki ----
@@ -79,8 +79,8 @@ export function makeLife(city, scene, models, uDay, mobile, trainModels, peopleM
   let badan = null; const PJ = makeWalk({ net, TF, K, ground, city, badan: () => badan }), spawnPed = (cx, cz, seed) => PJ.spawn(cx, cz, seed, peopleCol.length, peds, (x, z) => segar > 0 || !terlihat(x, ground(x, z), z, 88)), stepPed = PJ.step, antre = () => PJ.antre(peds);
 
   // ---- kereta (kereta.js); perlintasan yang menutup dianggap lampu merah oleh kendaraan ----
-  const KR = trainModels ? makeTrains({ rail: city.net.rail, models: trainModels, material: TF.material, group, ground }) : null;
-  if (KR) for (const o of KR.cross) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const id of grid.get(gk(o.x + a * 14, o.z + b * 14)) ?? []) { const r = roads[id], l = TF.stops.get(id) ?? TF.stops.set(id, []).get(id); if (r.up || l.some(s => s.j.gate === o)) continue; for (let k = 0; k + 3 < r.p.length; k += 2) { const ex = r.p[k + 2] - r.p[k], ez = r.p[k + 3] - r.p[k + 1], L2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((o.x - r.p[k]) * ex + (o.z - r.p[k + 1]) * ez) / L2)); if (Math.hypot(r.p[k] + ex * t - o.x, r.p[k + 1] + ez * t - o.z) < 9) { l.push({ s: r.cum[k / 2] + Math.sqrt(L2) * t, j: { gate: o }, ph: 0 }); break; } } }
+  const KR = trainModels ? makeTrains({ rail: city.net.rail, models: trainModels, material: TF.material, group, ground, jam24: () => macet.jam24 }) : null;
+  if (KR) for (const o of KR.cross) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const id of grid.get(gk(o.x + a * 14, o.z + b * 14)) ?? []) { const r = roads[id], l = TF.stops.get(id) ?? TF.stops.set(id, []).get(id); if (r.up || l.some(s => s.j?.gate === o)) continue; for (let k = 0; k + 3 < r.p.length; k += 2) { const ex = r.p[k + 2] - r.p[k], ez = r.p[k + 3] - r.p[k + 1], L2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((o.x - r.p[k]) * ex + (o.z - r.p[k + 1]) * ez) / L2)); if (Math.hypot(r.p[k] + ex * t - o.x, r.p[k + 1] + ez * t - o.z) < 9) { l.push({ s: r.cum[k / 2] + Math.sqrt(L2) * t, j: { gate: o }, ph: 0 }); break; } } }
 
   if (city.net.tol) pasangTol(city.net.tol.gerbang, net, TF.stops); // gerbang tol: berhenti untuk membayar
   const PN = KR && peopleModels ? makePenumpang({ sinar: city.sinar, KR, people: peopleModels, group, material: TF.material, warna: WARNA_BAJU, ramai: macet.padat, mobile }) : null;

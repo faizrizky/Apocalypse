@@ -10,7 +10,8 @@ export const GAYA = {
   hi: { petak: 12, ujung: 7, lebar: 10.2, papan: [5.42, 5.36, 4, .5], tinggi: 9 }, dukuh: { petak: 8, ujung: 6, lebar: 9.8, papan: [5.22, 5.16, 4, .5], tinggi: 9 }
 };
 export const SKYBRIDGE = 'Tanah Abang Skybridge', DENAH_HALTE = /^(Halte |Pecenongan$|Tanah Abang Skybridge$)/; // nama denah OSM yang digambar sebagai halte, bukan gedung
-export const MODEL_HALTE = [...Object.keys(GAYA).flatMap(g => ['halte_' + g, `halte_${g}_u`]), 'halte_lama_t', 'halte_baru_t']; // _t: petak beratap terbuka di bawah tangga stasiun LRT
+export const MODEL_HALTE = [...Object.keys(GAYA).flatMap(g => ['halte_' + g, `halte_${g}_u`]), 'halte_lama_t', 'halte_baru_t', 'halte_baru_b', 'halte_layang_b', 'halte_sky_s']; // _t: petak beratap terbuka di bawah tangga stasiun LRT; _b: ujung tertutup; _s: ujung yang disambung jembatan Jalan Jatibaru
+export const BUNTU = { 'Halte Juanda': -1 }; // ujung (tanda sumbu x model) yang aslinya tertutup karena di atas kali; halte layang koridor 13 tertutup di ujung timur, tangganya di barat (landmarks.js)
 // ganti: bahan yang ditukar; rangka biru (Tarakan, Tomang Raya, Istiqlal, dan tiga halte Kuningan di bawah LRT yang belum direvitalisasi) dan lapis kayu (Balai Kota)
 const BARU = /^(Kota|Glodok|Halimun|Galunggung|Harmoni.*|Mangga Besar.*|Sawah Besar.*|Karet|Bendungan Hilir|Juanda|Senayan.*|Bundaran Senayan|Setiabudi.*|Rasuna Said|Kuningan|Semanggi.*|Kebon Sirih.*|M\.? ?H\.? Thamrin|Monumen Nasional|ASEAN|Tegal Parang.*|Gedong Panjang|Museum Sejarah Jakarta|Kali Besar|Polda.*|CSW 2|Denpasar.*|Simpang Kuningan)$/i;
 export function gayaHalte(nama) {

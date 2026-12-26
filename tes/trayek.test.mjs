@@ -1,0 +1,12 @@
+// Trayek: bus berangkat dari halte ke halte berikutnya yang dilayani rutenya, melewati halte lain, berhenti hanya di arah yang benar, dan berbalik di ujung rute.
+import assert from 'node:assert/strict'; import { jenisBus, makeTrayek } from '../kota/trayek.js';
+// busway lurus dua arah sepanjang 900 m (3 ruas), jalan biasa sejajar dengan halte tepi di kirinya
+const R = (x0, z0, x1, z1, k, n0, n1, ow = 0) => ({ p: [x0, z0, x1, z1], cum: [0, Math.hypot(x1 - x0, z1 - z0)], len: Math.hypot(x1 - x0, z1 - z0), w: 7, k, ow, n0, n1, up: null });
+const roads = [R(0, 0, 0, 300, 8, 0, 1), R(0, 300, 0, 600, 8, 1, 2), R(0, 600, 0, 900, 8, 2, 3), R(20, 0, 20, 900, 3, 4, 5)], nodes = [[[0, 0]], [[0, 1], [1, 0]], [[1, 1], [2, 0]], [[2, 1]], [[3, 0]], [[3, 1]]].map(e => ({ e }));
+const net = { roads, nodes, gk: (x, z) => Math.floor(x / 115) * 4096 + Math.floor(z / 115), grid: new Map(), arah: (r, e) => [0, e ? -1 : 1], lega: { lebar: r => r.w } }; roads.forEach((r, id) => { for (let z = -115; z < 1100; z += 100) for (const x of [-60, 5, 60]) { const k = net.gk(x, z); const l = net.grid.get(k) ?? net.grid.set(k, []).get(k); if (!l.includes(id)) l.push(id); } });
+const halte = { brt: [[0, 100, 'A', '', ['1', '9'], 0, 0, 0], [0, 400, 'B', '', ['9'], 0, 0, 0], [0, 800, 'C', '', ['1', 'M1'], 0, 0, 0]], tepi: [[25, 200, 'T', 1, ['1A']], [15, 500, 'U', 1, ['1A', '12H']]] }, stops = new Map(), T = makeTrayek({ net, stops, halte });
+assert.deepEqual(T.lepas, []); assert(!T.kode.includes('12H'), 'rute yang sudah tutup tidak dipakai'); assert.equal(T.pilih('tj', 1, 1, 150, 3), '1', 'siang hari bukan AMARI');
+const v = { cls: 'tj', trayek: '1', road: 0, dir: 1, s: 10, plan: [] }; assert.deepEqual(T.lanjut(v, 0, 1), [[1, 1], [2, 1]], 'dari A langsung ke C, melewati B'); assert.deepEqual(v.lalu, ['A', 'C']);
+const B = [...stops.get(1)].find(s => s.nama === 'B'), C = stops.get(2)[0]; assert(!T.berhenti(v, B, 1) && T.berhenti(v, C, 1));
+const u = stops.get(3); assert.equal(u.find(s => s.nama === 'T').sisi, 1, 'halte di x+ = kiri arah z+'); assert.equal(u.find(s => s.nama === 'U').sisi, -1); const w = { trayek: '1A' }; assert(T.berhenti(w, u.find(s => s.nama === 'T'), 1) && !T.berhenti(w, u.find(s => s.nama === 'T'), -1), 'hanya berhenti di sisi trotoarnya');
+assert.equal(jenisBus('JAK.10', 0), 'mikrotrans'); assert.equal(jenisBus('1K', 0), 'royaltrans'); assert.equal(jenisBus('1Q', 0), 'minitrans'); console.log('trayek OK');

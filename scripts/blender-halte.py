@@ -1,5 +1,5 @@
 # Halte BRT Transjakarta: tiap gaya terdiri atas petak yang diulang sepanjang denah dan ujungnya. x = memanjang, y = ke jalur bus, z = tinggi, dalam meter.
-# Blender -b --factory-startup -P scripts/blender-halte.py -- <folder keluaran> <gaya> <petak|ujung|turun>   (turun: petak 8 m tanpa pintu, atapnya dibuka untuk tangga dari stasiun LRT di atasnya)
+# Blender -b --factory-startup -P scripts/blender-halte.py -- <folder keluaran> <gaya> <petak|ujung|turun|buntu|sambung>   (turun: petak 8 m tanpa pintu, atapnya dibuka untuk tangga dari stasiun LRT di atasnya; buntu: ujung tertutup, hanya baru dan layang; sambung: ujung sky yang pagarnya terbuka untuk jembatan Jalan Jatibaru)
 # Gaya dibaca dari Street View 73 halte di dalam peta (hanya dilihat; daftarnya di catatan/telusur-jalan.md). Ukuran petak dan ujung juga tertulis di GAYA, kota/halte.js.
 import math, os, sys
 import numpy as np
@@ -75,7 +75,10 @@ def baru(ujung): # putih memanjang, atap datar tebal, dinding rendah tertutup da
             R.kotak(-.4, s * W, 1.02, 2.2, .16, 2.98, 'putih'); R.balok((-.4, s * (W + .08), 2.75), (-.4, s * (W + .1), 2.75), .52, 'cat_biru', 28)
             for a, b in ((.2, .1), (-.02, -.16)): R.kotak(-.4 + a * .3, s * (W + .104), 2.75 + b, .6, .01, .1, 'putih')
             R.kotak(1.2, s * (W - .1), 1.02, .26, .26, 2.98, 'putih')
-    if ujung: gerbang(R, -.1, W, 5); turun(R, x1, W, 'baja')
+    if BAGIAN == 'buntu': # muka barat halte Juanda (Street View Agustus 2024): dinding putih penuh, dua jendela gelap serong, tanpa pintu
+        R.kotak(x1 - .1, 0, 1.02, .2, 2 * W + .1, 2.98, 'putih'); R.kotak(x1 + .03, 0, 1.02, .06, 2 * W + .1, .14, 'cat_biru')
+        for y in (-1.15, 1.15): R.loft([[(x, y + a + t, z) for a, t, z in ((-.75, -.3, 1.7), (.75, -.3, 1.7), (.75, .3, 3.5), (-.75, .3, 3.5))] for x in (x1, x1 + .02)], 'kaca', True, True)
+    elif ujung: gerbang(R, -.1, W, 5); turun(R, x1, W, 'baja')
     elif not turun_: tunggu(R, 4.0)
     return R
 def dua(ujung, L, U, W, B, zd, buka, sisik, atas): # dua lantai: badan melebar ke geladak yang menjorok. buka = (lebar, tinggi, jarak) bukaan lengkung; atas = bahan panel lantai atas
@@ -130,18 +133,22 @@ def layang(ujung): # halte layang koridor 13 (foto Rawa Barat dan CSW): atap jin
     if not ujung:
         for x in (-1.2, 1.2): R.balok((x, 0, 1.02), (x, 0, 1.8), .035, 'baja', 8)
         R.balok((-1.7, 0, 1.8), (1.7, 0, 1.8), .06, 'jingga_atap', 10); R.kotak(0, 0, 3.05, 1.5, .1, .42, 'besi_hitam'); [R.balok((x, 0, 3.47), (x, 0, 4.4), .018, 'baja') for x in (-.6, .6)]; [R.kotak(0, s * .056, 3.1, 1.4, .012, .32, 'layar') for s in (-1, 1)]
+    elif BAGIAN == 'buntu': # ujung tanpa tangga: dinding kisi penuh
+        for z in np.arange(1.2, 3.25, .12): R.kotak(L / 2 - .1, 0, z, .05, 2 * W, .07, 'putih')
+        for y in (-W, -W / 3, W / 3, W): R.kotak(L / 2 - .1, y, 1.02, .1, .1, 2.3, 'abu_gelap')
     else:
-        for y in (-1.35, -.45, .45, 1.35): R.kotak(-.1, y, 1.02, 1.15, .22, .98, 'baja'); R.kotak(.15, y, 2.0, .3, .2, .1, 'layar'); R.kotak(-.1, y + .13, 1.35, .45, .03, .5, 'kaca_bening')
+        for y in (-1.45, -.6, .6, 1.45): R.kotak(-.1, y, 1.02, 1.15, .22, .98, 'baja'); R.kotak(.15, y, 2.0, .3, .2, .1, 'layar'); R.kotak(-.1, y + .13, 1.35, .45, .03, .5, 'kaca_bening')
         for i in range(5): R.kotak(L / 2 + .16 + i * .32, 0, 0, .32, 3.6, .92 - (i + 1) * .155, 'granit')
         for y in (-1.8, 1.8):
             for z in (.35, .65, .95): R.balok((L / 2, y, 1 + z), (L / 2 + 1.7, y, .05 + z), .022, 'baja', 6)
             [R.balok((L / 2 + a, y, 1 - a * .56), (L / 2 + a, y, 1.95 - a * .56), .03, 'baja', 8) for a in (0, .85, 1.7)]
+    if ujung:
         for x in (x1 - .9, x1 - .1): R.balok((x, -2.2, H(2.2) + .2), (x, -2.2, H(2.2) + 1.3), .035, 'abu_gelap', 6); R.balok((x, 2.2, H(2.2) + .2), (x, 2.2, H(2.2) + 1.3), .035, 'abu_gelap', 6) # rangka huruf nama
         R.balok((x1 - .1, -2.2, H(2.2) + .5), (x1 - .1, 2.2, H(2.2) + .5), .03, 'abu_gelap', 6)
     return R
 # ---- Skybridge Tanah Abang (Street View Jalan Jatibaru Raya dan foto udara 2018): tiga baris tiang baja biru muda di atas dua lajur, geladak bertripleks, kios, dan atap putih melengkung.
 # y > 0 = sisi rel (barat). Letak tiang mengikuti dua lajur jalan yang ada di peta: 8,0 / 1,2 / -6,3
-TIANG = (8.0, 1.2, -6.3); GEL = 5.2; LT = 5.86 # alas gelagar, muka lantai
+TIANG = (8.0, 1.2, -6.3); GEL = 5.2; LT = 5.86; BUKA = (4.4, 7.45) # alas gelagar, muka lantai (= DEK_SKY, kota/jpo.js), celah pagar untuk jembatan Jalan Jatibaru
 def busurAtap(n=9): return [(8.15 - 16.0 * k / n, 8.75 + 1.25 * math.sin(math.pi * k / n)) for k in range(n + 1)] # (y, z) punggung atap
 def rangka(R, x, tangan=(-1, 1)): # satu portal melintang: tiang, balok, sokong siku, dan rusuk atap
     for y in TIANG:
@@ -181,7 +188,7 @@ def sky(ujung):
         return R
     # ujung: gapura biru muda di atas kepala tangga; tangga menempel di sisi timur supaya kedua lajur tetap bebas
     rangka(R, 3.7, (-1,)); R.kotak(0, 1.2, 0, L, .62, .2, 'beton'); R.kotak(3.75, .2, 8.35, .5, 16.4, 1.1, 'biru_muda'); R.kotak(3.75, .2, 9.45, .3, 16.6, .1, 'putih'); [R.kotak(3.8, y, LT, .42, .5, 2.5, 'biru_muda') for y in (7.95, -7.6)]
-    [R.kotak(x1 - .12, .2, LT + z, .06, 15.4, .06, 'biru_muda') for z in (1.12,)]; R.kotak(x1 - .12, .2, LT, .1, 15.4, .22, 'putih'); [R.kotak(x1 - .12, -7.4 + i * .4, LT + .22, .035, .035, .9, 'putih') for i in range(39)]
+    for a, b in ((-7.5, BUKA[0]), (BUKA[1], 7.9)) if BAGIAN == 'sambung' else ((-7.5, 7.9),): R.kotak(x1 - .12, (a + b) / 2, LT + 1.12, .06, b - a, .06, 'biru_muda'); R.kotak(x1 - .12, (a + b) / 2, LT, .1, b - a, .22, 'putih'); [R.kotak(x1 - .12, y, LT + .22, .035, .035, .9, 'putih') for y in np.arange(a + .1, b, .4)]
     n = 34; a0, a1 = 2.6, -8.6; ys = -9.15 # tangga turun ke arah tengah bentang, lebar 2,6 m
     for i in range(n): x = a0 + (a1 - a0) * (i + .5) / n; R.kotak(x, ys, LT * (1 - (i + 1) / n) - .1, abs(a1 - a0) / n + .02, 2.6, .12, 'granit')
     for y in (ys - 1.32, ys + 1.32):
@@ -191,4 +198,4 @@ def sky(ujung):
     for x in (3.3, -2.6): z = LT - .16 if x > 0 else LT * (1 - (a0 - x) / (a0 - a1)) - .3; [R.kotak(x, y, 0, .2, .2, z, 'biru_muda') for y in (ys - 1.2, ys + 1.2)]; R.kotak(x, ys, z - .2, .2, 2.6, .2, 'biru_muda')
     pagarSky(R, x0, 2.5, ye + .1); return R
 GAYA = dict(sky=sky, lama=lama, baru=baru, layang=layang, hi=lambda u: dua(u, 12, 7, 2.7, 5.1, 5.2, (6.8, 2.8, 12), 'sisik_halte', 'tembaga_halte'), dukuh=lambda u: dua(u, 8, 6, 2.7, 4.9, 5.0, (3.4, 3.2, 4), 'beton_putih', 'kayu'))
-ekspor(GAYA[NAMA](BAGIAN == 'ujung'), 'halte_' + NAMA + {'ujung': '_u', 'turun': '_t'}.get(BAGIAN, ''), OUT, 2.5, 4)
+ekspor(GAYA[NAMA](BAGIAN in ('ujung', 'buntu', 'sambung')), 'halte_' + NAMA + {'ujung': '_u', 'turun': '_t', 'buntu': '_b', 'sambung': '_s'}.get(BAGIAN, ''), OUT, 2.5, 4)

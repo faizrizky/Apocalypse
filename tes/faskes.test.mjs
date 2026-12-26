@@ -1,0 +1,7 @@
+// pencocokan rumah sakit dan klinik resmi dengan nama di peta (scripts/faskes-resmi.mjs)
+import assert from 'node:assert/strict'; import { cocok, diGedung, khas, rapi, sama } from '../scripts/faskes-resmi.mjs';
+assert.deepEqual(khas('RS Umum AL Dr. Mintohardjo'), ['mintohardjo']); assert.ok(sama('Klinik Pratama Skin Rachel', 'Skin rachel klinik', true)); assert.ok(sama('Prodia Womens Health Centre', "Prodia Women's Health Centre", true));
+assert.ok(!sama('Klinik Pratama Kimia Farma Tebet Raya', 'Kimia Farma', false)); assert.ok(sama('Klinik Pratama Kimia Farma', 'Kimia Farma', true)); assert.ok(!sama('Klinik Pratama Bakti Medika', 'Klinik Sentra Medika', true)); assert.ok(!sama('Klinik Pratama', 'Klinik Utama', true));
+assert.equal(rapi('KLINIK UTAMA DHARMA  DAYA'), 'Klinik Utama Dharma Daya'); assert.equal(rapi('klinik Pratama O&#039;Dental'), "Klinik Pratama O'Dental"); assert.equal(rapi('RS MMC'), 'RS MMC');
+const G = new Map([['pacific place mall', [['Pacific Place Mall', 1, 0, 0]]], ['wisma 46', [['Wisma 46', 1, 5, 5]]], ['plaza jauh', [['Plaza Jauh', 1, 0, 0], ['Plaza Jauh', 1, 900, 0]]]]); assert.equal(diGedung('Pacific Place Mall Shop, Lt. B1', G)[0], 'Pacific Place Mall'); assert.equal(diGedung('WISMA 46 Lantai 2', G)[2], 5); assert.equal(diGedung('Plaza Jauh Lt 2', G), null); assert.equal(diGedung('Wisma 460', G), null);
+assert.ok(cocok(100, 0, [[0, 0]])); assert.ok(!cocok(900, 0, [[0, 0]])); console.log('faskes OK');

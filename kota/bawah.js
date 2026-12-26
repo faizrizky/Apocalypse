@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { muatGlb } from '../inti/muat.js';
 import { KIND, makeTrains, bahanPanggang } from './kereta.js';
+import { buka } from './jadwal.js';
 import { makePenumpang } from './penumpang.js';
 import { makeWalkers, WARNA_BAJU } from './life.js';
 
@@ -29,12 +30,12 @@ export function makeBawah({ city, life, scene, trainModels, people, base, mobile
   const RL = city.net.rail; if (!RL?.sumbu || !trainModels || !life.rail) return null;
   const Y = -60, { P, st } = sumbuMrt(RL.sumbu, RL.stations.filter(s => s.sys === 'mrt')), group = new THREE.Group(); group.visible = false; scene.add(group);
   // dua rel di kanan dan kiri sumbu
-  const chains = [1, -1].map((g, id) => { const p = P.map(q => ({ x: q.x - q.dz * TX * g, z: q.z + q.dx * TX * g, y: Y + RY, h: -20, dx: q.dx, dz: q.dz, s: 0, L: g > 0 ? 2 * TX : 0, R: g < 0 ? 2 * TX : 0, as: q.s })); p.forEach((q, i) => { if (i) q.s = p[i - 1].s + Math.hypot(q.x - p[i - 1].x, q.z - p[i - 1].z); }); return { id, sys: 'mrt', main: true, p, len: p.at(-1).s, plat: [], n: 5, g }; });
+  const chains = [1, -1].map((g, id) => { const p = P.map(q => ({ x: q.x - q.dz * TX * g, z: q.z + q.dx * TX * g, y: Y + RY, h: -20, dx: q.dx, dz: q.dz, s: 0, L: g > 0 ? 2 * TX : 0, R: g < 0 ? 2 * TX : 0, as: q.s })); p.forEach((q, i) => { if (i) q.s = p[i - 1].s + Math.hypot(q.x - p[i - 1].x, q.z - p[i - 1].z); }); return { id, sys: 'mrt', main: true, p, len: p.at(-1).s, plat: [], g }; });
   const diRel = (c, as) => { let i = 0; while (i < c.p.length - 2 && c.p[i + 1].as < as) i++; const a = c.p[i], b = c.p[i + 1]; return a.s + (b.s - a.s) * (as - a.as) / (b.as - a.as); }, peron = [];
   for (const o of st) for (const c of chains) { const s = diRel(c, o.s), pl = { s, half: 65, st: o, sg: [-c.g] }; c.plat.push(pl); (o.plat ??= [])[c.id] = pl; const e = HALF + UJ + 3.5, xs = [-1, 1].map(k => [o.x + o.dx * e * k, o.z + o.dz * e * k]); peron.push({ c, st: o, sg: -c.g, a: TX - PX, b: TX + PX, depan: TX - PX + .75, jalur: TX - 2.7, renggang: .1, sys: 'mrt', pts: c.p.filter(q => Math.abs(q.s - s) < 62), s0: s - e, s1: s + e, x0: Math.min(xs[0][0], xs[1][0]) - 20, x1: Math.max(xs[0][0], xs[1][0]) + 20, z0: Math.min(xs[0][1], xs[1][1]) - 20, z1: Math.max(xs[0][1], xs[1][1]) + 20, tinggi: q => Y + tangga(Math.abs(q - s) - HALF) }); }
   const tangga = a => a < ZA ? 0 : a > UJ ? Y1 + (a - UJ) * .578 : a > ZB ? Y1 : (a - ZA) * Y1 / (ZB - ZA);
   const models = { geo: Object.fromEntries(Object.entries(trainModels.geo).filter(([n]) => n.startsWith('mrt'))), map: trainModels.map, get dalam() { return trainModels.dalam; } };
-  const KR = makeTrains({ rail: { chains, cross: [], peron, stations: st }, models, material: life.material, group, ground: () => Y });
+  const KR = makeTrains({ rail: { chains, cross: [], peron, stations: st }, models, material: life.material, group, ground: () => Y, jam24: () => life.macet.jam24 });
   const WK = makeWalkers(people, group, mobile ? 50 : 110, 1.02, true), PN = people ? makePenumpang({ KR, people, group, material: life.material, warna: WARNA_BAJU, ramai: life.macet.padat, mobile }) : null;
 
   // ---- ruangan: modul dari Blender, digambar di dekat kamera saja ----
@@ -103,7 +104,7 @@ export function makeBawah({ city, life, scene, trainModels, people, base, mobile
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(mergeGeometries(geo), new THREE.MeshBasicMaterial({ map: t, fog: false, color: new THREE.Color(1.05, 1.05, 1.05) })); m.matrixAutoUpdate = true; papan.add(m);
     for (const q of [1, -1]) { const selatan = q > 0, tuj = selatan ? 'Lebak Bulus' : 'Bundaran HI', L = teks(1024, 200, k => { k.fillStyle = '#06080d'; k.fillRect(0, 0, 1024, 200); k.fillStyle = '#4aa8ee'; k.font = F(150, 700); k.textAlign = 'center'; k.fillText(selatan ? '1' : '2', 78, 108); k.textAlign = 'left'; k.fillStyle = '#fff'; k.font = F(58, 600); k.fillText('Ke ' + tuj, 170, 62); k.fillStyle = '#ff5a3c'; k.font = F(46, 700); k.fillText(o.kabar?.[selatan ? 0 : 1] ?? 'Menunggu kereta', 170, 142); }); (layar ??= []).push(L);
       const B = [-32, 32, -50, 50].flatMap(z => [new THREE.PlaneGeometry(1.7, .33).translate(-q * 3.05, 2.82, z + .06), new THREE.PlaneGeometry(1.7, .33).rotateY(Math.PI).translate(-q * 3.05, 2.82, z - .06)]), K = [-32, 32, -50, 50].flatMap(z => [new THREE.BoxGeometry(1.76, .39, .11).translate(-q * 3.05, 2.82, z), new THREE.BoxGeometry(.03, .5, .03).translate(-q * 3.05, 3.2, z)]); papan.add(new THREE.Mesh(mergeGeometries(B), new THREE.MeshBasicMaterial({ map: L, fog: false, color: new THREE.Color(1.3, 1.3, 1.3) })), new THREE.Mesh(mergeGeometries(K), new THREE.MeshBasicMaterial({ color: 0x0a0b0d, fog: false }))); } };
-  const kedatangan = o => { o.kabar = chains.map(c => { const p = o.plat[c.id]; let b = 1e9; for (const t of KR.trains) { if (t.c !== c) continue; if (t.stop === p) return 'Kereta di peron'; const d = (p.s + t.dir * t.L / 2 - t.s) * t.dir; if (d > 0 && d < b) b = d; } if (b > 1e8) return 'Menunggu kereta'; const w = b / 13; return w < 25 ? 'Kereta segera tiba' : `Kereta berikutnya ${Math.max(1, Math.round(w / 60))} menit`; }); };
+  const kedatangan = o => { o.kabar = chains.map(c => { const p = o.plat[c.id]; let b = 1e9; for (const t of KR.trains) { if (t.c !== c) continue; if (t.stop === p) return 'Kereta di peron'; const d = (p.s + t.dir * t.L / 2 - t.s) * t.dir; if (d > 0 && d < b) b = d; } if (b > 1e8 && !buka(c.lin, life.macet.jam24)) return 'Layanan mulai 05.00'; const w = b > 1e8 ? c.nanti + (p.s - (c.dir > 0 ? 0 : c.len)) * c.dir / 13 : b / 13; return w < 25 ? 'Kereta segera tiba' : `Kereta berikutnya ${Math.max(1, Math.round(w / 60))} menit`; }); };
 
   // ---- letak di dalam stasiun ----
   const stasiunDi = (x, z) => { let b = null, bd = 112; for (const o of st) { const d = Math.hypot(x - o.x, z - o.z); if (d < bd) { bd = d; b = o; } } if (!b) return null; const ex = x - b.x, ez = z - b.z; return { o: b, a: ex * b.dx + ez * b.dz, r: -ex * b.dz + ez * b.dx }; }; // a = maju di sumbu, r = ke kanan

@@ -95,7 +95,8 @@ def csw():
     R.kotak(-57.6, 1.95, 17.4, 2.2, 4.0, .2, 'granit'); R.kotak(-47.6, 1.95, 22.12, 2.4, 4.0, .22, 'granit') # bordes ke geladak koridor 13
     for y in (-.15, 4.05): R.balok((-58.7, y, 18.6), (-56.6, y, 18.6), .035, 'baja@r'); [R.balok((x, y, 17.6), (x, y, 18.6), .03, 'baja@r') for x in (-58.7, -57.6, -56.6)]
     R.balok((-58.7, -.15, 18.6), (-58.7, 4.05, 18.6), .035, 'baja@r')
-    for x0, x1, z0, z1 in ((-58.9, -51.5, 20.4, 20.4),): R.kotak((x0 + x1) / 2, 1.95, z0, x1 - x0, 4.6, .14, 'putih'); [R.kotak(x, y, 16.2, .12, .12, z0 - 16.2, 'putih') for x in (x0 + .1, -55.2, x1 - .1) for y in (-.25, 4.15)]
+    for x1, y, w in ((-51.5, .8, 2.3), (-55.2, 3.1, 2.3)): R.kotak((-58.9 + x1) / 2, y, 20.4, x1 + 58.9, w, .14, 'putih') # atap bordes; di atas tangga yang naik ke halte berhenti lebih awal supaya ruang kepalanya cukup
+    [R.kotak(x, y, 16.2, .12, .12, 4.2, 'putih') for x, y in ((-58.8, -.25), (-55.2, -.25), (-51.6, -.25), (-58.8, 4.15), (-55.3, 4.15))]
     lift(23.1, SK, 0, 21.0, (.05, Z1, Z2, Z3)); lift(-33.4, 18.9, 0, 9.1, (.05, Z1), 2.0)
     # ---- pilar koridor 13 yang menembus gedung, dan yang di luar cincin ----
     for x in (-25.6, 26.9, 67): R.loft([[(x + a * w, SK + b * d, z) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for w, d, z in ((1.7, 2.1, 0), (1.7, 2.1, .5), (1.4, 1.75, .7), (1.4, 1.75, 17.2), (1.6, 4.2, 19.4), (1.6, 6.6, 20.4), (1.6, 6.9, 21.05))], 'beton_tua')

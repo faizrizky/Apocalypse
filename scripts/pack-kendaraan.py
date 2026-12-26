@@ -67,6 +67,23 @@ def lampu(n, L): # -> L.lm: .4 utama, .7 lampu belakang dan sein (sein dikenali 
     else: L.lm[hd & ~jingga] = .4
     L.lm[(hd | tl) & jingga] = .7; L.lm[tl & merah & ~jingga] = .7
     for m, u, v, q in SEIN.get(n, ()): w = bentuk(u, v, q) & ({'dp': dp, 'bl': bl}[m] | (n in ('skuter', 'motor')) & ((y < 0) == (m == 'dp'))); w &= (jingga if n == 'motor' else True); L.rgb[w] = (.85, .38, .05); L.code[w] = .5; L.lm[w] = .7
+def rapikan_ioniq(L, maks=24): # sisa panggangan: bintik cat di bingkai hitam dibuang, garis lampu bawah yang putus digambar ulang dari letak 3D-nya
+    t = L.rgb.max(-1); I, J = np.nonzero((L.code > .6) & (t > .12)); h, w = t.shape; di = [(np.clip(I + a, 0, h - 1), np.clip(J + b, 0, w - 1)) for a in range(-2, 3) for b in range(-2, 3)]
+    med = np.median(np.stack([L.rgb[q] for q in di]), axis=0); kode = np.median(np.stack([L.code[q] for q in di]), axis=0); m = med.max(-1)
+    calon = {(int(I[k]), int(J[k])): k for k in np.flatnonzero((t[I, J] - m > .12) & (m < .5))}
+    while calon: # hanya gumpalan kecil: bidang cat sungguhan yang besar dibiarkan
+        q, g = [next(iter(calon))], []; idx = [calon.pop(q[0])]
+        while q:
+            i, j = q.pop(); g.append((i, j))
+            for d in ((i + a, j + b) for a in (-1, 0, 1) for b in (-1, 0, 1)):
+                if d in calon: idx.append(calon.pop(d)); q.append(d)
+        if len(g) <= maks:
+            for (i, j), k in zip(g, idx): L.rgb[i, j] = med[k]; L.code[i, j] = kode[k]
+    x, y, z = np.abs(L.p[..., 0]), L.p[..., 1], L.p[..., 2]; u = np.clip((x - .45) / .35, 0, 1); blk = (y > 1.9) & (L.n[..., 1] > .3) & (x > .43) & (x < .82) & (z > .605) & (z < .755)
+    lama = blk & (L.rgb[..., 0] > L.rgb[..., 1] * 1.6); L.rgb[lama] = .925; L.code[lama] = 1
+    for i in range(4):
+        a = np.clip((.0065 - np.abs(z - (.631 + i * .028 + u * (.0035 + i * .002)))) / .004 + .5, 0, 1) * (blk & (x > .45) & (x < .80)); w_ = a > 0
+        L.rgb[w_] += (np.array([.42, .03, .035]) - L.rgb[w_]) * a[w_, None]; L.code[w_] += (.5 - L.code[w_]) * a[w_]
 def livery(n, L):
     x, y, z = np.abs(L.p[..., 0]), L.p[..., 1], L.p[..., 2]; sisi = np.abs(L.n[..., 0]) > .5; nk = L.code > .3
     if n == 'pemadam':
@@ -85,6 +102,7 @@ def livery(n, L):
         L.teks('bl', 'POLISI', 0, .755, .045, BIRU); kc = (np.abs((f - .685) * .80 + (z - 1.04) * .60 + x * x * 1.5) < .035) & (z > 1.005) & (x < .27); L.rgb[kc] = (.05, .07, .085); L.code[kc] = 0; L.nm[kc, :2] = .5 # kaca depan
         L.teks('dp', 'POLISI', 0, 1.19, .085, (.90, .91, .92), .45, kaca=True); L.kotak('bl', 0, .62, .24, .12, (.86, .87, .87)); L.teks('bl', '3108-07', 0, .62, .05, (.03, .03, .03)); w = L.code < .3; L.rgb[w] = np.maximum(L.rgb[w], (.10, .13, .15))
     if n == 'kuda': kulit_kuda(L)
+    if n == 'ioniq5': rapikan_ioniq(L)
     if n not in LUKIS and n != 'kuda': lampu(n, L)
     if n in PLAT: L.pelat(*PLAT[n])
 from mobil_bentuk import LUKIS, MOBIL, Lukis # mobil buatan sendiri: kaca, lampu, celah, dan relief dilukis per piksel

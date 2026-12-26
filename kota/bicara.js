@@ -1,8 +1,7 @@
 // Suara orang Indonesia di jalan, saat darurat, dan pengumuman stasiun (scripts/suara-indonesia.py). Kalimat dipilih menurut siapa yang ada di dekat kamera; pengumuman disambung dari potongan: pembuka + nama stasiun + penutup.
-const BERKAS = { orang: 'kotaOrang', darurat: 'kotaDarurat', umumkan: 'kotaUmumkan', polisi: 'kotaPolisi' }, LUAR = { Gondangdia: 'Bogor', Palmerah: 'Rangkasbitung', Sudirman: 'Cikarang', 'BNI City': 'Cikarang', Duri: 'Tangerang', Senayan: 'Lebak Bulus', ASEAN: 'Lebak Bulus', 'Rasuna Said': 'Jatimulya', Kuningan: 'Jatimulya', Setiabudi: 'Jatimulya' }; // ujung jalur di luar peta
+import { tujuan } from './jadwal.js';
+const BERKAS = { orang: 'kotaOrang', darurat: 'kotaDarurat', umumkan: 'kotaUmumkan', polisi: 'kotaPolisi' };
 const acak = L => L[Math.floor(Math.random() * L.length)];
-// stasiun akhir menurut arah kereta
-export const tujuan = t => { const P = t.c.plat, p = t.dir > 0 ? P.at(-1) : P[0], n = p?.st?.name; return n && t.c.open[t.dir > 0 ? 1 : 0] ? LUAR[n] ?? n : n; };
 
 export function makeBicara({ city, life, base = './assets/sfx/kota/' }) {
   let peta = null, minta = false, jeda = 4, peron = 0, cekToko = 0, dekatToko = [], sapaan = new Map(); const kelompok = {}, baru = [];
