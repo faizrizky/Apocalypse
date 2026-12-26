@@ -6,12 +6,12 @@ import * as THREE from 'three';
 const SISI = 256, JARAK = 14; // sama dengan ukuran peta langit di main.js, jadi shader bahannya tidak perlu disusun ulang
 export class Probe {
   constructor(renderer, scene, pmrem) { this.R = renderer; this.scene = scene; this.pmrem = pmrem; this.rt = [0, 1].map(() => new THREE.WebGLCubeRenderTarget(SISI, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter })); this.cam = new THREE.CubeCamera(.3, 900, this.rt[0]); this.cam.coordinateSystem = renderer.coordinateSystem; this.cam.updateCoordinateSystem(); this.muka = -1; this.di = new THREE.Vector3(1e9, 0, 0); this.kunci = 0; this.kubus = this.env = null; this.usia = 0; this.kuat = 0; }
-  // di: titik potret; kunci: angka yang berubah bila cahaya berubah; sembunyi: benda yang tidak ikut dipotret (karakternya sendiri)
-  update(dt, di, kunci, sembunyi) {
+  // sela: jarak antarpotret (dtk); batas: menyempitkan adegan selama dipotret, mengembalikan pemulihnya; di: titik potret; kunci: angka yang berubah bila cahaya berubah; sembunyi: benda yang tidak ikut dipotret (karakternya sendiri)
+  update(dt, di, kunci, sembunyi, batas, sela = 2) {
     this.usia += dt; this.kuat += ((this.kubus ? 1 : 0) - this.kuat) * Math.min(1, dt * 3);
-    if (this.muka < 0) { const d = this.di.distanceTo(di); if (this.usia < 1.5 || (d < JARAK && Math.abs(kunci - this.kunci) < .06)) return; this.muka = 0; this.usia = 0; this.di.copy(di); this.kunci = kunci; this.cam.position.copy(di); this.cam.updateMatrixWorld(true); }
-    const R = this.R, lama = R.getRenderTarget(), bayang = R.shadowMap.autoUpdate, t = this.rt[1], tampak = sembunyi.filter(o => o?.visible); R.shadowMap.autoUpdate = false; for (const o of tampak) o.visible = false;
-    t.texture.generateMipmaps = this.muka === 5; R.setRenderTarget(t, this.muka); R.clear(); R.render(this.scene, this.cam.children[this.muka]); R.shadowMap.autoUpdate = bayang; for (const o of tampak) o.visible = true;
+    if (this.muka < 0) { const d = this.di.distanceTo(di); if (this.usia < sela || (d < JARAK && Math.abs(kunci - this.kunci) < .06)) return; this.muka = 0; this.usia = 0; this.di.copy(di); this.kunci = kunci; this.cam.position.copy(di); this.cam.updateMatrixWorld(true); }
+    const R = this.R, lama = R.getRenderTarget(), bayang = R.shadowMap.autoUpdate, t = this.rt[1], tampak = sembunyi.filter(o => o?.visible); R.shadowMap.autoUpdate = false; const pulih = batas?.(); for (const o of tampak) o.visible = false;
+    t.texture.generateMipmaps = this.muka === 5; R.setRenderTarget(t, this.muka); R.clear(); R.render(this.scene, this.cam.children[this.muka]); R.shadowMap.autoUpdate = bayang; for (const o of tampak) o.visible = true; pulih?.();
     if (++this.muka > 5) { this.muka = -1; this.rt.reverse(); this.kubus = this.rt[0].texture; const e = this.env; this.env = this.pmrem.fromCubemap(this.kubus, e); }
     R.setRenderTarget(lama); }
 }

@@ -1,7 +1,7 @@
 // Abhaya Mudra: patung Buddha raksasa muncul dari awan putih berkilau matahari, lebur jadi cahaya, lalu sebuah tangan
 // raksasa (mudra "jangan takut", telapak ke depan) terbentuk dari reruntuhan di tanah yang terbelah.
 // "The Buddha statue in a mountain" oleh AshSkag (CC-BY-4.0): https://sketchfab.com/3d-models/the-buddha-statue-in-a-mountain-53d144d6c081439f9aa5dc1b753ce1ce
-import { keTarget } from '../inti/panas.js';
+import { panaskanBenda } from '../inti/panas.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildHand } from './hand.js';
@@ -335,12 +335,12 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
     await Promise.all([loadStatue(), preload?.()]);
     const frame = () => new Promise(r => requestAnimationFrame(r)), tex = new Set();
     statue.traverse(o => { if (o.isMesh) for (const k in o.material) if (o.material[k]?.isTexture) tex.add(o.material[k]); });
-    for (const t of tex) { renderer.initTexture(t); await frame(); }
+    await Promise.all([...tex].map(t => t.image?.decode?.().catch(() => {}))); for (const t of tex) { renderer.initTexture(t); await frame(); }
     if (self.age !== null || pending) return;
     const parts = [hand, statue, clouds.mesh, halo, shards, ...rings, ...blasts.flatMap(b => [b.fire, b.dome, b.pillar])], was = parts.map(p => p.visible);
     hand.position.y = statue.position.y = clouds.mesh.position.y = halo.position.y = -3000;
     parts.forEach(p => { p.visible = true; });
-    await keTarget(renderer, () => renderer.compileAsync(scene, camera));
+    await panaskanBenda(renderer, scene, camera, parts); // hanya benda tarian ini: menelusuri seluruh kota menahan gambar
     await frame(); await frame(); // dua frame sungguhan: kompilasi shader bayangan dan unggah geometri terjadi sekarang, bukan saat dipakai
     if (self.age === null && !pending) parts.forEach((p, i) => { p.visible = was[i]; });
   };

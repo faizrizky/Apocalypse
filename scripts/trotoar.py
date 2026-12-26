@@ -30,13 +30,15 @@ for c in kr['chains']:
     p = np.array(c['p'], float).reshape(-1, 3); g = [tuple(q[:2]) for q in p if q[2] < .8]
     if len(g) > 1: REL.append(LineString(g).buffer(3, cap_style='flat'))
 RT = STRtree(REL) if REL else None
+def bagian(g, kecil): return [p for p in (g.geoms if hasattr(g, 'geoms') else [g]) if p.geom_type == 'Polygon' and p.area > kecil]
 def pulau(nama): # pulau bundaran di sekeliling tugu, tanpa kolamnya: pelataran batu, bukan trotoar
     q = next((a for a in d['art'] if a[2] and nama in a[2]), None)
     if not q: return Polygon(), Polygon()
     p = Point(q[0] / U, q[1] / U); A = d['a']; AC = np.array(A['c'], float).reshape(-1, 2) / U; g = p.buffer(75, quad_segs=32).difference(unary_union([J[n][0].buffer(J[n][2] / 2, quad_segs=6) for n in JT.query(p.buffer(90)) if J[n][1] < 8]).buffer(1.5).buffer(-1.5)); g = next((b for b in (g.geoms if hasattr(g, 'geoms') else [g]) if b.contains(p)), Polygon())
     kolam = unary_union([bundar(Polygon(AC[A['o'][i] // 2:A['o'][i + 1] // 2]).buffer(0)) for i in range(len(A['t'])) if A['t'][i] == 2 and A['o'][i + 1] - A['o'][i] >= 6 and Polygon(AC[A['o'][i] // 2:A['o'][i + 1] // 2]).buffer(0).intersects(p)]); q = np.array(g.exterior.coords)[:-1]
     for _ in range(3): n = np.roll(q, -1, 0); q = np.stack([q * .75 + n * .25, q * .25 + n * .75], 1).reshape(-1, 2) # tepi luarnya lengkung halus; sisanya diisi aspal
-    return g, Polygon(q).intersection(kolam.centroid.buffer(math.sqrt(kolam.area / math.pi) + 12.5, quad_segs=24)).difference(kolam) # lebar pelataran 12,5 m menurut foto udara
+    bus = unary_union([J[n][0].buffer(J[n][2] / 2 + KANSTIN, quad_segs=6) for n in JT.query(p.buffer(90)) if J[n][1] == 8]) # jalur TransJakarta menyerempet pelataran: pelatarannya yang mengalah
+    return g, max(bagian(Polygon(q).intersection(kolam.centroid.buffer(math.sqrt(kolam.area / math.pi) + 12.5, quad_segs=24)).difference(kolam).difference(bus), 1), key=lambda b: b.area) # lebar pelataran 12,5 m menurut foto udara
 def bundar(g): # kolam yang hampir lingkaran di OSM memang lingkaran (aturan yang sama di city.js)
     return Point(g.centroid).buffer(math.sqrt(g.area / math.pi), quad_segs=24) if g.area > 300 and 4 * math.pi * g.area / g.length ** 2 > .965 else g
 UTUH, PULAU = pulau('Selamat Datang')
@@ -61,7 +63,6 @@ def pol(g): # hanya bidangnya dan selalu sah: titik dan garis sisa operasi dibua
 def kurang(a, b): return pol(shapely.difference(pol(a), pol(b), grid_size=G))
 def iris(a, b): return pol(shapely.intersection(pol(a), pol(b), grid_size=G))
 def gabung(a, b): return pol(shapely.union(pol(a), pol(b), grid_size=G))
-def bagian(g, kecil): return [p for p in (g.geoms if hasattr(g, 'geoms') else [g]) if p.geom_type == 'Polygon' and p.area > kecil]
 def buka(g, e): return g.buffer(-e, join_style='mitre').buffer(e, join_style='mitre') # buang serpihan yang lebih tipis dari 2e
 def per_jalan(L, urut): # trotoar dibelah menurut jalan induknya; ubinnya digambar searah jalan itu (trotoar.js)
     if urut is None: return [(p, -1) for p in L]
@@ -119,15 +120,34 @@ def vi(o, v):
     while v > 127: o.append(v & 127 | 128); v >>= 7
     o.append(v)
 zz = lambda v: v * 2 if v >= 0 else -v * 2 - 1
-if __name__ == '__main__':
-    NX, NZ = math.ceil((X1 - X0) / PETAK), math.ceil((Z1 - Z0) / PETAK); T = [(x, z) for z in range(NZ) for x in range(NX)]
-    if len(sys.argv) > 4: a = list(map(int, sys.argv[4].split(','))); T = [t for t in T if a[0] <= t[0] < a[2] and a[1] <= t[1] < a[3]]
-    mp.set_start_method('fork'); pool = mp.Pool(6); R = [h for h in pool.imap(petak, T, 16) if h]; o = bytearray(); vi(o, len(R)); titik = 0; luas = [0] * 6
-    for tx, tz, H in R:
-        vi(o, tx); vi(o, tz); vi(o, len(H)); ox, oz = X0 + tx * PETAK, Z0 + tz * PETAK
-        for j, cc, induk in H:
-            o.append(j); vi(o, len(cc)); j in (0, 4) and vi(o, induk + 1); luas[j] += Polygon(cc[0][0], [c[0] for c in cc[1:]]).area
-            for q, f in cc:
-                vi(o, len(q)); titik += len(q); px = pz = 0
-                for (x, z), e in zip(q, f): a, c = round((x - ox) / KUANTUM), round((z - oz) / KUANTUM); vi(o, zz(a - px) << 2 | e); vi(o, zz(c - pz)); px, pz = a, c
-    open(KELUAR, 'wb').write(gzip.compress(bytes(o), 9)); print('petak', len(R), 'titik', titik, 'KB', len(gzip.compress(bytes(o), 9)) // 1024, 'luas (ha) trotoar, median rumput, isian, median sempit, ubin pemandu, pelataran', [round(a / 1e4, 1) for a in luas])
+def sandi(tx, tz, H): # satu petak -> byte
+    o = bytearray(); vi(o, tx); vi(o, tz); vi(o, len(H)); ox, oz = X0 + tx * PETAK, Z0 + tz * PETAK
+    for j, cc, induk in H:
+        o.append(j); vi(o, len(cc)); j in (0, 4) and vi(o, induk + 1)
+        for q, f in cc:
+            vi(o, len(q)); px = pz = 0
+            for (x, z), e in zip(q, f): a, c = round((x - ox) / KUANTUM), round((z - oz) / KUANTUM); vi(o, zz(a - px) << 2 | e); vi(o, zz(c - pz)); px, pz = a, c
+    return bytes(o)
+def buka_sandi(b): # berkas lama -> {(tx, tz): byte}, untuk mengganti beberapa petak saja
+    i = 0; P = {}
+    def v():
+        nonlocal i; r = s = 0
+        while True:
+            c = b[i]; i += 1; r |= (c & 127) << s; s += 7
+            if c < 128: return r
+    for _ in range(v()):
+        a = i; t = (v(), v())
+        for _ in range(v()):
+            j = b[i]; i += 1; n = v(); j in (0, 4) and v()
+            for _ in range(n):
+                for _ in range(v() * 2): v()
+        P[t] = b[a:i]
+    return P
+if __name__ == '__main__': # argumen keempat "tx,tz;tx,tz": hanya petak itu yang dihitung ulang, sisanya diambil dari berkas keluaran yang ada
+    NX, NZ = math.ceil((X1 - X0) / PETAK), math.ceil((Z1 - Z0) / PETAK); T = [(x, z) for z in range(NZ) for x in range(NX)]; P = {}
+    if len(sys.argv) > 4: T = [tuple(map(int, t.split(','))) for t in sys.argv[4].split(';')]; P = buka_sandi(gzip.decompress(open(KELUAR, 'rb').read()))
+    if len(T) > 400: mp.set_start_method('fork'); R = mp.Pool(6).imap(petak, T, 16)
+    else: R = map(petak, T)
+    for t, h in zip(T, R):
+        baru = sandi(*h) if h else None; print('petak', t, 'sama' if P.get(t) == baru else 'berubah') if len(sys.argv) > 4 else None; P.pop(t, None) if baru is None else P.__setitem__(t, baru)
+    o = bytearray(); vi(o, len(P)); [o.extend(P[t]) for t in sorted(P, key=lambda t: (t[1], t[0]))]; g = gzip.compress(bytes(o), 9); open(KELUAR, 'wb').write(g); print('petak', len(P), 'KB', len(g) // 1024)

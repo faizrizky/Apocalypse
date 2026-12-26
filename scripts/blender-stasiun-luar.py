@@ -507,7 +507,7 @@ def sudirman(): # aula di atas rel setinggi jalan, atap lengkung, sayap panel ab
     R.bal(-24.75, -24.6, -4, 8, 12.35, 13.9, 'kisi'); R.bal(23.95, 24.1, -4, 8, 12.35, 13.9, 'kisi')
     for v0, v1, s in ((9.9, 13.5, 1), (-13.2, -9.6, -1)): # sayap serong merah di kiri-kanan rel
         for a in (-1, 1):
-            U = (lambda x: -24.6 - x) if a < 0 else (lambda x: 24 + x); L = 46 if a < 0 else 26
+            U = (lambda x: -24.6 - x) if a < 0 else (lambda x: 24 + x); L = 46 if a < 0 else 18
             R.sapuv([(U(0), 6.2), (U(L), 6.2), (U(L + 4), 10.2), (U(0), 10.2)], v0, v1, 'panel_abu'); f = v0 if s > 0 else v1; R.sapuv([(U(L - 9), 6.1), (U(L + .1), 6.1), (U(L + 4.1), 10.3), (U(L - 5), 10.3)], f - .1, f + .1, 'merah'); R.sapuv([(U(-.5), 10.2), (U(L + 5), 10.2), (U(L + 5), 10.5), (U(-.5), 10.9)], v0 - .5, v1 + .5, 'seng_atap')
             for x in range(4, L, 9): R.bal(U(x) - .3, U(x) + .3, (v0 + v1) / 2 - .3, (v0 + v1) / 2 + .3, -.8, 6.2, 'beton')
             R.rinci(lambda: [R.bal(*sorted((U(x), U(x) + .06)), f - .06, f + .06, 6.3, 10.1, 'besi_hitam') for x in range(2, L - 10, 3)])

@@ -65,7 +65,7 @@ export function makeLife(city, scene, models, uDay, mobile, trainModels, peopleM
   const inst = (geo, n, mat = lit) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); m.castShadow = false; group.add(m); return m; };
 
   // ---- jaringan jalan (jaringan.js): ruas terpotong di tiap simpang ----
-  const net = makeNet({ RK, wx, wz, K, lift: city.net.lift, halang: city.halang }), { roads, grid, gk, sample } = net, macet = makeMacet({ roads, RK, street: city.net.street, pusat: [wx(4 * -470), wz(4 * 2200)] }); // pusat kegiatan: sekitar Bundaran HI dan Sudirman
+  const net = makeNet({ RK, wx, wz, K, lift: city.net.lift, halang: city.halang }); for (const r of net.roads) net.lega.lebar(r); /* ruang bebas tiap jalan dihitung sekarang (±1,5 dtk), bukan mendadak saat dibutuhkan */ const { roads, grid, gk, sample } = net, macet = makeMacet({ roads, RK, street: city.net.street, pusat: [wx(4 * -470), wz(4 * 2200)] }); // pusat kegiatan: sekitar Bundaran HI dan Sudirman
   const tmp = { x: 0, z: 0, dx: 0, dz: 1 }, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   const ground = (x, z) => city.heightAt(x, z) - rusak.depthAt(x, z);
 

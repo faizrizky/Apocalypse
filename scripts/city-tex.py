@@ -10,7 +10,7 @@ if sys.argv[1] == '--aaa':  # normal + kekasaran jalan dan trotoar, seng, tembok
     for name, src in {'paver': 'concrete_pavers_02', 'zinc': 'corrugated_iron_02', 'paint': 'painted_plaster_wall', 'concrete': 'concrete_wall_008'}.items():
         a = im(src + '_Diffuse'); a.save(out / f'{name}.webp', quality=82, method=6)
         lin = [((v / 255 + .055) / 1.055) ** 2.4 for px in a.resize((64, 64)).getdata() for v in px]; print(name, [round(sum(lin[i::3]) / 4096, 3) for i in range(3)])
-    for name, src in {'asphalt_n': 'asphalt_02', 'paver_n': 'concrete_pavers_02'}.items():  # RG = normal, B = kekasaran
+    for name, src in {'asphalt_n': 'asphalt_02', 'paver_n': 'concrete_pavers_02', 'paint_n': 'painted_plaster_wall', 'concrete_n': 'concrete_wall_008'}.items():  # RG = normal, B = kekasaran
         r, g, _ = im(src + '_nor_gl').split(); Image.merge('RGB', (r, g, im(src + '_arm').split()[1])).save(out / f'{name}.webp', quality=88, method=6)
     im('clay_roof_tiles_02_nor_gl').save(out / 'roof_n.webp', quality=88, method=6)
     sys.exit()

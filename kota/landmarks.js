@@ -2,6 +2,7 @@
 // Modelnya dibuat di Blender (scripts/blender-monumen.py); letaknya dari data OSM. Daftar landmark mengacu ke JakSim (MIT).
 // Setiap landmark bisa dirobohkan oleh ledakan, bencana, dan tembakan seperti gedung biasa.
 import * as THREE from 'three';
+import { bertekstur } from '../inti/foto.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLACES } from './tempat.js';
 import { PATUNG } from './taman.js';
@@ -12,7 +13,7 @@ import { pasangNegara } from './negara.js';
 import { Q } from '../inti/kualitas.js';
 import { BUNTU, GAYA, MODEL_HALTE, SKYBRIDGE, gayaHalte } from './halte.js';
 
-const TAU = Math.PI * 2, M = { steel: new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: .4, metalness: .7 }), base: new THREE.MeshStandardMaterial({ color: 0xd6d1c6, roughness: .7 }), glass: new THREE.MeshStandardMaterial({ color: 0x8fb0c4, roughness: .15, metalness: .3 }) }, D2R = Math.PI / 180;
+const TAU = Math.PI * 2, M = { steel: bertekstur(new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: .4, metalness: .7 }), 'cat', .6), base: bertekstur(new THREE.MeshStandardMaterial({ color: 0xd6d1c6, roughness: .7 }), 'plester'), glass: new THREE.MeshStandardMaterial({ color: 0x8fb0c4, roughness: .15, metalness: .3 }) }, D2R = Math.PI / 180;
 export function makeLandmarks(city, scene, models = {}) {
   const { wx, wz, names, art, B, ring } = city.net, K = city.K, group = new THREE.Group(); group.name = 'landmarks'; scene.add(group);
   const list = [], v = new THREE.Vector3();
@@ -71,7 +72,7 @@ export function makeLandmarks(city, scene, models = {}) {
   if ((p = artAt(/Sepeda/))) mon('sepeda', { name: 'Tugu Sepeda', x: p[0], z: p[1], size: 5, height: 14, hp: 1.2 });
 
   if (city.taman) for (const [f, name, x, z, rot, size, height, hp] of PATUNG) mon(f, { name, x, z, rot, size, height, hp });
-  if (models.patung) { for (const [f, name, x, z, rot, size, height, hp] of [...PATUNG_KOTA, ...INTEGRASI.map(g => [g.f, g.name, g.x, g.z, 0, g.size, g.height, g.hp])]) { const l = addLm({ build: () => new THREE.Group(), name, x, z, rot, size, height, hp }); l.isi = () => models.patung(f).then(g => { if (!g) return; l.g.add(...g.children); l.rinci = l.g.children.some(m => m.userData.rinci); l.jauhKah = undefined; l.g.updateMatrixWorld(true); out.onIsi?.(l); }); } group.add(models.patung.contoh); }
+  if (models.patung) { for (const [f, name, x, z, rot, size, height, hp] of [...PATUNG_KOTA, ...INTEGRASI.map(g => [g.f, g.name, g.x, g.z, 0, g.size, g.height, g.hp])]) { const l = addLm({ build: () => new THREE.Group(), name, x, z, rot, size, height, hp }); l.isi = () => models.patung(f).then(async g => { if (!g) return; await out.sebelumIsi?.(g); l.g.add(...g.children); l.rinci = l.g.children.some(m => m.userData.rinci); l.jauhKah = undefined; l.g.updateMatrixWorld(true); out.onIsi?.(l); }); } group.add(models.patung.contoh); }
 
   // ---- hiasan atap untuk gedung OSM bernama (gedung tetap ada: tabrakan dan runtuhnya memakai gedung itu) ----
   const decos = new Map(), sign = (text, w, h) => { const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d'); g.fillStyle = '#1b2733'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#f3efe4'; g.font = `bold ${c.height * 0.5}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c.width / 2, c.height / 2 + 4); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, emissive: 0x111111 }); };
@@ -94,21 +95,23 @@ export function makeLandmarks(city, scene, models = {}) {
       l.hp -= power * (1 - Math.min(1, d / (r + 1))) + 0.25; if (l.hp <= 0) { l.dead = true; l.t = 0; if (l.negara !== undefined) city.bayangan?.runtuh(l.negara); city.state.onCollapse?.({ x: l.x, y: l.y, z: l.z, h: l.H, r: l.size * 0.5 }); }
     }
   };
-  const update = (dt, camera) => {
-    camera.getWorldPosition(v);
-    for (const dc of decos.values()) { if (dc.t < 0) continue; dc.t += dt; const k = Math.min(1, dc.t / 1.4); dc.g.position.y = dc.y0 - k * k * 12; dc.g.rotation.x = k * 0.5; dc.g.scale.setScalar(Math.max(0.01, 1 - k)); dc.g.visible = k < 1; }
+  const arah = new THREE.Vector3(), update = (dt, camera) => {
+    camera.getWorldPosition(v); camera.getWorldDirection(arah);
+    for (const dc of decos.values()) { if (dc.t < 0) continue; if (dc.t < 1.4) dc.g.userData.diam = false; dc.t += dt; const k = Math.min(1, dc.t / 1.4); dc.g.position.y = dc.y0 - k * k * 12; dc.g.rotation.x = k * 0.5; dc.g.scale.setScalar(Math.max(0.01, 1 - k)); dc.g.visible = k < 1; }
     for (const l of list) {
-      const d = Math.hypot(l.x - v.x, l.z - v.z); l.g.visible = d - l.size < (l.far ?? 1900); if (l.isi && d < MUAT_DARI) { const f = l.isi; l.isi = null; f(); } { const j = d - l.size > 95 * Q.detail; if (j !== l.jauhKah) { l.jauhKah = j; for (const m of l.g.children) if (m.userData.lod) m.visible = m.userData.lod === (j ? 'jauh' : 'dekat'); } } if (l.rinci && l.g.visible) { const dekat = d - l.size * .5 < 230; if (dekat !== l.dekat) { l.dekat = dekat; for (const m of l.g.children) if (m.userData.rinci) m.visible = dekat; } }
+      const d = Math.hypot(l.x - v.x, l.z - v.z); l.g.visible = d - l.size < (l.far ?? 1900) && (d < l.size + 150 || (l.x - v.x) * arah.x + (l.z - v.z) * arah.z > -l.size); /* di belakang kamera: tidak ditelusuri, bayangannya pun tidak sampai */ if (l.isi && d < MUAT_DARI) { const f = l.isi; l.isi = null; f(); } { const j = d - l.size > 95 * Q.detail; if (j !== l.jauhKah) { l.jauhKah = j; for (const m of l.g.children) if (m.userData.lod) m.visible = m.userData.lod === (j ? 'jauh' : 'dekat'); } } if (l.rinci && l.g.visible) { const dekat = d - l.size * .5 < 230; if (dekat !== l.dekat) { l.dekat = dekat; for (const m of l.g.children) if (m.userData.rinci) m.visible = dekat; } }
       if (l.st && !l.dead) { const dalam = d < l.size && v.y < l.y + l.H && l.st.petak.some(p => { const c = Math.cos(p.rot), s = Math.sin(p.rot), dx = v.x - X(p.x), dz = v.z - Z(p.z); return Math.abs(dx * c - dz * s) < p.w * K && Math.abs(dx * s + dz * c) < p.d * K; }); if (dalam !== l.bening) { l.bening = dalam; for (const m of l.g.children) if (m.userData.kaca) m.material = kacaStasiun(dalam); } }
       // LOD: kusen, pagar, dan rangka kecil hanya dari dekat
       if (!l.dead || l.k >= 1) continue;
       l.t += dt; const dur = 1.6 + l.H / 16; l.k = Math.min(1, l.t / dur); const c = l.k * l.k * (3 - 2 * l.k), s = 1 - 0.94 * c, base = l.size * 0.12 / K; // tinggi menyusut; sedikit condong dan melebar
-      l.g.scale.set(l.s0.x * (1 + 0.14 * c), l.s0.y * s, l.s0.z * (1 + 0.14 * c)); l.g.rotation.z = Math.sin(l.k * 3.1) * 0.05 * (l.size > 20 * K ? 1 : 2); void base;
+      l.g.userData.diam = false; l.g.scale.set(l.s0.x * (1 + 0.14 * c), l.s0.y * s, l.s0.z * (1 + 0.14 * c)); l.g.rotation.z = Math.sin(l.k * 3.1) * 0.05 * (l.size > 20 * K ? 1 : 2); void base;
       const front = l.H * s; city.state.onCollapsing?.({ x: l.x, y: l.y, z: l.z, h: l.H, r: l.size * 0.5, k: l.k, front, dt });
       city.debris(l.x, l.y + front, l.z, l.size * 0.45, Math.floor(Math.min(80, l.H * 1.7) * dt / dur * 12 + Math.random()));
     }
   };
-  const restore = () => { for (const dc of decos.values()) { dc.t = -1; dc.g.position.y = dc.y0; dc.g.rotation.x = 0; dc.g.scale.setScalar(1); dc.g.visible = true; }
-    for (const l of list) { if (!l.dead && l.hp === l.hp0) continue; l.dead = false; l.hp = l.hp0; l.k = 0; l.g.scale.copy(l.s0); l.g.rotation.z = 0; } };
-  const out = { onIsi: null, hit, update, restore, list, group, tempat: list.map(l => ({ name: l.name, x: l.x, z: l.z, r: l.size + 45 })), setVisible: vis => { group.visible = vis; } }; return out;
+  const restore = () => { for (const dc of decos.values()) { dc.t = -1; dc.g.userData.diam = false; dc.g.position.y = dc.y0; dc.g.rotation.x = 0; dc.g.scale.setScalar(1); dc.g.visible = true; }
+    for (const l of list) { if (!l.dead && l.hp === l.hp0) continue; l.dead = false; l.hp = l.hp0; l.k = 0; l.g.userData.diam = false; l.g.scale.copy(l.s0); l.g.rotation.z = 0; } };
+  const batasi = (x, z, r) => { const L = list.filter(l => l.g.visible && Math.hypot(l.x - x, l.z - z) - l.size > r); for (const l of L) l.g.visible = false; return () => { for (const l of L) l.g.visible = true; }; };
+  group.updateMatrixWorld = () => { for (const c of group.children) if (c.visible && !c.userData.diam) { c.updateMatrixWorld(true); c.userData.diam = true; } }; // tugu tidak bergerak: cukup dihitung sekali saat tampak, dan lagi selama runtuh
+  const out = { onIsi: null, batasi, hit, update, restore, list, group, tempat: list.map(l => ({ name: l.name, x: l.x, z: l.z, r: l.size + 45 })), setVisible: vis => { group.visible = vis; } }; return out;
 }

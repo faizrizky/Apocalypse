@@ -9,6 +9,7 @@ import { HP } from './kualitas.js';
 
 export const MAKS_LAMPU = HP ? 8 : 32;
 export const LAMPU = { uLampuN: { value: 0 }, uLampuP: { value: new Float32Array(MAKS_LAMPU * 4) }, uLampuD: { value: new Float32Array(MAKS_LAMPU * 4) }, uLampuC: { value: new Float32Array(MAKS_LAMPU * 4) } }; // P: letak, jangkauan · D: arah, jenis (0 lampu jalan, 1 lampu depan, 2 titik) · C: warna, ukuran sumber (m)
+export const RUMPUT = { uRum: { value: 0 } }; // jangkauan helai rumput 3D (kota/rumput.js): tanah di bawahnya digelapkan supaya pangkal helai menyatu
 export const ALAM = { value: new THREE.Vector4() }; // basah 0..1, hujan 0..1, kuat bayangan mikro, 1 = tulis kilap ke alfa
 export const AWAN = { tAwanB: { value: null }, uAwan: { value: new THREE.Vector4() }, uAwanS: { value: new THREE.Vector2() } }; // peta bayangan awan: asal x z, 1 / luas, kuat; geseran menurut tinggi titik
 // ruang dalam terdekat (kota/ruang.js). P: pusat, 1 = gerbong · H: setengah lebar, tinggi, panjang, seberapa tertutup · A: cos dan sin sudutnya, rapat debu, jarak antarpintu gerbong · S: arah ke matahari menurut kotak · C: cahaya matahari
@@ -129,18 +130,19 @@ gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0., 64.); /* kilau matahari dari deka
 // Lampu malam terdekat. Sumber: fungsi yang mengisi calon [x, y, z, ax, ay, az, jenis, r, g, b, ukuran, jangkauan]. Dipilih menurut jarak ke pemain saja, tidak pernah menurut arah kamera: kalau ikut arah, dinding menyala dan padam saat menengok.
 // Lampu mobil punya jatah sendiri supaya mobil lewat tidak merebut jatah lampu jalan
 export const JAUH_LAMPU = { value: new THREE.Vector3(0, 0, 0), mobil: 0 }; // pusat dan jari-jari lampu sungguhan; di luar itu genangan cahaya tempelan (kota/roads.js) yang mengambil alih
+export const LAMPU_VERSI = { n: 0 }; // naik tiap kali isi larik lampu berubah (inti/hemat.js)
 const penuh = [0, 0];
 export const aturLampu = (sumber, x, z, malam, maks) => {
   if (malam < .02 || !maks) { LAMPU.uLampuN.value = 0; JAUH_LAMPU.value.set(x, z, 0); JAUH_LAMPU.mobil = 0; return; }
   const calon = [], jatah = Math.max(1, Math.round(maks * .28)); let n = 0; for (const f of sumber) f(calon, x, z); for (const c of calon) c.d = Math.hypot(c[0] - x, c[2] - z); calon.sort((a, b) => a.d - b.d);
   for (const [k, L, m] of [[0, calon.filter(c => c[6] !== 1), maks - jatah], [1, calon.filter(c => c[6] === 1), jatah]]) { const R = Math.min(L[m]?.d ?? 260, 260); penuh[k] += (R - penuh[k]) * (Math.abs(R - penuh[k]) > 80 ? 1 : R < penuh[k] ? .25 : .08);
     for (const c of L.slice(0, m)) { const w = (1 - THREE.MathUtils.smoothstep(c.d, penuh[k] * .72, penuh[k])) * malam; if (w < .004) continue; LAMPU.uLampuP.value.set([c[0], c[1], c[2], c[11]], n * 4); LAMPU.uLampuD.value.set([c[3], c[4], c[5], c[6]], n * 4); LAMPU.uLampuC.value.set([c[7] * w, c[8] * w, c[9] * w, c[10]], n * 4); n++; } }
-  LAMPU.uLampuN.value = n; JAUH_LAMPU.value.set(x, z, calon.some(c => c[6] === 0) ? penuh[0] : 0); JAUH_LAMPU.mobil = penuh[1]; };
+  LAMPU_VERSI.n++; LAMPU.uLampuN.value = n; JAUH_LAMPU.value.set(x, z, calon.some(c => c[6] === 0) ? penuh[0] : 0); JAUH_LAMPU.mobil = penuh[1]; };
 // serpihan di tanah dekat: daun kering di bawah pepohonan dan kerikil halus; w = meter, px = lebar piksel (m), k = kelebatan 0..1; a = tutupan
 export const SERPIH_GLSL = `
 float sH(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); } float sN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(sH(i), sH(i + vec2(1, 0)), f.x), mix(sH(i + vec2(0, 1)), sH(i + 1.), f.x), f.y); }
 vec4 serpih(vec2 w, float px, float k) { if (px > .028 || k < .02) return vec4(0.); vec4 o = vec4(0.); float jelas = 1. - smoothstep(.012, .028, px);
-  { vec2 c = floor(w / .085), h = vec2(sH(c + 3.1), sH(c + 7.7)); if (h.x < .1 * k + .1 * k * sN(w * .8)) { vec2 f = (fract(w / .085) - .5 - (h.yx - .5) * .5) * .085; float r = .005 + .009 * h.y, d = length(f * vec2(1., .7 + .6 * h.y)) - r; o = vec4(mix(vec3(.07), vec3(.3, .28, .25), h.y) * (.8 + .5 * smoothstep(-r, r, f.x + f.y)), 1. - smoothstep(-px, px, d)); } }
+  { mat2 M = mat2(.8, .6, -.6, .8); vec2 u = M * w / .06, c = floor(u), h = vec2(sH(c + 3.1), sH(c + 7.7)); if (h.x < .015 * k + .16 * k * smoothstep(.45, .85, sN(w * 1.7))) { vec2 f = (fract(u) - .5 - vec2(sH(c + 13.), sH(c + 17.)) * .7 + .35) * .06; float a = h.y * 40., r = .002 + .005 * h.y * h.y; f = mat2(cos(a), -sin(a), sin(a), cos(a)) * f; float s = atan(f.y, f.x), d = length(f * vec2(1., 1.45)) - r * (1. + .16 * sin(s * 3. + a) + .1 * sin(s * 5. + a * 2.)); o = vec4(mix(vec3(.045), vec3(.15, .135, .115), h.y) * (.7 + .5 * smoothstep(-r, r, f.x + f.y)), 1. - smoothstep(-px, px, d)); } } // kerikil kecil, bergerombol, bentuknya tidak bulat
   for (int i = 0; i < 2; i++) { vec2 q = w + float(i) * vec2(.113, .067), c = floor(q / .23); float h = sH(c + float(i) * 9.), h2 = sH(c + 5.3), h3 = sH(c + 11.9), lebat = smoothstep(.42, .78, sN(w * .16 + 3.)) * k; if (h > .05 + .5 * lebat) continue;
     vec2 f = (fract(q / .23) - .5) * .23 - (vec2(h2, h3) - .5) * .1; float a = h2 * 6.2832, L = .035 + .03 * h3; f = mat2(cos(a), -sin(a), sin(a), cos(a)) * f; float t = f.x / L, d = abs(f.y + .006 * t * t) - L * .4 * max(0., 1. - t * t), kena = (1. - smoothstep(-px, px, d)) * step(abs(t), 1.); vec3 wr = mix(mix(vec3(.16, .085, .035), vec3(.25, .17, .055), h3), vec3(.12, .17, .045), step(.86, h)); o = mix(o, vec4(wr * (1. - .35 * smoothstep(.0035, .001, abs(f.y))) * (.75 + .5 * smoothstep(-.02, .02, f.y)), 1.), kena); }
   o.a *= jelas; return o; }`;

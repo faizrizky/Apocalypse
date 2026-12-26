@@ -46,6 +46,7 @@ import { loadBiju } from './jurus/biju.js';
 import { loadKurama } from './jurus/kurama.js';
 import { makeApocalypse } from './bencana/apocalypse.js';
 import { makeSun, makeMoon, MOON_DIR } from './bencana/sun.js';
+import { geser, sisaLaju } from './inti/dorong.js';
 import { loadTruck, WHEEL_R, AXLES, TRACK } from './tokoh/truck.js';
 import { makeParticles, SunPass, makeFlame, ScreenPass } from './inti/fx.js';
 import { rusak } from './kota/rusak.js';
@@ -59,6 +60,8 @@ import { makePagar, MODEL_PAGAR } from './kota/pagar.js';
 import { daftarUmum, makePapanNegara } from './kota/negara.js';
 import { muatRakit } from './kota/stasiun.js';
 import { padat } from './kota/bahan.js';
+import { urutPadat, hematSeragam, segarkanSeragam, pisahBentuk, diamkan } from './inti/hemat.js';
+import { panaskanDunia, panaskanBenda } from './inti/panas.js';
 import { makeRumput } from './kota/rumput.js';
 import { makePeta } from './kota/peta.js';
 import { WaterPass } from './kota/water.js';
@@ -80,7 +83,7 @@ import { makePangkalan } from './kota/pangkalan.js';
 import { makeTanda } from './kota/tanda.js';
 import { makeNaik, siapkanKepala } from './kota/naik.js';
 import { makeDebu } from './kota/debu.js';
-import { Q, TINGKAT, EFEK, BAGIAN, TEKSTUR, CUACA, GESERAN, SETEL, aturSetel, pasangKualitas, saat, jagaTekstur } from './inti/kualitas.js';
+import { Q, TINGKAT, EFEK, BAGIAN, TEKSTUR, CUACA, WAKTU, GESERAN, SETEL, aturSetel, pasangKualitas, saat, jagaTekstur } from './inti/kualitas.js';
 import { Lensa } from './inti/lensa.js';
 import { LayarHdr, bisaHdr } from './inti/hdr.js';
 import { CahayaPass, petaKabut } from './inti/cahaya.js';
@@ -551,6 +554,14 @@ const HUMANOIDS = {
 // model kedua: jurus, suara, dan ukuran karakternya sama, hanya berkas modelnya yang lain (kecuali jurus 3 Mark 50: senjata nanonya)
 HUMANOIDS.ironman2 = { ...HUMANOIDS.ironman, base: 'ironman', url: './assets/ironman2.glb', build: 1, toe: 2.2, splay: 0.11, skill3: 'Nano Cannon' };
 HUMANOIDS.thor2 = { ...HUMANOIDS.thor, base: 'thor', url: './assets/thor2.glb' };
+// semua model karakter diambil diam-diam sesudah game terbuka, satu per satu, lalu disimpan di memori halaman: saat karakter dipilih tidak ada yang diunduh lagi.
+// Tidak mengandalkan cache browser (bisa dimatikan atau dibuang). Di HP atau mode hemat data tetap diambil saat dipilih saja (±90 MB).
+const SIAP = new Map();
+THREE.DefaultLoadingManager.setURLModifier(u => SIAP.get(u) ?? u);
+if (!matchMedia('(pointer: coarse)').matches && !navigator.connection?.saveData) setTimeout(async () => {
+  for (const url of new Set([...Object.values(HUMANOIDS).map(h => h.url), ...['kame', 'biju', 'kurama', 'kurama-biju', 'run', 'an26', 'nano', 'buddha'].map(n => `./assets/${n}.glb`)]))
+    await fetch(url).then(async r => { if (r.ok) SIAP.set(url, URL.createObjectURL(await r.blob())); }).catch(() => {});
+}, 3000);
 const baseOf = id => HUMANOIDS[id]?.base ?? id;
 const tallOf = id => 14 * (HUMANOIDS[id]?.size ?? 1); // meter
 const fighters = {};
@@ -569,6 +580,7 @@ const announce = set => {
 // Tiap lampu dihitung shader di setiap piksel; 6 karakter x 4 lampu membuat FPS turun walau karakternya tidak dipakai.
 // Jumlah lampu selalu sama untuk karakter mana pun, jadi shader yang sudah dikompilasi terus dipakai ulang.
 const sceneLights = () => { const out = new Set(); scene.traverse(o => { if (o.isLight) out.add(o); }); return out; };
+let kotaSiap = false; const siapkanKota = () => { if (kotaSiap || !city) return; kotaSiap = true; city.siapkan(renderer, scene, camera); };
 const useLightsOf = who => { for (const f of Object.values(fighters)) if (f?.lights) for (const l of f.lights) { if (f === who) { if (!l.parent) l.userData.home.add(l); } else l.removeFromParent(); } };
 let ironFoot = 0;
 const ironStep = run => { // zirah menapak: hentakan logam kiri-kanan bergantian, disusul dengung servo kaki yang mengayun (kalau berjalan)
@@ -621,7 +633,7 @@ bindSkills(window, () => vital.phase === 'out' || locked() ? null : jaeger, mana
 const jaegerButton = document.getElementById('jaeger');
 // pemanasan di latar belakang: unduh patung, unggah tekstur satu per frame, kompilasi shader tanpa menahan frame
 // (tanpa ini menekan 6 atau ganti Gipsy pertama kali terasa lag)
-let warmedUp = false; // dipanaskan hanya setelah karakter pertama dipilih, bukan saat menu
+let duniaPanas = false, warmedUp = false; // dipanaskan hanya setelah karakter pertama dipilih, bukan saat menu
 const warmUp = () => { if (warmedUp) return; warmedUp = true; setTimeout(async () => { try { await jaeger?.warm(renderer, scene, camera); if (jaeger) jaeger.warmed = true; if (!coarse) await abhaya.warm(renderer, scene, camera); } // di HP tidak mengunduh patung dan musik (17 MB) sebelum dipakai
    catch (e) { console.warn('pemanasan gagal:', e); } }, 1200); };
 if (!jaeger && !coarse) jaegerButton.hidden = true;
@@ -888,7 +900,7 @@ const setMap = async id => {
       await tahap('Memuat kendaraan', .54); const mobil = await kendaraan; await tahap('Memuat kereta', .58); const kereta_ = await sepur; await tahap('Memuat warga', .61); const orang_ = await warga; await tahap('Mengisi jalan', .64);
       life = makeLife(city, scene, mobil, SKY.day, matchMedia('(pointer: coarse)').matches, kereta_, orang_); citySound = makeCitySound({ city, life, K: city.K });
       await tahap('Membangun monumen', .67); landmarks = makeLandmarks(city, scene, Object.assign(...await tempat)); weather = makeWeather(scene, { x: 2600, z: 3400 }, city.spawn);
-      ruang = makeRuang(landmarks.list, life.rail); badan = makeTabrak({ putus: rusak.putus }); for (const g of [city.group, life.group]) g.traverse(o => { if (o.userData.padat) badan.add(o, o.userData.mati); }); for (const l of landmarks.list) badan.add(l.g, () => l.k > .3); landmarks.onIsi = l => badan.add(l.g, () => l.k > .3); life.badan = badan;
+      ruang = makeRuang(landmarks.list, life.rail); badan = makeTabrak({ putus: rusak.putus }); for (const g of [city.group, life.group]) g.traverse(o => { if (o.userData.padat) badan.add(o, o.userData.mati); }); for (const l of landmarks.list) badan.add(l.g, () => l.k > .3); landmarks.onIsi = l => badan.add(l.g, () => l.k > .3); landmarks.sebelumIsi = g => panaskanBenda(renderer, scene, camera, g); life.badan = badan;
       await tahap('Memasang toko dan peta', .7); try { const [[alamat, poi, dataKereta], pintu, muka] = await Promise.all([muatAlamat('./assets/city/'), makePintu({ group: life.group, base: './assets/city/', uDay: SKY.day, mobile: coarse, warna: warnaToko }).catch(e => console.warn('pintu masuk tidak dimuat:', e)), new THREE.TextureLoader().loadAsync('./assets/city/tex/toko.webp'), document.fonts?.load('700 20px "Barlow Condensed"')]); muka.colorSpace = THREE.SRGBColorSpace; muka.anisotropy = 8; const { wx, wz, U } = city.net;
         toko = makeToko({ poi, tex: muka, city, net: life.net, pintu, group: life.group, uDay: SKY.day, K: city.K, mobile: matchMedia('(pointer: coarse)').matches }); life.toko = toko; if (pintu) life.sisip.push(pintu.satpam); hias = makeHias({ city, net: life.net, group: life.group, toko: toko.list }); pagar = await muatRakit('./assets/city/', MODEL_PAGAR).then(M => makePagar({ city, net: life.net, group: life.group, M, toko: toko.list, parkir: life.traffic.parkir })).catch(e => (console.warn('Pagar tidak dimuat:', e), null)); if (city.negara) try { life.sisip.push((papanNegara = makePapanNegara({ city, net: life.net, group: life.group, NG: city.negara, pagar })).update); } catch (e) { console.warn('papan nama gedung negara tidak dibuat:', e); } if (city.negara?.umum) try { life.sisip.push(makePapanNegara({ city, net: life.net, group: life.group, NG: city.negara, pagar, daftar: daftarUmum(city.negara.umum), T: 1 }).update); } catch (e) { console.warn('papan nama layanan umum tidak dibuat:', e); } { const net = life.net; rumput = makeRumput({ group: life.group, uTime: city.uTime, tanah: city.tanahU, liar: city.liar, letak: (x, z) => { if (!city.hijau(x, z) || city.lapangan?.di(x, z) || bawah?.gerbang?.di(x, z)) return NaN; const d = net.dekat(x, z, r => !r.up, 0); return d && d.d < net.roads[d.id].w / 2 + .3 ? NaN : city.heightAt(x, z); } }); }
         peta = makePeta({ city, life, poi, alamat, kereta: dataKereta, K: city.K, scene, siapa: dimanaPemain, onAuto: mulaiOtomatis, tempat: [...PLACES.filter(p => !p.st).map(p => ({ name: p.name, x: wx(p.x * U), z: wz(p.z * U), r: Math.max(p.w, p.d) + 45 })), ...landmarks.tempat.filter(t => !t.name.startsWith('Stasiun ') || /GBK|Akuatik|Lama/.test(t.name))] }); } catch (e) { console.warn('toko atau peta tidak dimuat:', e); }
@@ -897,7 +909,7 @@ const setMap = async id => {
       naik = makeNaik({ traffic: life.traffic, life, scene, city, badan: () => badan, pijak: (x, z, y) => pijakBenda(x, z, y), air: (x, z) => waterAt(x, z), batas: () => LIMIT, suara: () => audio, kabar: (...a) => peta?.kabar(...a), kamera: d => { view.yaw -= d; follow += d; } });
       { const bekas = makeTracks(1200, (x, z, y) => pijakBenda(x, z, y), 0x0b0b0c); bekas.mesh.material.opacity = .55; life.group.add(bekas.mesh); debuJalan = makeDebu({ asap: cdust, debu: dust, bekas, TF: life.traffic, aspal: (x, z, y) => city.diAspal(x, z, .4, 8) || y > city.tanah(x, z) + .8, jarak: coarse ? 30 : 60 }); }
       if (bawah) try { bawah.gerbang = await makeGerbang({ pintu: bawah.pintu, city, group: life.group, badan, uDay: SKY.day, base: './assets/city/' }); } catch (e) { console.warn('pintu masuk MRT tidak dibuat:', e); }
-      await tahap('Menyiapkan pohon dan cahaya', .75); for (const g of [city.group, life.group, landmarks.group, weather.group, bawah?.group]) if (g) g.userData.kota = true, g.traverse(o => { for (const m of [].concat(o.material ?? [])) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; }); /* tanpa ini kaca dua sisi disusun ulang dua kali tiap gambar */ padat(city.group); padat(landmarks.group); city.siapkan(renderer, scene, camera); // bahan baru dikompilasi sekarang, bukan saat bencana pertama (menghindari macet sesaat)
+      await tahap('Menyiapkan pohon dan cahaya', .75); for (const g of [city.group, life.group, landmarks.group, weather.group, bawah?.group]) if (g) g.userData.kota = true, g.traverse(o => { for (const m of [].concat(o.material ?? [])) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; }); /* tanpa ini kaca dua sisi disusun ulang dua kali tiap gambar */ padat(city.group); padat(landmarks.group); for (const g of [city.group, life.group, landmarks.group]) pisahBentuk(g); diamkan(life.group); scene.matrixAutoUpdate = false; /* adegan tidak pernah digeser: tanpa ini semua letak benda dihitung ulang tiap gambar */ if (!HUMANOIDS[chosen]) siapkanKota(); // bahan baru dikompilasi sekarang, bukan saat bencana pertama (menghindari macet sesaat). Karakter punya lampu sendiri: kotanya disiapkan sesudah karakternya dimuat, supaya tidak disusun dua kali
       { const dmg = city.damage; city.damage = (x, z, r, p, ...a) => { life.blast(x, z, Math.min(r, 200)); landmarks.hit(x, z, r, p); return dmg(x, z, r, p, ...a); }; } // ledakan dan runtuhan juga melempar kendaraan dan membuat orang lari
       await jaeger?.warm?.(renderer, scene, camera).catch(() => {});
     }
@@ -1027,14 +1039,14 @@ const deployNow = async () => {
     if (!fighters[id]) { // dimuat saat pertama dipilih
       const button = document.getElementById('deploy'); deploying = true; button.textContent = '◈ Memuat…';
       const got = {}, from = entering.k, files = id === 'naruto' ? 4 : baseOf(id) === 'ironman' && !intro ? 2 : 1; // tiap berkas menyumbang menurut byte-nya; ukuran total dibaca dari server
-      const f = await makeFighter(id, (name, e) => { got[name] = [e.loaded, e.total || Math.max(e.loaded * 1.5, 12e6)]; const all = Object.values(got), k = all.reduce((s, [a]) => s + a, 0) / all.reduce((s, [, b]) => s + b, 0) * all.length / files; enterStep('MENGUNDUH MODEL', from + (0.8 - from) * k); });
+      const f = await makeFighter(id, (name, e) => { got[name] = [e.loaded, e.total || Math.max(e.loaded * 1.5, 12e6)]; const all = Object.values(got), k = all.reduce((s, [a]) => s + a, 0) / all.reduce((s, [, b]) => s + b, 0) * all.length / files; enterStep('MEMUAT MODEL', from + (0.8 - from) * k); });
       enterStep(TEKS_EFEK, 0.8); await new Promise(r => setTimeout(r, 60));
       useLightsOf(f); // susunan lampu sama seperti saat dimainkan, baru dipanaskan: shader yang dikompilasi langsung terpakai
-      await f?.warm(renderer, scene, camera, k => enterStep(TEKS_EFEK, 0.8 + 0.15 * k)).catch(() => {}); if (f) f.warmed = true; enterStep('MASUK KE DUNIA', 0.95);
+      if (f) siapkanKota(); await life?.rail?.siapDalam?.(); await f?.warm(renderer, scene, camera, k => enterStep(TEKS_EFEK, 0.8 + 0.15 * k)).catch(() => {}); if (f) f.warmed = true; enterStep('MASUK KE DUNIA', 0.95);
       deploying = false; button.textContent = f ? '◈ Mulai' : '◈ Unduhan gagal · tekan lagi';
     }
     if (!fighters[id]) return; // gagal dimuat: tetap di menu
-    useLightsOf(fighters[id]);
+    useLightsOf(fighters[id]); siapkanKota();
     if (!fighters[id].warmed) { enterStep(TEKS_EFEK, 0.8); fighters[id].warmed = true; await fighters[id].warm(renderer, scene, camera, k => enterStep(TEKS_EFEK, 0.8 + 0.15 * k)).catch(() => {}); enterStep('MASUK KE DUNIA', 0.95); } // pemanasan ulang sekali: objek yang dimuat setelah pemanasan awal (Zeus, patung) ikut dikompilasi
     jaeger = fighters[id];
     { const b = document.querySelector('#jfly .three'); b.hidden = !HUMANOIDS[id].skill3; for (const m of document.querySelectorAll('#jfly .mj')) m.hidden = !jaeger.hammer; b.querySelector('span').textContent = HUMANOIDS[id].skill3 ?? ''; document.querySelector('#jfly .four').hidden = !HUMANOIDS[id].skill4; }
@@ -1051,7 +1063,9 @@ const deployNow = async () => {
   else {
     if (jaeger?.active) { await toggleJaeger(); if (jaeger.active) return; } // Gipsy sedang terbang/terpental: belum bisa ditinggal
     if ((id === 'drone') !== piloting) swap();
+    if (mapId === 'city' && !duniaPanas) { duniaPanas = true; siapkanKota(); await life?.rail?.siapDalam?.(); await panaskanDunia(renderer, scene, camera, k => enterStep(TEKS_EFEK, .8 + .15 * k)).catch(e => console.warn('pemanasan kota gagal:', e)); } // karakter memanaskan dunia lewat warm() miliknya sendiri
   }
+  hematkan(); segarkanSeragam(renderer, scene);
   selectEl.hidden = true; backButton.hidden = false; backButton.dataset.ready = '1';
   audio?.duck(current() !== 'truck'); audio?.still(false);
   warmUp();
@@ -1156,17 +1170,17 @@ const muteButton = document.getElementById('mute');
 if (handheld.matches) selectEl.querySelector('.hint').textContent = 'KETUK KARTU UNTUK MEMILIH · KETUK MULAI UNTUK MASUK';
 if (handheld.matches) { jaegerButton.textContent = '🤖'; jaegerButton.setAttribute('aria-label', 'Gipsy Danger'); swapButton.textContent = '🛸'; muteButton.textContent = '⚙'; swapButton.setAttribute('aria-label', 'Ganti truk/drone'); muteButton.setAttribute('aria-label', 'Suara'); }
 const settingEl = document.getElementById('setting'), volEl = document.getElementById('settingV'); let bisu = false; try { volEl.value = localStorage.getItem('volume') ?? 100; } catch { volEl.value = 100; }
-const PILIHAN = { tekstur: TEKSTUR, grafik: TINGKAT, cuaca: CUACA }, pilihanKini = p => p === 'grafik' ? Q.id : p === 'cuaca' ? SETEL.cuaca : Q.tekstur, ketSetting = settingEl.querySelector('.ket'); settingEl.querySelector('.efek').innerHTML = Object.entries(BAGIAN).map(([judul, isi]) => `<fieldset><legend>${judul}</legend>${isi.split(' ').map(k => `<label><input type="checkbox" data-e="${k}">${EFEK[k][0]}</label>`).join('')}</fieldset>`).join(''); settingEl.querySelector('.geser').innerHTML = Object.entries(GESERAN).map(([k, [nama, a, , b, s]]) => `<label for="geser-${k}">${nama}</label><input id="geser-${k}" type="range" data-s="${k}" min="${a}" max="${b}" step="${s}"><output for="geser-${k}"></output>`).join('');
+const PILIHAN = { tekstur: TEKSTUR, grafik: TINGKAT, cuaca: CUACA, waktu: WAKTU }, pilihanKini = p => p === 'grafik' ? Q.id : p === 'cuaca' || p === 'waktu' ? SETEL[p] : Q.tekstur, ketSetting = settingEl.querySelector('.ket'); settingEl.querySelector('.efek').innerHTML = Object.entries(BAGIAN).map(([judul, isi]) => `<fieldset><legend>${judul}</legend>${isi.split(' ').map(k => `<label><input type="checkbox" data-e="${k}">${EFEK[k][0]}</label>`).join('')}</fieldset>`).join(''); settingEl.querySelector('.geser').innerHTML = Object.entries(GESERAN).map(([k, [nama, a, , b, s]]) => `<label for="geser-${k}">${nama}</label><input id="geser-${k}" type="range" data-s="${k}" min="${a}" max="${b}" step="${s}"><output for="geser-${k}"></output>`).join('');
 const gambarSetting = () => { for (const [p, D] of Object.entries(PILIHAN)) { const kini = pilihanKini(p), ids = Object.keys(D), el = settingEl.querySelector(`[data-p=${p}]`); el.querySelector('output').textContent = D[kini].nama; el.querySelector('[data-g="-1"]').disabled = kini === ids[0]; el.querySelector('[data-g="1"]').disabled = kini === ids.at(-1); } for (const el of settingEl.querySelectorAll('[data-e]')) el.checked = Q[el.dataset.e]; for (const el of settingEl.querySelectorAll('[data-s]')) { el.value = SETEL[el.dataset.s]; el.nextElementSibling.textContent = SETEL[el.dataset.s] + GESERAN[el.dataset.s][5]; } settingEl.querySelector('.volume').textContent = bisu ? 'mati' : volEl.value + '%'; settingEl.querySelector('.bisu').textContent = bisu ? 'Nyalakan (N)' : 'Matikan (N)'; };
 const toggleSound = () => { wake(); bisu = audio.toggle(); muteButton.textContent = handheld.matches ? (bisu ? '🔇' : '⚙') : bisu ? '⚙ Setting · suara mati' : '⚙ Setting'; gambarSetting(); };
 const fpsEl = settingEl.querySelector('.fps b'); let gambarFps = 0, sejakFps = 0;
 const bukaSetting = e => { e.currentTarget.blur(); gambarSetting(); jelaskan(); for (const k in input) input[k] = false; settingEl.showModal(); };
 muteButton.addEventListener('click', bukaSetting); document.getElementById('settingMenu').addEventListener('click', bukaSetting);
 const terapkan = (id, ubah, fokus) => { ketSetting.textContent = 'Menerapkan… gambar bisa berhenti beberapa detik.'; requestAnimationFrame(() => setTimeout(() => { pasangKualitas(id, ubah); requestAnimationFrame(() => setTimeout(() => { for (const p of [...renderer.info.programs]) p.getUniforms(); gambarSetting(); jelaskan(fokus); if (fokus.disabled) fokus.parentElement.querySelector('button:enabled')?.focus(); }, 0)); }, 30)); }; // MSAA yang berubah membuat GPU menyusun ulang semua bahan
-const jelaskan = el => { const e = el?.closest?.('label')?.querySelector('[data-e]')?.dataset.e, p = el?.closest?.('[data-p]')?.dataset.p; ketSetting.textContent = e ? EFEK[e][1] : p === 'tekstur' ? 'Seberapa tajam gambar aspal, tembok, dan baju saat dilihat dari dekat.' : p === 'cuaca' ? 'Hujan membasahi jalan dalam beberapa detik; sesudah reda, jalan mengering sekitar satu menit.' : TINGKAT[Q.id].ket; };
+const jelaskan = el => { const e = el?.closest?.('label')?.querySelector('[data-e]')?.dataset.e, p = el?.closest?.('[data-p]')?.dataset.p; ketSetting.textContent = e ? EFEK[e][1] : p === 'tekstur' ? 'Seberapa tajam gambar aspal, tembok, dan baju saat dilihat dari dekat.' : p === 'cuaca' ? 'Hujan membasahi jalan dalam beberapa detik; sesudah reda, jalan mengering sekitar satu menit.' : p === 'waktu' ? (multi ? 'Di mode bersama, jam langit mengikuti semua pemain; pilihan ini berlaku saat bermain sendiri.' : 'Pilih jam yang ditahan, atau biarkan berjalan: satu hari penuh enam menit.') : TINGKAT[Q.id].ket; };
 for (const t of ['pointerover', 'focusin']) settingEl.addEventListener(t, e => { if (e.target.closest('label, [data-p]')) jelaskan(e.target); });
 settingEl.addEventListener('change', e => { const k = e.target.dataset.e; if (k) terapkan(Q.id, { ...Q.ubah, [k]: e.target.checked }, e.target); });
-settingEl.addEventListener('click', e => { const g = +e.target.dataset?.g, p = e.target.closest('[data-p]')?.dataset.p; if (g) { const ids = Object.keys(PILIHAN[p]), id = ids[ids.indexOf(pilihanKini(p)) + g]; if (id) p === 'cuaca' ? (aturSetel('cuaca', id), gambarSetting(), jelaskan(e.target)) : p === 'grafik' ? terapkan(id, {}, e.target) : terapkan(Q.id, { ...Q.ubah, tekstur: id }, e.target); } /* tingkat baru membawa centang bawaannya */ else if (e.target.closest('.asal')) { for (const k in GESERAN) aturSetel(k, GESERAN[k][2]); gambarSetting(); } else if (e.target.closest('.bisu')) toggleSound(); else if (e.target === settingEl || e.target.closest('.tutup')) settingEl.close(); });
+settingEl.addEventListener('click', e => { const g = +e.target.dataset?.g, p = e.target.closest('[data-p]')?.dataset.p; if (g) { const ids = Object.keys(PILIHAN[p]), id = ids[ids.indexOf(pilihanKini(p)) + g]; if (id) p === 'cuaca' || p === 'waktu' ? (aturSetel(p, id), gambarSetting(), jelaskan(e.target)) : p === 'grafik' ? terapkan(id, {}, e.target) : terapkan(Q.id, { ...Q.ubah, tekstur: id }, e.target); } /* tingkat baru membawa centang bawaannya */ else if (e.target.closest('.asal')) { for (const k in GESERAN) aturSetel(k, GESERAN[k][2]); gambarSetting(); } else if (e.target.closest('.bisu')) toggleSound(); else if (e.target === settingEl || e.target.closest('.tutup')) settingEl.close(); });
 settingEl.addEventListener('keydown', e => { if (e.code !== 'KeyN') e.stopPropagation(); }); // tombol permainan diam selama Setting terbuka
 settingEl.addEventListener('input', e => { const k = e.target.dataset.s; if (k) { aturSetel(k, +e.target.value); gambarSetting(); } });
 volEl.addEventListener('input', () => { wake(); audio.volume(volEl.value / 100); try { localStorage.setItem('volume', volEl.value); } catch { /* mode privat */ } gambarSetting(); });
@@ -1192,16 +1206,18 @@ saat(q => { // ganti kualitas saat bermain: hanya yang berubah yang disusun ulan
 
 // udara dan permukaan: basah, awan, lampu malam, pantulan sekitar, warna. Dipanggil tiap frame sebelum digambar
 const warnaRuang = new THREE.Color(), terangAwan = { matahari: new THREE.Color(), langit: new THREE.Color(), tanah: new THREE.Color(), arah: new THREE.Vector3() }, tambahSorot = (calon, x, z) => { calon.push(...LAMPU_DEPAN); if (mapId === 'city') { toko?.lampu(calon, x, z); life?.etle.lampu(calon); } }, titikProbe = new THREE.Vector3(), bahanKu = { dari: null, isi: [] }; let basah = 0;
+const fokusLalu = new THREE.Vector3(); let lajuFokus = 0, giliranKaca = 0; // m/dtk: melaju kencang, pantulan bodi cukup gedung dan jalannya
 const aturAlam = (dt, focus, luarRuang, inCity, siang) => {
+  lajuFokus += (Math.min(400, fokusLalu.distanceTo(focus) / Math.max(dt, .004)) - lajuFokus) * Math.min(1, dt * 4); fokusLalu.copy(focus);
   const hujan = luarRuang ? weather.intensity : 0, mendung = SETEL.cuaca === 'awan' ? .74 : SETEL.cuaca === 'cerah' ? .2 : .36, A = ALAM.value; basah = Math.max(0, Math.min(1, basah + dt * (hujan > .05 ? hujan / 14 : SETEL.cuaca === 'auto' && luarRuang && siang < .45 ? (.88 - basah) / 14 : -1 / 70))); // basah dalam 14 detik, kering dalam sekitar satu menit; malam di cuaca biasa jalan masih basah sisa hujan sore (pilih Cerah untuk jalan kering)
   sun.intensity *= 1 - .6 * hujan; silau.u.ambang.value = 2.2 + 4 * siang; A.x = luarRuang ? basah : 0; A.y = hujan; A.w = +waterPass.kilap; KOTA.uWaktuK.value = time % 600;
   dinginkan(dt); aturLampu([city?.lampuDekat, tambahSorot].filter(f => f && luarRuang), focus.x, focus.z, 1 - THREE.MathUtils.smoothstep(siang, .32, .55), luarRuang ? Q.lampuN : 0);
   terangAwan.matahari.copy(sun.color).multiplyScalar(sun.intensity / Math.PI); terangAwan.langit.copy(ambient.color).multiplyScalar(ambient.intensity / Math.PI); terangAwan.tanah.copy(ambient.groundColor).multiplyScalar(ambient.intensity / Math.PI); terangAwan.arah.copy(sun.position).sub(sun.target.position).normalize();
   awan.update(renderer, dt, camera.position, terangAwan, THREE.MathUtils.lerp(mendung, .92, hujan), luarRuang ? Q.awanN : 0, luarRuang && Q.bawan ? .8 * siang : 0);
-  ukur.tandai('Pantulan'); if (Q.probe && luarRuang) { titikProbe.set(focus.x, focus.y + 1.6, focus.z); probe.update(dt, titikProbe, siang + SUN_DIR.y * .5 + hujan * .2, [jaeger?.active ? jaeger.root : null]); } const u = waterPass.uniforms; u.tProbe.value = probe.kubus; u.uProbe.value = Q.probe && luarRuang && probe.kubus ? probe.kuat : 0; u.langit.value = scene.environmentIntensity; PROBE.tProbe.value = u.tProbe.value; PROBE.uProbe.value = u.uProbe.value; { const C = Q.cermin && u.uAlam.value.w > .5 && basah + +!!jaeger?.active > 0 && focus.y - heightAt(focus.x, focus.z) < 12; u.uCermin.value.set(C ? heightAt(focus.x, focus.z) + .035 : 0, +C); if (C) { cermin.update(renderer, scene, camera, UP3, u.uCermin.value.x, Math.ceil(sceneRT.width / 2), Math.ceil(sceneRT.height / 2)); u.tCermin.value = cermin.rt.texture; u.vpCermin.value.copy(cermin.vp); } }
+  ukur.tandai('Pantulan'); if (Q.probe && luarRuang) { titikProbe.set(focus.x, focus.y + 1.6, focus.z); probe.update(dt, titikProbe, siang + SUN_DIR.y * .5 + hujan * .2, [jaeger?.active ? jaeger.root : null], mapId === 'city' ? () => { const a = city.batasi(focus.x, focus.z, 200), b = landmarks.batasi(focus.x, focus.z, 260), c = lajuFokus > 14 && life.group.visible; if (c) life.group.visible = false; return () => { a(); b(); if (c) life.group.visible = true; }; } : undefined, lajuFokus > 14 ? 3.5 : 2); } const u = waterPass.uniforms; u.tProbe.value = probe.kubus; u.uProbe.value = Q.probe && luarRuang && probe.kubus ? probe.kuat : 0; u.langit.value = scene.environmentIntensity; PROBE.tProbe.value = u.tProbe.value; PROBE.uProbe.value = u.uProbe.value; { const C = Q.cermin && u.uAlam.value.w > .5 && basah + +!!jaeger?.active > 0 && focus.y - heightAt(focus.x, focus.z) < 12; u.uCermin.value.set(C ? heightAt(focus.x, focus.z) + .035 : 0, +C); if (C) { cermin.update(renderer, scene, camera, UP3, u.uCermin.value.x, Math.ceil(sceneRT.width / 2), Math.ceil(sceneRT.height / 2)); u.tCermin.value = cermin.rt.texture; u.vpCermin.value.copy(cermin.vp); } }
   { const ada = Q.ngaca && luarRuang && mapId === 'city' && city; if (ada && --jedaKaca < 0) { jedaKaca = 8; camera.getWorldDirection(P); kacaBaru = city.kacaDekat(camera.position, P); } else if (!ada) kacaDepan = kacaBaru = null; const sama = kacaDepan && kacaBaru && kacaDepan.ax === kacaBaru.ax && kacaDepan.az === kacaBaru.az && kacaDepan.ex === kacaBaru.ex && kacaDepan.ez === kacaBaru.ez; nyalaKaca = Math.max(0, Math.min(1, nyalaKaca + (sama ? dt : -dt) * 3)); if (!sama && !nyalaKaca) kacaDepan = kacaBaru; /* ganti dinding cermin: yang lama memudar dulu, jadi pantulan gedung tidak melompat saat menengok */ if (kacaDepan) kacaDepan.kuat = city.kuatKaca(kacaDepan, camera.position) * nyalaKaca;
     // digambar selang satu frame, bergantian dengan peta bayangan; matriksnya ikut disimpan, jadi pantulannya tetap menempel di dinding. shortcut: 65 m di sekitar kamera saja, yang lebih jauh dari peta tinggi kota di facade.js
-    if (!(kacaDepan?.kuat > .01)) NGACA.uMir.value.w = 0; else if (shadeTurn || !NGACA.uMir.value.w) { const pulih = city.batasi(camera.position.x, camera.position.z, 65); ngaca(cerminKaca, renderer, scene, camera, kacaDepan, Math.ceil(sceneRT.width / 2), Math.ceil(sceneRT.height / 2), 110, [sky, rumput?.mesh]); pulih(); } }
+    if (!(kacaDepan?.kuat > .01)) NGACA.uMir.value.w = 0; else if ((shadeTurn && (lajuFokus < 14 || !(giliranKaca = (giliranKaca + 1) % 3))) || !NGACA.uMir.value.w) { const pulih = city.batasi(camera.position.x, camera.position.z, 65); ngaca(cerminKaca, renderer, scene, camera, kacaDepan, Math.ceil(sceneRT.width / 2), Math.ceil(sceneRT.height / 2), 110, [sky, rumput?.mesh]); pulih(); } }
   { const j = jaeger?.active ? jaeger : null; if (bahanKu.dari !== j) { bahanKu.isi.forEach(m => { m.envMap = null; }); bahanKu.dari = j; bahanKu.isi = []; j?.root?.traverse(o => { for (const m of [].concat(o.material ?? [])) if (m.isMeshStandardMaterial && !m.envMap && !bahanKu.isi.includes(m)) bahanKu.isi.push(m); }); } const e = u.uProbe.value > .5 ? probe.env?.texture ?? null : null; for (const m of bahanKu.isi) { m.envMap = e; m.envMapIntensity = scene.environmentIntensity; } } // zirah dan baju karakter memantulkan gedung di sekitarnya
   { const c = cahaya.uniforms, pagi = 1 - THREE.MathUtils.smoothstep(Math.abs(SUN_DIR.y - .06), .05, .4); c.rapat.value.set(luarRuang ? .00045 + .0009 * pagi + .0016 * hujan : 0, luarRuang && c.tPetaKabut.value ? .012 * Math.max(pagi, .35 * (1 - siang), .5 * hujan) : 0, luarRuang ? .0006 + .0008 * pagi + .002 * hujan : 0); c.lantai.value = luarRuang ? focus.y - 2 : 0; c.waktu.value = time % 3600; c.langitK.value.copy(ambient.color).multiplyScalar(ambient.intensity * .3); }
   if (luarRuang && inCity && ruang) ruang(camera.position, terangAwan.arah, warnaRuang.copy(sun.color).multiplyScalar(sun.intensity * siang)); else RUANG.uRuangH.value.w = RUANG.uRuangA.value.z = 0; if (!Q.sinar) RUANG.uRuangA.value.z = 0; cahaya.on = Q.cahaya || RUANG.uRuangA.value.z > 0;
@@ -1326,8 +1342,8 @@ function leaveRoom() {
 let frameLast = 0;
 const zeusCam = new THREE.Vector3(), zeusLook = new THREE.Vector3();
 renderer.info.autoReset = false;
-// yang terdekat digambar dulu (bawaan three.js: menurut bahan), lalu jalan (renderOrder 1), tanah (2), langit (10): piksel yang tertutup gedung tidak diwarnai percuma
-renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id);
+// petak jarak terdekat digambar dulu, di dalamnya menurut bahan (inti/hemat.js), lalu jalan (renderOrder 1), tanah (2), langit (10): piksel yang tertutup gedung tidak diwarnai percuma
+renderer.setOpaqueSort(urutPadat(camera)); const hematkan = hematSeragam(renderer);
 window.stats = () => ({ ...renderer.info.render, ratio });
 const front = AXLES[0], rear = (AXLES[1] + AXLES[2]) / 2;
 const badanDi = { x: 1e9, z: 1e9 }; let sempit = 1, congak = 0, plafon = 0, diAula_ = false, mepet = false, orbit = SKY_START, moonBack = 1, follow = 0, first = true, travelled = 0, time = 0, due = { drift: 0, motes: 0 };
@@ -1335,7 +1351,7 @@ if (DAY_RATE !== Math.PI * 2 / 360) window.__sky = { view, camera, moon, star, m
 renderer.setAnimationLoop(frameAt => { // cap waktu frame layar, bukan jam saat fungsi terpanggil: jarak antarframe rata, gerak tidak tersendat
   if ((!selectEl.hidden || !modeEl.hidden) && !load.isConnected) return; // menu terbuka: dunia di belakangnya tidak dihitung dan tidak digambar sama sekali
   const elapsed = frameLast ? Math.max(0, frameAt - frameLast) / 1000 : 0; frameLast = frameAt;
-  dustBudget = 140;
+  dustBudget = 140; hematkan();
   slow = Math.max(0, slow - elapsed); // gerak lambat sesaat saat petir Zeus menghantam
   const pace = (slow > 0 ? 0.25 : 1) * SLOWMO, dt = Math.min(elapsed, 0.05) * pace;
   time += dt;
@@ -1346,27 +1362,28 @@ renderer.setAnimationLoop(frameAt => { // cap waktu frame layar, bukan jam saat 
   // adegan hujan petir (sampai Zeus selesai melempar) dan Abhaya Mudra: pemain hanya menonton
   const watching = (storm.age !== null && storm.age < ZEUS.gone + 2) || abhaya.age !== null;
   const ctl = watching || wreck.active || piloting || jaeger?.active || planet.broken ? {} : peta?.auto && keJalan ? kemudiKeJalan(dt) : input; // tanah sudah pecah: tidak bisa menyetir
-  const before = car.speed;
+  const before = car.speed, lalu = { x: car.x, z: car.z, heading: car.heading };
   if (wreck.active) car.speed = push.x = push.z = 0;
   if (autoV && (autoV.gone || autoV.state || wreck.active || jaeger?.active || piloting || !life.traffic.veh.includes(autoV))) peta.setAuto(false);
   if (autoV) Object.assign(car, { x: autoV.x, z: autoV.z, heading: autoV.yaw, speed: autoV.v }); else step(car, ctl, dt);
   car.x = THREE.MathUtils.clamp(car.x + push.x * dt, -LIMIT, LIMIT); // terdorong gelombang kejut
   car.z = THREE.MathUtils.clamp(car.z + push.z * dt, -LIMIT, LIMIT);
-  if (mapId === 'city' && !wreck.active && !autoV) { // gedung menahan truk (juga saat melayang rendah); tabrakan cepat merusak dinding dan memperlambat
-    const hitAt = { x: car.x, z: car.z };
-    const fx = Math.sin(car.heading), fz = Math.cos(car.heading); let hit = false, geser = false; // badan truk ±4 m: periksa moncong dan buritan, bukan hanya tengahnya
-    for (const o of [0, 3.6, -3.6]) { const q = { x: hitAt.x + fx * o, z: hitAt.z + fz * o }; const atas = car.y > heightAt(q.x, q.z) + .8; const a = badan?.dorong(q, 1.3, car.y, 2.4, .5), b = city.resolve(q, 2.4, car.airborne || atas ? car.y + 1.5 : undefined, atas && !car.airborne), m = !car.airborne && Math.abs(car.speed) < 2 && life.traffic.solid(q, 1.25, car.y); /* pelan: tertahan badan mobil; lebih cepat: mobilnya yang terdorong (hitBy) */ if (m) { hitAt.x = q.x - fx * o; hitAt.z = q.z - fz * o; geser = true; } if (a || b) { hitAt.x = q.x - fx * o; hitAt.z = q.z - fz * o; hit = true; } }
-    if (geser && !hit) { car.x = hitAt.x; car.z = hitAt.z; } if (Math.abs(car.speed) > 2 && !car.airborne && life.hitBy(car.x + fx * 3.6, car.z + fz * 3.6, 1.6, fx * car.speed, fz * car.speed)) { car.speed *= 0.85; audio?.thud?.(2); } // menabrak mobil dan orang
-    if (hit) { if (Math.abs(car.speed) > 12) { city.damage(car.x, car.z, 8, 0.35); hempas(car.x, car.z, { tumbang: 5, retak: 0 }); shock = Math.max(shock, 0.5); audio?.thud?.(4); } car.x = hitAt.x; car.z = hitAt.z; car.speed *= 0.35; }
+  if (mapId === 'city' && !wreck.active && !autoV) { // gedung menahan truk (juga saat melayang rendah); badannya diselesaikan sekaligus di inti/dorong.js supaya tidak bergetar atau terlempar
+    const fx = Math.sin(car.heading), fz = Math.cos(car.heading), bergerak = Math.hypot(car.x - lalu.x, car.z - lalu.z) > 1e-4;
+    const kontak = (q, i) => { const atas = car.y > heightAt(q.x, q.z) + .8; badan?.dorong(q, 1.3, car.y, 2.4, .4); city.resolve(q, 1.35, car.airborne || atas ? car.y + 1.5 : undefined, atas && !car.airborne); if (!car.airborne && bergerak && !ctl.up && !ctl.down && !ctl.boost && Math.abs(car.speed) < 2) life.traffic.solid(q, 1.25, car.y); /* meluncur pelan: tertahan badan mobil; digas: mobilnya yang terdorong (hitBy). Truk yang diam tidak digeser lalu lintas */ };
+    if (Math.abs(car.speed) > 2 && !car.airborne && life.hitBy(car.x + fx * 3.6, car.z + fz * 3.6, 1.6, fx * car.speed, fz * car.speed)) { car.speed *= 0.85; audio?.thud?.(2); } // menabrak mobil dan orang
+    let g = geser(lalu, car, kontak, dt); const v = Math.abs(car.speed);
+    if (g.kena && g.maju < .6 && v > 6) { const k = Math.sign(car.speed) * 3.6; if (v > 12) { city.damage(car.x, car.z, 8, .35); shock = Math.max(shock, .5); audio?.thud?.(4); } else audio?.thud?.(2); hempas(car.x + fx * k, car.z + fz * k, { tumbang: v > 12 ? 5 : 2.6, retak: 0 }); const h = geser(lalu, car, kontak, dt); if (h.maju > g.maju + .2) { g = h; car.speed *= .75; } } // tiang, pohon kecil, dan pagar tumbang dilindas; truk hanya melambat
+    if (g.kena) { car.speed *= sisaLaju(g, dt); car.x = g.x; car.z = g.z; car.heading = g.heading; } // laju yang tersisa = gerak yang benar-benar terjadi
   }
   push.x *= Math.exp(-0.9 * dt); push.z *= Math.exp(-0.9 * dt);
   const boost = !!ctl.boost, thrust = boost && !!ctl.brake;
   const speed = Math.abs(car.speed), turn = (ctl.left ? 1 : 0) - (ctl.right ? 1 : 0);
 
   const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
-  const h = (forward, side) => { const x = car.x + fx * forward + fz * side, z = car.z + fz * forward - fx * side; return (autoV ? heightAt(x, z) + autoV.deck : pijakBenda(x, z, car.y, .6)) + quake.offset(x, z); };
+  const h = (forward, side) => { const x = car.x + fx * forward + fz * side, z = car.z + fz * forward - fx * side; return (autoV ? heightAt(x, z) + autoV.deck : pijakBenda(x, z, car.y, .4)) + quake.offset(x, z); };
   // ban memanjat kanstin sepanjang jari-jarinya, bukan melompat dalam satu frame
-  const roda = [h(front, 0), h(rear, 0), h(0, TRACK), h(0, -TRACK)].map((y, i) => { const d = y - (injak[i] ?? y), m = (Math.abs(car.speed) * .42 + .25) * dt; injak[i] = !(Math.abs(d) <= .45) || car.airborne || wreck.active ? y : injak[i] + THREE.MathUtils.clamp(d, -Math.max(m, Math.abs(d) - .16), Math.max(m, Math.abs(d) - .16)); if (i < 2 && Math.abs(d) > .1 && Math.abs(d) < .45 && !car.airborne && time - gelotak > .25) { gelotak = time; const v = Math.min(1, Math.abs(car.speed) / 14); sway.pitchV += (i ? 1 : -1) * Math.sign(d) * (.12 + .4 * v); sway.rollV += rnd(-.2, .2) * v; audio?.thud(1 + 3 * v); } return injak[i]; });
+  const roda = [h(front, 0), h(rear, 0), h(0, TRACK), h(0, -TRACK)].map((y, i) => { const d = y - (injak[i] ?? y), m = (Math.abs(car.speed) * .42 + .25) * dt; injak[i] = !(Math.abs(d) <= 1) || car.airborne || wreck.active ? y : injak[i] + THREE.MathUtils.clamp(d, -Math.max(m, Math.abs(d) - .16), Math.max(m, Math.abs(d) - .16)); if (i < 2 && Math.abs(d) > .1 && Math.abs(d) < .45 && !car.airborne && Math.abs(car.speed) > 1.5 && time - gelotak > .6) { gelotak = time; const v = Math.min(1, Math.abs(car.speed) / 14); sway.pitchV += (i ? 1 : -1) * Math.sign(d) * (.06 + .22 * v); audio?.thud(1 + 3 * v); } return injak[i]; });
   const [f, b, l, r] = roda;
   // banjir: truk mengapung dan berayun begitu airnya cukup dalam
   const ground = Math.max(b - rear * (f - b) / (front - rear), waterAt(car.x, car.z) - 1.15 + Math.sin(time * 2.1) * 0.12);
@@ -1383,7 +1400,7 @@ renderer.setAnimationLoop(frameAt => { // cap waktu frame layar, bukan jam saat 
       for (let n = 0; n < wreck.hit * 3; n++) { const a = Math.random() * 6.28, power = rnd(2, 3 + wreck.hit * 0.5); dust.emit(P.set(car.x + Math.cos(a) * rnd(0.5, 2.5), ground + 0.2, car.z + Math.sin(a) * rnd(0.5, 2.5)), W.set(Math.cos(a) * power, rnd(0.5, 3), Math.sin(a) * power), rnd(1.5, 3), rnd(0.8, 2), 0.45, ground); }
     }
   } else if (car.airborne) { // di udara: kemiringan mengikuti naik/turun, bukan kontur tanah
-    const ease = 1 - Math.exp(-3 * dt);
+    const ease = 1 - Math.exp(-3 * dt); if (!Number.isFinite(lean.x + lean.z)) lean.x = lean.z = 0;
     lean.x += (-car.vy * 0.018 - lean.x) * ease;
     lean.z += (-turn * 0.18 - lean.z) * ease;
     tumble.t = Math.min(tumble.length, tumble.t + dt);
@@ -1391,7 +1408,7 @@ renderer.setAnimationLoop(frameAt => { // cap waktu frame layar, bukan jam saat 
     truck.rotation.set(lean.x, car.heading, lean.z + spin);
     truck.position.y += 1.3 * (1 - Math.cos(spin)); // berguling pada titik beratnya, bukan pada ban
   } else {
-    lean.x = THREE.MathUtils.clamp(Math.atan2(b - f, front - rear), -0.6, 0.6); lean.z = THREE.MathUtils.clamp(Math.atan2(l - r, TRACK * 2), -0.6, 0.6); // jangan sampai berdiri di dalam retakan
+    const redam = 1 - Math.exp(-10 * dt); if (!Number.isFinite(b + f + l + r)) lean.x = lean.z = 0; else { if (!Number.isFinite(lean.x + lean.z)) lean.x = lean.z = 0; /* selagi kota dimuat tinggi tanahnya sempat belum ada: jangan ikut tersimpan */ lean.x += (THREE.MathUtils.clamp(Math.atan2(b - f, front - rear), -0.6, 0.6) - lean.x) * redam; lean.z += (THREE.MathUtils.clamp(Math.atan2(l - r, TRACK * 2), -0.6, 0.6) - lean.z) * redam; } // suspensi meredam; jangan sampai berdiri di dalam retakan
     tumble.turns = 0;
     truck.rotation.set(lean.x, car.heading, lean.z);
   }
@@ -1410,7 +1427,7 @@ renderer.setAnimationLoop(frameAt => { // cap waktu frame layar, bukan jam saat 
   });
 
   // suspensi: bodi mendongak saat gas, miring saat belok
-  const accel = (car.speed - before) / Math.max(dt, 1e-4);
+  const accel = THREE.MathUtils.clamp((car.speed - before) / Math.max(dt, 1e-4), -14, 32); // benturan tidak menyentak suspensi berkali lipat
   sway.pitchV += (-40 * (sway.pitch + accel * 0.004) - 7 * sway.pitchV) * dt;
   sway.rollV += (-35 * (sway.roll - turn * car.speed * 0.0032) - 6 * sway.rollV) * dt;
   sway.pitch += sway.pitchV * dt;
@@ -1708,6 +1725,7 @@ renderer.setAnimationLoop(frameAt => { // cap waktu frame layar, bukan jam saat 
     }
   }
   if (multi) orbit = jamLangit((Date.now() / 1000 * DAY_RATE) % (Math.PI * 2)); // shortcut: dari jam perangkat, bisa beda kalau jamnya salah; kirim jam pemilik room kalau perlu
+  else if (WAKTU[SETEL.waktu].jam && !intro?.active) { const J = WAKTU[SETEL.waktu].jam, d = Math.atan2(Math.sin(J - orbit), Math.cos(J - orbit)); if (orbitWas !== null && Math.abs(d) > .02) orbit += Math.sign(d) * Math.min(Math.abs(d), dt * 1.2); else { orbit = J; orbitWas = null; } } // jam ditahan lewat Setting; sesudah adegan pembuka langitnya bergeser cepat kembali ke jam itu
   else if (star.age === null && moon.age === null) orbit += dt * DAY_RATE * lajuLangit(orbit); // matahari dan bulan beredar pelan (satu hari penuh 6 menit, senja dan fajar masing-masing ±80 detik); berhenti selama salah satunya meledak
   if (star.age === null) { skyArc(orbit, SUN_DIR); skyArc(orbit + Math.PI + 0.3, MOON_DIR); SKY.day.value = Math.max(0.03, THREE.MathUtils.smoothstep(SUN_DIR.y, -0.3, 0.32)); oasis.water.material.uniforms.sunDirection.value.copy(SUN_DIR); } // terang mengikuti tinggi matahari
   const day = SKY.day.value, inCity = mapId === 'city', lightDir = bawah?.aktif ? ATAS : inCity && SUN_DIR.y < -0.06 ? MOON_DIR : SUN_DIR; // kota malam hari: cahaya dan bayangan dari bulan
@@ -1798,7 +1816,7 @@ renderer.setAnimationLoop(frameAt => { // cap waktu frame layar, bukan jam saat 
   if ((waterTick -= dt) <= 0 || nukePass.enabled) { waterTick = 0.2; waterPass.atur(inCity && !bawah?.aktif && Q.air && !nukePass.enabled && city.waterVisible(camera), inCity && !bawah?.aktif && Q.pantul && !nukePass.enabled); } // HP: pantulan langit saja
   { const naik = jag && (life?.rail?.naik || bawah?.KR.naik), v = jag ? Math.hypot(jaeger.vx, jaeger.vy ?? 0, jaeger.vz) : 0, D = camera.position.distanceTo(focus), jurus = jag && jaeger.skill?.active; // lensa: 35 mm bukaan lebar saat berjalan, hampir tajam semua saat ngebut supaya kota tetap jelas, bukaan sinema saat jurus
     ikut.x = focus.x; ikut.y = focus.y; ikut.z = focus.z; ikut.r = naik ? 14 : jag ? jaeger.hip * jaeger.scale * 1.3 : piloting ? 1.2 : 5; ikut.lantai = naik ? -1e9 : (jag ? jaeger.y : heightAt(focus.x, focus.z)) + .05; ikut.dt = elapsed;
-    ikut.bukaan = SETEL.bukaan / 100 * (jurus && jurus.key.code !== 'Dash' ? .016 : THREE.MathUtils.lerp(.0065, .001, THREE.MathUtils.smoothstep(v, 8, 40))) * (1 - THREE.MathUtils.smoothstep(D, 30, 90)); SARING.value = cahaya.uniforms.ke.value = Q.aa ? (SARING.value + .618) % 1 : 0; outputPass.uniforms.uWaktu.value = Q.aa ? (outputPass.uniforms.uWaktu.value + 5.588) % 64 : 0; }
+    ikut.bukaan = SETEL.bukaan / 100 * (jurus && jurus.key.code !== 'Dash' ? .016 : 0 /* latar kabur hanya untuk jurus: saat jalan dan berkendara semuanya tajam */) * (1 - THREE.MathUtils.smoothstep(D, 30, 90)); SARING.value = cahaya.uniforms.ke.value = Q.aa ? (SARING.value + .618) % 1 : 0; outputPass.uniforms.uWaktu.value = Q.aa ? (outputPass.uniforms.uWaktu.value + 5.588) % 64 : 0; }
   aturAlam(elapsed, focus, inCity && !bawah?.aktif, inCity, day);
   document.body.classList.toggle('space', planet.space > 0.5);
   document.body.classList.toggle('rewind', planet.rewind);
@@ -1812,7 +1830,7 @@ renderer.setAnimationLoop(frameAt => { // cap waktu frame layar, bukan jam saat 
   if (now < settle || now - lastFrame > 250) { frames = 0; since = now; } // sendatan sesaat (memuat, menyusun shader) bukan ukuran laju
   lastFrame = now;
   if (now - since > 1500) {
-    const rate = frames * 1000 / (now - since), want = nextRatio(rate, ratio, Math.min(maxRatio, puncakRatio), Q.min); laggy = want < ratio ? laggy + 1 : 0; const next = laggy === 1 ? ratio : want; // turun hanya kalau lambat dua kali berturut-turut
+    const rate = frames * 1000 / (now - since), want = nextRatio(rate, ratio, Math.min(maxRatio, puncakRatio), Q.min); laggy = want < ratio ? laggy + 1 : 0; Q.ringan = THREE.MathUtils.clamp(Q.ringan + (rate < 42 ? -.08 : rate > 54 ? .04 : 0), .65, 1); /* jarak benda kota menyesuaikan kekuatan komputer */ const next = laggy === 1 ? ratio : want; // turun hanya kalau lambat dua kali berturut-turut
     if (nukePass.enabled) nukePass.scale = THREE.MathUtils.clamp(nukePass.scale * (rate < 45 ? 0.88 : rate > 57 ? 1.06 : 1), 0.32, 0.55);
     // tiap ganti resolusi semua render target dibuat ulang (bisa terlihat sebagai kedip gelap): setelah pernah turun, jangan naik lagi
     if (next < ratio) { lowered = now; puncakRatio = ratio * .96; } // resolusi ini terbukti terlalu berat: jangan dicoba lagi, naik turun terus justru tersendat

@@ -5,13 +5,13 @@ export const HP = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coa
 export const TINGKAT = {
   low: { nama: 'Rendah', ket: 'Paling lancar. Benda jauh, pohon, dan kendaraan dikurangi, tanpa hiasan gambar.', ratio: .8, min: .6, msaa: 0, bayang: 1024, rentang: 45, air: false, jarak: .65, detail: .6, rumput: 0, pohon: [26, 14], ramai: .4, tekstur: 'low', lampuN: 10, awanN: 512, efek: '' },
   medium: { nama: 'Sedang', ket: 'Seimbang antara lancar dan bagus. Cocok untuk laptop biasa.', ratio: 1.1, min: .75, msaa: 0, bayang: 2048, rentang: 65, air: true, jarak: .8, detail: .8, rumput: HP ? 0 : 10, pohon: [36, 32], ramai: .7, tekstur: 'medium', lampuN: 16, awanN: 512, efek: 'aa warna mikro garis lampu bawan awan sinar' },
-  high: { nama: 'Tinggi', ket: 'Kota ramai, terlihat sampai jauh, dengan pantulan dan suasana seperti film.', ratio: 1.5, min: .65, msaa: 0, bayang: 2048, rentang: 80, air: true, jarak: 1, detail: 1, rumput: HP ? 8 : 15, pohon: [46, 56], ramai: 1, tekstur: 'high', lampuN: 24, awanN: 1024, efek: 'aa ao fokus gerak mata warna mikro garis lampu bawan awan pantul ngaca silau relief sinar kabut' },
-  ultra: { nama: 'Sangat Tinggi', ket: 'Tampilan terbaik, semuanya menyala. Butuh komputer yang kuat.', ratio: 2, min: .85, msaa: 2, bayang: 2048, rentang: 80, air: true, jarak: 1, detail: 1, rumput: HP ? 12 : 15, pohon: [46, 56], ramai: 1, tekstur: 'high', lampuN: 32, awanN: 1024, efek: 'aa ao fokus gerak mata warna mikro garis lampu bawan awan pantul ngaca silau relief sinar gi kabut probe jauh tinggi' }
+  high: { nama: 'Tinggi', ket: 'Kota ramai, terlihat sampai jauh, dengan pantulan dan suasana seperti film.', ratio: 1.5, min: .65, msaa: 0, bayang: 2048, rentang: 80, air: true, jarak: 1, detail: 1, rumput: HP ? 8 : 15, pohon: [46, 56], ramai: 1, tekstur: 'high', lampuN: 24, awanN: 1024, efek: 'aa ao fokus mata warna mikro garis lampu bawan awan pantul ngaca silau relief sinar kabut' },
+  ultra: { nama: 'Sangat Tinggi', ket: 'Tampilan terbaik, semuanya menyala. Butuh komputer yang kuat.', ratio: 2, min: .85, msaa: 2, bayang: 2048, rentang: 80, air: true, jarak: 1, detail: 1, rumput: HP ? 12 : 15, pohon: [46, 56], ramai: 1, tekstur: 'high', lampuN: 32, awanN: 1024, efek: 'aa ao fokus mata warna mikro garis lampu bawan awan pantul ngaca silau relief sinar gi kabut probe jauh tinggi' }
 };
 export const EFEK = {
   aa: ['Tepi benda halus', 'Garis gedung, kabel, dan daun terlihat halus, tidak bergerigi dan tidak berkedip.'],
   ao: ['Bayangan di sudut', 'Sudut ruangan, celah, dan kaki benda di tanah jadi lebih gelap seperti aslinya.'],
-  fokus: ['Latar kabur', 'Benda yang jauh atau terlalu dekat sedikit kabur, seperti foto. Paling terasa saat jurus.'],
+  fokus: ['Latar kabur', 'Saat jurus, benda yang jauh atau terlalu dekat sedikit kabur, seperti foto.'],
   gerak: ['Kabur saat ngebut', 'Gambar sedikit terseret waktu bergerak cepat, seperti rekaman video.'],
   mata: ['Mata menyesuaikan cahaya', 'Masuk tempat gelap, gambar pelan-pelan jadi terang. Keluar ke tempat terang, sebaliknya.'],
   warna: ['Warna seperti film', 'Terang terasa hangat, gelap terasa sejuk, seperti di bioskop.'],
@@ -39,13 +39,15 @@ export const EFEK = {
 export const BAGIAN = { 'Gambar': 'aa jauh tinggi relief', 'Cahaya dan bayangan': 'ao gi mikro garis lampu bawan', 'Langit dan udara': 'awan kabut sinar', 'Pantulan': 'pantul probe ngaca cermin', 'Kamera': 'fokus gerak mata silau warna tepi lengkung hdr' };
 // berlaku di semua tingkat: cuaca, lalu geseran [nama, terendah, bawaan, tertinggi, langkah, satuan]
 export const CUACA = { auto: { nama: 'Berubah sendiri' }, cerah: { nama: 'Cerah' }, awan: { nama: 'Berawan' }, hujan: { nama: 'Hujan' } };
+// jam: kedudukan langit yang ditahan (0 terbit, PI/2 tengah hari, PI terbenam); auto = berjalan terus
+export const WAKTU = { auto: { nama: 'Berjalan terus' }, pagi: { nama: 'Pagi', jam: .42 }, siang: { nama: 'Siang', jam: 1.3 }, sore: { nama: 'Sore', jam: 2.93 }, malam: { nama: 'Malam', jam: 4.6 } };
 export const GESERAN = { terang: ['Kecerahan', 50, 100, 150, 5, '%'], kontras: ['Beda terang dan gelap', 70, 100, 130, 5, '%'], jenuh: ['Kuat warna', 0, 100, 160, 5, '%'], suhu: ['Warna hangat ke dingin', 4000, 6500, 10000, 250, ' K'], bukaan: ['Kuat kabur latar', 0, 100, 250, 10, '%'] };
 // lewat: tingkat mip tertajam yang dilompati (1 = setengah ukuran); saring: penyaringan anisotropik, ketajaman tekstur yang dilihat miring seperti aspal
 export const TEKSTUR = { low: { nama: 'Rendah', lewat: 1, saring: 2 }, medium: { nama: 'Sedang', lewat: 0, saring: 6 }, high: { nama: 'Tinggi', lewat: 0, saring: 16 } };
 const TINGGI = { bayang: 4096, rentang: 110, detail: 1.6, rumput: HP ? 12 : 22, pohon: [62, 90], ramai: 1.25 };
 export const POHON_MAKS = HP ? 14 : 90, ORANG_MAKS = HP ? 100 : 300;
 const baca = k => { try { return localStorage.getItem(k); } catch { return null; } }, tulis = (k, v) => { try { localStorage.setItem(k, v); } catch { /* mode privat */ } }, daftar = [];
-export const Q = { id: '' };
+export const Q = { id: '', ringan: 1 }; // ringan: pengali jarak gambar dari pengatur laju di main.js; 1 = penuh
 export const saat = f => { daftar.push(f); f(Q); };
 // ubah: yang dipilih pemain sendiri di atas bawaan tingkatnya, misalnya { tekstur: 'low', fokus: false }
 export const pasangKualitas = (id, ubah = {}) => {
@@ -55,17 +57,17 @@ export const pasangKualitas = (id, ubah = {}) => {
   if (HP) Object.assign(Q, { rentang: Math.min(Q.rentang, 45), bayang: Math.min(Q.bayang, 2048), air: false, cahaya: Q.ao, gi: false, kabut: false, pantul: false, cermin: false, ngaca: false, sinar: false, probe: false, lampuN: Math.min(Q.lampuN, 6), awanN: Math.min(Q.awanN, 512), pohon: [Q.pohon[0] * .6, Math.min(POHON_MAKS, Math.round(Q.pohon[1] * .3))], ramai: Q.ramai * .6 }); // HP: batas memori dan panas
   Q.orang = Math.min(ORANG_MAKS, Math.round((HP ? 130 : 240) * Q.ramai)); tulis('kualitas', id); tulis('grafik', JSON.stringify(ubah)); Q.ubah = ubah; for (const f of daftar) f(Q);
 };
-// cuaca dan geseran: tidak ikut berubah saat tingkat kualitas diganti
-export const SETEL = { cuaca: 'auto' }; for (const k in GESERAN) SETEL[k] = GESERAN[k][2];
-export const aturSetel = (k, v) => { if (k === 'cuaca' ? !CUACA[v] : !(GESERAN[k] && v >= GESERAN[k][1] && v <= GESERAN[k][3])) return; SETEL[k] = v; tulis('setel', JSON.stringify(SETEL)); };
+// cuaca, waktu, dan geseran: tidak ikut berubah saat tingkat kualitas diganti
+export const SETEL = { cuaca: 'auto', waktu: 'auto' }; for (const k in GESERAN) SETEL[k] = GESERAN[k][2];
+export const aturSetel = (k, v) => { if (k === 'cuaca' || k === 'waktu' ? !Object.hasOwn(k === 'cuaca' ? CUACA : WAKTU, v) : !(GESERAN[k] && v >= GESERAN[k][1] && v <= GESERAN[k][3])) return; SETEL[k] = v; tulis('setel', JSON.stringify(SETEL)); };
 { let u = {}; try { u = JSON.parse(baca('setel')) ?? {}; } catch { /* simpanan rusak: pakai bawaan */ } for (const k in SETEL) if (k in u) aturSetel(k, u[k]); }
 { let u = {}; try { u = JSON.parse(baca('grafik')) ?? {}; } catch { /* simpanan rusak: pakai bawaan */ } pasangKualitas(baca('kualitas'), u); }
 
 // Kualitas tekstur berlaku langsung pada foto yang sudah ada di GPU. shortcut: menghemat kerja GPU, bukan memorinya; kalau HP masih kehabisan memori, kecilkan gambarnya sebelum diunggah
 export const jagaTekstur = renderer => {
-  const gl = renderer.getContext(), ext = gl.getExtension('EXT_texture_filter_anisotropic'), maks = ext ? gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1, foto = new Set(), unggah = gl.texSubImage2D, mip = gl.generateMipmap; let baru = null;
-  const atur = () => { const t = TEKSTUR[Q.tekstur]; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, t.lewat); if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(maks, t.saring)); };
+  const gl = renderer.getContext(), ext = gl.getExtension('EXT_texture_filter_anisotropic'), maks = ext ? gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1, foto = new Map() /* tekstur -> sasarannya: 2D atau berlapis (tembok) */, unggah = gl.texSubImage2D, mip = gl.generateMipmap; let baru = null;
+  const atur = sasaran => { const t = TEKSTUR[Q.tekstur]; gl.texParameteri(sasaran, gl.TEXTURE_BASE_LEVEL, t.lewat); if (ext) gl.texParameterf(sasaran, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(maks, t.saring)); };
   gl.texSubImage2D = function (...a) { const s = a.at(-1); if (a[0] === gl.TEXTURE_2D && a[1] === 0 && s?.width >= 512 && (s instanceof ImageBitmap || s instanceof HTMLImageElement)) baru = gl.getParameter(gl.TEXTURE_BINDING_2D); return unggah.apply(gl, a); };
-  gl.generateMipmap = function (t) { mip.call(gl, t); if (baru && t === gl.TEXTURE_2D) { foto.add(baru); atur(); } baru = null; };
-  let kini = Q.tekstur; saat(() => { if (Q.tekstur === kini) return; kini = Q.tekstur; for (const t of foto) if (gl.isTexture(t)) { gl.bindTexture(gl.TEXTURE_2D, t); atur(); } else foto.delete(t); renderer.resetState(); });
+  gl.generateMipmap = function (t) { mip.call(gl, t); if (baru && t === gl.TEXTURE_2D) { foto.set(baru, t); atur(t); } else if (t === gl.TEXTURE_2D_ARRAY) { foto.set(gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY), t); atur(t); } baru = null; };
+  let kini = Q.tekstur; saat(() => { if (Q.tekstur === kini) return; kini = Q.tekstur; for (const [t, sasaran] of foto) if (gl.isTexture(t)) { gl.bindTexture(sasaran, t); atur(sasaran); } else foto.delete(t); renderer.resetState(); });
 };
