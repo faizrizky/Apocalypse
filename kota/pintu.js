@@ -1,5 +1,6 @@
 // Pintu masuk 3D (scripts/blender-pintu.py): portal mal dan lobi gedung dengan kanopi, pintu putar, dan gerbang detektor; bingkai muka toko; teras minimarket beserta tiang papan namanya.
 import * as THREE from 'three';
+import { bertekstur } from '../inti/foto.js';
 import { petakDinding } from './facade.js';
 import { muatGlb } from '../inti/muat.js';
 import { bahanPanggang, bahanPapan, muatTekstur } from './bahan.js';
@@ -32,7 +33,7 @@ export async function makePintu({ group, base, uDay, mobile, warna }) {
   merek.forEach((n, i) => { const x = i % 4 * 256, y = Math.floor(i / 4) * 256, [bg, fg, ...garis] = warna(n, 0); g.fillStyle = bg; g.fillRect(x, y, 256, 256); garis.forEach((c, k) => { g.fillStyle = c; g.fillRect(x, y + 168 - k * 22, 256, 18); }); g.fillStyle = fg; let s = 84; do g.font = `800 ${s}px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`; while (g.measureText(n).width > 232 && --s > 20); g.fillText(n, x + 128, y + 84); g.font = '700 34px "Barlow Condensed", Arial, sans-serif'; g.fillText('BUKA 24 JAM', x + 128, y + 220); });
   const tR = new THREE.CanvasTexture(cv); tR.colorSpace = THREE.SRGBColorSpace; tR.anisotropy = 8; const gt = new THREE.CylinderGeometry(.055, .07, 4.4, 10).translate(0, 2.2, 0), papan = new THREE.BoxGeometry(.16, 1.3, 1.3).translate(0, 4.6, 0), u = papan.attributes.uv; for (let i = 0; i < u.count; i++) if (Math.floor(i / 4) > 1) u.setXY(i, .02, .98); papan.setAttribute('aCut', new THREE.InstancedBufferAttribute(new Float32Array(NT * 2), 2));
   const mR = new THREE.MeshStandardMaterial({ map: tR, roughness: .35 }); mR.onBeforeCompile = sh => { sh.uniforms.uDay = uDay; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aCut;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = aCut + uv * vec2(.25, .5);'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDay;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * mix(1.1, .06, uDay);'); }; mR.customProgramCacheKey = () => 'plang';
-  J.kios = inst(new THREE.BoxGeometry(1, 3.95, 2.7).translate(0, 1.98, -1.37), new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: .8 }), 12, true);
+  J.kios = inst(new THREE.BoxGeometry(1, 3.95, 2.7).translate(0, 1.98, -1.37), bertekstur(new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: .8 }), 'beton'), 12, true);
   J.tiang = inst(gt, logam, NT, true); J.plang = inst(papan, mR, NT, true);
   const taruh = (m, x, y, z, a, sx, sy, sz) => { if (m.count >= m.instanceMatrix.count) return false; m.setMatrixAt(m.count++, m4.compose(p3.set(x, y, z), q4.setFromAxisAngle(UP, a), s3.set(sx, sy, sz))); return true; };
   let putar = [], sudut = 0, jaga = [];

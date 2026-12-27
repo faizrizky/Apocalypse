@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { HP } from './kualitas.js';
 
-export const LAPIS = { beton: 0, plester: 1, cat: 2, karat: 3, kayu: 4, kain: 5, tanah: 6, batu: 7 };
+export const LAPIS = { beton: 0, plester: 1, cat: 2, karat: 3, kayu: 4, kain: 5, tanah: 6, batu: 7, liat: 8, kali: 9, pelat: 10 };
 // [ukuran satu lembar (m), kuat warna, kuat kasar, kuat relief]
-const SIFAT = [[2, .9, .8, .9], [1.8, .8, .5, .9], [1.3, .8, .9, .7], [1.1, .6, .8, .6], [.9, 1, .7, .6], [.35, .7, .3, .8], [1.1, 1, .5, 1.2], [1.5, .75, .9, .7]], JAUH = 90; // m
+const SIFAT = [[2, .9, .8, .9], [1.8, .8, .5, .9], [1.3, .8, .9, .7], [1.1, .6, .8, .6], [.9, 1, .7, .6], [.35, .7, .3, .8], [1.1, 1, .5, 1.2], [1.5, .75, .9, .7], [1.6, .8, .7, .9], [1.9, .8, .8, 1.1], [1.6, .6, .8, .7]], JAUH = 90; // m
 const N = Object.keys(LAPIS).length, satu = v => { const d = new Uint8Array(N * 4); for (let i = 0; i < N; i++) d.set(v, i * 4); const t = new THREE.DataArrayTexture(d, 1, 1, N); t.needsUpdate = true; return t; };
 const U = { tFotoW: { value: satu([180, 180, 180, 255]) }, tFotoN: { value: satu([128, 128, 128, 255]) } }; // netral sampai gambarnya selesai dimuat
 let mulai = false;
@@ -42,5 +42,5 @@ export function bertekstur(m, jenis, kuat = 1) {
   m.customProgramCacheKey = () => `foto${l}|${kuat}|${k0}`; return m;
 }
 // nama bahan rakitan (BAHAN di kota/stasiun.js) -> lapisnya, -1 = tanpa tekstur (kaca, lampu, daun, barang baru yang mengilap)
-const ATURAN = [[/^(kaca|lampu|layar|cermin|daun|bunga|rumput|plafon|hitam_kilap|baja_sikat|merah_plastik|emas|taktil|ubin|keramik|logam_bilah)/, -1], [/^(tol_biru|kanopi|cat_(hijau|merah|besi)|biru_cat|tiang_cat|besi_hitam|baja_tua|kuning|hijau|merah|jingga|abu_tua|panel_abu|aksen|biru|kisi$|sisik|atap_putih|[cg]_[0-9a-f]{6})/, 2], [/^(seng|cat_karat|baja|pelat)/, 3], [/^(kayu|dek_kayu|coklat|kisi_coklat)/, 4], [/^kain/, 5], [/^(tanah|kerikil)/, 6], [/^(granit|genteng|travertin|batu|bata)/, 7], [/^beton/, 0]];
+const ATURAN = [[/^(kaca|lampu|layar|cermin|daun|bunga|rumput|plafon|hitam_kilap|baja_sikat|merah_plastik|emas|taktil|ubin|keramik|logam_bilah)/, -1], [/^(tol_biru|kanopi|cat_(hijau|merah|besi)|biru_cat|tiang_cat|besi_hitam|baja_tua|kuning|hijau|merah|jingga|abu_tua|panel_abu|aksen|biru|kisi$|sisik|atap_putih|[cg]_[0-9a-f]{6})/, 2], [/^pelat/, 10], [/^(seng|cat_karat|baja)/, 3], [/^(kayu|dek_kayu|coklat|kisi_coklat)/, 4], [/^kain/, 5], [/^(tanah|kerikil)/, 6], [/^(genteng|bata)/, 8], [/^batu_kali/, 9], [/^(granit|travertin|batu)/, 7], [/^beton/, 0]];
 export const lapisBahan = n => ATURAN.find(([r]) => r.test(n))?.[1] ?? 1;

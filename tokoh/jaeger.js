@@ -251,7 +251,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   // ---- keadaan ----
   // host skill (lihat skill.js): rig, ukuran, hentakan pegas, slot skill
   const self = { big: size >= 1, hammer, poseGap, copy: () => cloneModel(pristine), raise: { k: 0, dir: new THREE.Vector3(0, 1, 0) }, /* lengan kanan diulurkan di atas pose apa pun (memanggil palu sambil berjalan) */ flare: { k: 0, at: new THREE.Vector3() }, /* cahaya yang dipinjam skill: lampu karakter ini, supaya jumlah lampu di scene tetap */ rig, hip: HIP, scale: S, skill: null, kick: o => springs.kick(o), root, active: false, mode: 'hidden', heading: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, power: 0, boost: 0, charge: 0, punch: 0, aim: 0, bank: 0, focus: new THREE.Vector3(), target: new THREE.Vector3() };
-  let yawRate = 0, edgeT = 0, phase = 0, walkV = 0, boostK = 0, windup = 0, boom = -9, thrustLoop = null, recoil = 0, aimHold = 0, aimAge = 0, speedWas = 0, surge = 0;
+  let yawRate = 0, edgeT = 0, phase = 0, walkV = 0, boostK = 0, windup = 0, boom = -9, thrustLoop = null, recoil = 0, aimHold = 0, aimAge = 0, speedWas = 0, surge = 0, boostWas = false;
   const queue = [], done = new Set(), steps = [0, 0], want = pose(), tmp = pose(), from = pose(), aimDir = new THREE.Vector3(0, 0, 1);
   const P = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M = new THREE.Matrix4();
   // kendali tangan dari skill: bobot tiap tangan dibatasi lajunya, titik terakhir diingat. Skill yang selesai (atau dibatalkan) melepas tangannya bertahap, tidak dalam satu frame
@@ -682,8 +682,11 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
   };
   self.update = (dt, input, time) => {
     if (self.mode === 'hidden' || dt <= 0) return;
+    if (input.boost && !input.up && !input.down) input = { ...input, up: true }; // Shift saja sudah dash ke depan, juga selagi naik (Spasi) atau turun (X)
+    if (input.boost && !boostWas && self.canFly && !strike && /^(brace|launch|land)$/.test(self.mode)) self.soar(); // lepas landas atau mendarat dipotong: langsung melesat
+    boostWas = !!input.boost;
     self.input = input; self.now = time;
-    if (self.skill?.busy) input = {}; // skill sedang dipakai: jalan dan lepas landas dikunci
+    if (self.skill?.busy) input = self.rush?.lurus ? { up: true, face: input.face, left: input.left, right: input.right } : {}; // super dash lurus masih bisa dibelokkan; skill sedang dipakai: jalan dan lepas landas dikunci
     if (strike && self.mode === 'stand') input = { ...input, up: false, down: false, brake: false }; // memukul: berhenti di tempat
     self.t += dt;
     const t = self.t, noise = (f, o) => Math.sin(time * f + o) * 0.6 + Math.sin(time * f * 1.73 + o * 2.1) * 0.4;
@@ -696,7 +699,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     if ((edgeT -= dt) > 0) { const home = turnTo(Math.atan2(-self.x, -self.z) - self.heading); yawIn = Math.abs(home) > 0.3 ? Math.sign(home) : 0; }
     // maju: badan langsung berbalik ke arah pandang kamera (input.face); A/D saat itu memutar kameranya (index.html)
     const was = self.faced;
-    self.faced = typeof input.face === 'number' && !!input.up && (canMove || self.mode === 'fly') && !self.rush && !(aimHold > 0) && edgeT <= 0;
+    self.faced = typeof input.face === 'number' && !!input.up && (canMove || self.mode === 'fly') && (!self.rush || self.rush.lurus) && !(aimHold > 0) && edgeT <= 0;
     if (was && !self.faced) yawRate = 0; // sisa kemiringan tidak ikut memutar badan sesudah tombol maju dilepas
     if (self.faced) {
       const off = turnTo(input.face - self.heading), turn = off * (1 - Math.exp(-12 * (self.ride?.turn ?? 1) * dt)); self.heading += turn; yawIn = clamp(off * 2, -1, 1); // yawIn: hanya kemiringan badan
@@ -745,7 +748,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       setK = clamp(setK + (dashT < DASH ? dt / (DASH * 0.7) : -dt / 0.24), 0, 1); if (setK > 0) blend(want, want, RUNSET, smoothstep(setK, 0, 1)); // dilepas bertahap saat melesat
       want[C.br] -= yawRate * 0.07 * clamp(Math.abs(walkV) / 12, 0, 1); want[C.sy] += yawRate * 0.14; want[C.ny] += yawRate * 0.22; // kepala dan dada menoleh duluan ke arah belok
       if (gaitStyle) stiff = size ** -0.25; // tempo langkah badan kecil lebih cepat: pegas ikut dipercepat, kalau tidak ayunan lengan teredam dan tertinggal
-      if (input.brake && self.aim < 0.3 && !self.skill?.list.some(s => s.held)) self.takeoff(); // Spasi ditahan = charge (charge.js), diketuk = terbang; stik HP langsung terbang
+      if (input.brake && !input.boost /* Shift + Spasi: super dash */ && self.aim < 0.3 && !self.skill?.list.some(s => s.held)) self.takeoff(); // Spasi ditahan = charge (charge.js), diketuk = terbang; stik HP langsung terbang
     } else if (self.mode === 'brace') {
       clip(hammer ? HAMMER_KEYS : BRACE_KEYS, t, want);
       if (hammer) spinWobble(want, hammer.theta, smoothstep(t, 0.3, 0.9) * (1 - smoothstep(t, 2, 2.3)));
@@ -770,8 +773,8 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       if (t > 1.7) to('fly');
     } else if (self.mode === 'fly') {
       const fwd = (input.up ? 1 : 0) - (input.down ? 0.45 : 0), lift = (input.brake ? 1 : 0) - (input.descend ? 1 : 0), press = !!(input.boost && input.up), rush = self.rush /* laju super dash (superdash.js) */, turbo = !!rush || (press && windup >= WINDUP), charging = press && !turbo;
-      if (!press) windup = 0;
-      const fk = FX.k > 1 ? 1.2 : 1, top = (turbo ? 175 : charging ? 20 : 42) * fk, climb = (turbo ? 46 : 22) * fk, tinggi = self.y - floorAt(self.x, self.z); // kota: langit lebih tinggi, jadi sedikit lebih cepat
+      if (rush) windup = WINDUP; else if (!press) windup = 0; // super dash dilepas selagi Shift ditahan: lanjut dash biasa
+      const fk = FX.k > 1 ? 1.2 : 1, top = (turbo ? 175 : 42) * fk, climb = (turbo ? 46 : 22) * fk, tinggi = self.y - floorAt(self.x, self.z); // kota: langit lebih tinggi, jadi sedikit lebih cepat
       if (!self.faced) self.heading += yawRate * dt * (turbo ? 0.75 : 1);
       const s = Math.sin(self.heading), c = Math.cos(self.heading), ease = 1 - Math.exp(-(turbo ? 2.6 : charging ? 2.2 : 1.15) * dt);
       const gas = top * (input.gas ?? 1); self.vx += (s * fwd * gas - self.vx) * ease; self.vz += (c * fwd * gas - self.vz) * ease;
@@ -783,7 +786,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
         if (windup === 0) onCue('charge');
         windup += dt;
         if (windup >= WINDUP) { // lepas: badan terlontar lurus, udara pecah
-          self.vx += s * 95; self.vz += c * 95; self.vy += 6;
+          self.vx += s * 95 * (input.gas ?? 1); self.vz += c * 95 * (input.gas ?? 1); self.vy += 6;
           onCue('boost'); boostRing(time); springs.kick({ sp: -5, bp: 2.5, uzR: -9, uzL: -9 });
         }
       }
@@ -853,8 +856,9 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
     }
 
     if (airborne()) {
-      self.x = clamp(self.x + self.vx * dt, -LIMIT, LIMIT); self.z = clamp(self.z + self.vz * dt, -LIMIT, LIMIT);
-      if (collide) { const p = { x: self.x, z: self.z }; if (collide(p, 5 * S, self.y + 4 * S)) { self.x = p.x; self.z = p.z; self.vx *= 0.3; self.vz *= 0.3; } } // terbang menabrak gedung: tertahan di dinding, bisa lewat di atas atap
+      for (let n = Math.ceil(Math.hypot(self.vx, self.vz) * dt / 3), h = dt / n; n > 0; n--) { // paling jauh 3 m per langkah: melesat pun tidak meloncati tembok
+      self.x = clamp(self.x + self.vx * h, -LIMIT, LIMIT); self.z = clamp(self.z + self.vz * h, -LIMIT, LIMIT);
+      if (collide) { const p = { x: self.x, z: self.z }; if (collide(p, 5 * S, self.y + 4 * S)) { self.x = p.x; self.z = p.z; self.vx *= 0.3; self.vz *= 0.3; break; } } } // terbang menabrak gedung: tertahan di dinding, bisa lewat di atas atap
       const g = floorAt(self.x, self.z);
       self.y = Math.min(self.y + self.vy * dt, g + 320 * (FX.k > 1 ? 3 : 1));
       if (self.y <= g) {

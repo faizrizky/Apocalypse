@@ -24,6 +24,14 @@ for i in range(len(r['k'])):
     for j, q in enumerate(map(tuple, p)): simpul[q] += [n] if q in (a, b) else [n, n]
 JT = STRtree([j[0] for j in J]); SP = [(Point(q), max(J[n][2] for n in l), min(J[n][1] for n in l)) for q, l in simpul.items() if len(l) >= 3]; ST = STRtree([s[0] for s in SP])
 SB = [(Point(q), min(J[n][2] / 2 for n in l), min(J[n][2] / 2 + KANSTIN + TROTOAR[J[n][1]] for n in l) if all(TROTOAR[J[n][1]] for n in l) else 0) for q, l in simpul.items() if len(l) == 2]; BT = STRtree([s[0] for s in SB]) # sambungan dua ruas: ujung datarnya ditutup cakram supaya tidak bercelah di tikungan
+TP = [] # ruas yang lebarnya berbeda di sambungan: aspal ruas yang sempit melebar berangsur sampai selebar tetangganya
+for q, l in simpul.items():
+    if len(l) != 2 or l[0] == l[1] or abs(J[l[0]][2] - J[l[1]][2]) < .5: continue
+    a, c = sorted(l, key=lambda n: J[n][2]); g = J[a][0]; P = min(14, g.length * .8); balik = math.dist(g.coords[0], q) > .01; kiri, kanan = [], []
+    for f in (0, .25, .5, .75, 1):
+        s = g.length - P * f if balik else P * f; m, e, h = g.interpolate(s), g.interpolate(max(0, s - .5)), g.interpolate(min(g.length, s + .5)); t = math.hypot(h.x - e.x, h.y - e.y) or 1; w = J[a][2] / 2 + (J[c][2] - J[a][2]) / 2 * (1 - f * f * (3 - 2 * f)); nx, nz = -(h.y - e.y) / t * w, (h.x - e.x) / t * w; kiri.append((m.x + nx, m.y + nz)); kanan.append((m.x - nx, m.y - nz))
+    p = Polygon(kiri + kanan[::-1]); TP += [p if p.is_valid else p.buffer(0)]
+TT = STRtree(TP)
 b = d['b']; BC = np.array(b['c'], float).reshape(-1, 2) / U; GD = [Polygon(BC[b['o'][i] // 2:b['o'][i + 1] // 2]) if b['o'][i + 1] - b['o'][i] >= 6 else Point(0, 0) for i in range(len(b['h']))]; GD = [g if g.is_valid else g.buffer(0) for g in GD]; GT = STRtree(GD)
 kr = json.load(gzip.open(KERETA)); REL = []
 for c in kr['chains']:
@@ -87,6 +95,7 @@ def petak(t):
     jalan = unary_union([pol(p) for _, p in P] + [SP[s][0].buffer(SP[s][1] / 2 * .98, quad_segs=5) for s in ST.query(B)] + [SB[s][0].buffer(SB[s][1], quad_segs=5) for s in BT.query(B)]); isi = jalan.buffer(.6, join_style='mitre').buffer(-.6, join_style='mitre')
     for s in ST.query(B): # sudut membulat di persimpangan
         q, w, k = SP[s]; e = 6 if k <= 3 else 4.5 if k == 4 else 2.6; near = q.buffer(w / 2 + e * 1.6 + 3); isi = gabung(isi, iris(iris(jalan, near.buffer(12)).buffer(e, quad_segs=6).buffer(-e, quad_segs=6), near))
+    for s in TT.query(B): isi = gabung(isi, TP[s])
     if UTUH.intersects(B): isi = kurang(gabung(isi, iris(Polygon(UTUH.exterior), B)), Polygon(PULAU.exterior))
     penuh = isi; hasil = []; halang = [GD[i].buffer(.12, join_style='mitre') for i in GT.query(B) if GD[i].area > 1] + ([REL[i] for i in RT.query(B)] if RT else []); halang = unary_union([pol(h) for h in [penuh] + halang])
     med = unary_union([pol(J[n][0].buffer(J[n][2] / 2 + 4.2, single_sided=True)) for n, _ in P if lawan(n)]) if any(J[n][3] for n, _ in P) else Polygon() # z ke selatan, jadi kanan jalan = kiri menurut shapely

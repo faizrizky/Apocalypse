@@ -23,3 +23,5 @@ export function geser(lalu, kini, kontak, dt) {
 }
 // laju yang tersisa: menabrak dari depan memakan laju seketika, menyerempet hanya gesekan (bukan dikali tiap frame, supaya truk tidak merayap di gang)
 export const sisaLaju = (g, dt) => !g.kena ? 1 : g.maju < .6 ? g.maju : Math.exp(-(.3 + 6 * (1 - g.maju)) * dt);
+// tersangkut: gas atau mundur ditekan beberapa detik tetapi kendaraan tidak beranjak. Hasilnya true sekali, lalu hitungannya mulai lagi
+export const makeTersangkut = (tahan = 3.5, ruang = 1.2) => { let t = 0, x = NaN, z = NaN; return (p, gas, dt) => { if (!(Math.hypot(p.x - x, p.z - z) <= ruang)) { x = p.x; z = p.z; t = 0; return false; } t = gas ? t + dt : Math.max(0, t - dt); if (t < tahan) return false; t = 0; return true; }; };
