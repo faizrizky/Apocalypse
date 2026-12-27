@@ -899,6 +899,7 @@ export async function loadJaeger(url, { scene, heightAt, waterAt, weapons, dust,
       }
     }
 
+    if (onAir?.lewat && self.mode === 'fly' && dt > 0) { const w = waterAt(self.x, self.z); onAir.lewat(self, self.x, w, self.z, self.y - w, self.vx, self.vz, TB, dt); } // terbang rendah: airnya terbelah
     if (hammer) { // tangan terangkat hanya saat lepas landas dan terbang maju; melayang diam: sikap melayang biasa
       armK = approach(armK, self.mode === 'launch' || (self.mode === 'fly' && input.up) ? 1 : 0, 3, dt);
       if (armK > 0.01) for (const k in ARM_UP) want[C[k]] = lerp(want[C[k]], ARM_UP[k], armK * (1 - self.aim) * (1 - self.charge));

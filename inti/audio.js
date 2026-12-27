@@ -185,6 +185,7 @@ export function makeAudio(light = false) {
   const KAME = new Set(['kiBurst', 'kiLoop', 'tenseNuke', 'tenseTornado', 'tenseQuake', 'tensePlanet', 'tenseStorm', 'kameVoice', 'kamePower', 'ultra', 'ssbVoice', 'dbs', 'powerup', ...THUNDER]);
   let booms = [], loud = [], gemuruhAt = -9; const LOUD = 7; // jumlah volume yang masih berbunyi (disaring dari suara sunyi dan loop latar)
   const others = gain(1, duckOthers); // semua suara selain kamehameha/musik; dim() meredamnya, termasuk yang sedang berbunyi
+  const belah = gain(0, others); hiss(filter('highpass', 1300, .5, belah)); hiss(filter('bandpass', 420, .6, belah)); // air yang terbelah orang terbang rendah
   // putar rekaman; rate < 1 = lebih berat dan lambat, wet = porsi gema
   const play = (name, { volume = 1, rate = 1, delay = 0, wet = 0, length, loop = false, reverse = false, offset = 0, loopStart, loopEnd, until, pan = 0 } = {}) => {
     if (!buffers[name]) return;
@@ -427,6 +428,7 @@ export function makeAudio(light = false) {
         const g = gain(0, others), f = filter(jenis, f0, .8, g), s = ctx.createBufferSource(), t = now + tunda; g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(kuat * k, t + .025); g.gain.exponentialRampToValueAtTime(.001, t + lama); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + lama);
         s.buffer = noise; s.loop = true; s.connect(f); s.start(t, Math.random()); s.stop(t + lama + .05); s.onended = () => g.disconnect(); }
     },
+    belah(k) { const g = belah.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(.32 * k, t, .08); g.setTargetAtTime(0, t + .12, .25); }, // tidak dipanggil lagi: reda sendiri
     thud(strength) {
       const g = gain(0), low = filter('lowpass', 180, 1, g);
       g.gain.setValueAtTime(Math.min(1.5, strength / 10), ctx.currentTime);

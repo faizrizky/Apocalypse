@@ -11,7 +11,7 @@ Game ini memakai model dan suara dari pihak lain. Semuanya dipakai sesuai lisens
 - **Peron, lebar jalan, dan jembatan** (`scripts/peron.py`, `scripts/lebar-jalan.py`, `scripts/jembatan.mjs`): © kontributor OpenStreetMap (ODbL).
 - **Bahan benda jalan** (`assets/city/tex/foto_*.webp`: tiang, pilar, lampu, pagar, perabot): Concrete Wall 008, Painted Plaster Wall, Green Metal Rust, Rusty Metal 02, Plywood, Rough Linen, Brown Mud, Concrete Floor Worn 001, Clay Plaster, Rock Wall 10, dan Metal Plate 02 dari [Poly Haven](https://polyhaven.com/), CC0 (`scripts/foto-bahan.py`).
 - **Perabot jalan** (`assets/city/kota/foto_*`, `jl_*`): Planter Pot Clay, Modular Street Seating, Concrete Road Barrier, Utility Box 01 dan 02, Fire Hydrant, Trashbag, Plastic Monobloc Chair 01, dan Plastic Crate 02 dari [Poly Haven](https://polyhaven.com/), CC0; disederhanakan (`scripts/blender-foto.py`).
-- **Fasad dan marmer** (`assets/city/tex/facade*.webp`, `marmer*.webp`): Facade006, Facade018A, Marble012, Marble016 dari [ambientCG](https://ambientcg.com/), CC0. `halaman.webp` dibuat dengan bahan contoh [Material Maker](https://github.com/RodZill4/material-maker) (MIT).
+- **Fasad dan marmer** (`assets/city/tex/facade*.webp`, `marmer*.webp`): Facade006, Facade018A, Marble012, Marble016 dari [ambientCG](https://ambientcg.com/), CC0.
 - **Bekas pakai kendaraan** (`assets/city/tex/usang.webp`, debu, goresan, dan lelehan pada mobil, bus, dan kereta): SurfaceImperfections003, SurfaceImperfections013, Leaking012A dari [ambientCG](https://ambientcg.com/), CC0, diolah oleh `scripts/kendaraan-usang.py`. Stiker dan tulisannya digambar sendiri di `kota/usang.js`.
 - **Antonov An-26 - full interior** oleh 42manako — [sketchfab.com](https://sketchfab.com/3d-models/antonov-an-26-full-interior-df3d6b1359144a459d170abef262211d) — lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Dipakai di pembukaan Iron Man (`tokoh/intro.js`). Pintu belakang dipisah supaya bisa dibuka; roda, tong, dan garis tepi dibuang; tekstur jadi WebP (`scripts/plane-glb.py`).
 - **Drone Design** oleh 3DHaupt — [sketchfab.com](https://sketchfab.com/3d-models/drone-design-592c49fb806c42dba309e4d7a31d4a57) — lisensi [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/).
@@ -49,7 +49,7 @@ Game ini memakai model dan suara dari pihak lain. Semuanya dipakai sesuai lisens
 
 ### Tekstur tanah kota
 
-`assets/city/ground_albedo.webp` dan `assets/city/ground_data.webp` diambil dari **JakSim** (alexandephilia, [github.com/alexandephilia/JakSim](https://github.com/alexandephilia/JakSim), lisensi MIT, Copyright (c) 2026 0xNihilist). Dipakai untuk rumput dan tanah di peta kota (`kota/city.js`): `ground_albedo` untuk warna, `ground_data` (tinggi, kekasaran, AO) untuk bayangan dan kilau permukaan. Pemberitahuan lisensi MIT tetap berlaku untuk berkas-berkas itu. Logo merek dan model landmark JakSim tidak disertakan.
+`assets/city/ground_albedo.webp`, `assets/city/ground_data.webp`, dan `assets/city/tex/halaman.webp` disusun oleh `scripts/tanah-foto.py` dari bahan foto CC0. Dari [ambientCG](https://ambientcg.com/): Grass004 (rumput terawat) dan Ground003 (tanah). Dari [Poly Haven](https://polyhaven.com/): Leafy Grass (rumput liar), Brown Mud Dry (tanah kering), serta Cracked Concrete, Aerial Grass Rock, dan Damaged Concrete Floor (retak, lumut, dan noda halaman).
 
 ### Kehidupan kota, landmark, dan cuaca
 

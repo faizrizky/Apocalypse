@@ -1397,6 +1397,7 @@ renderer.setAnimationLoop(frameAt => { // cap waktu frame layar, bukan jam saat 
   const ground = Math.max(b - rear * (f - b) / (front - rear), waterAt(car.x, car.z) - 1.15 + Math.sin(time * 2.1) * 0.12);
   const basah = ground < waterAt(car.x, car.z); if (basah && !car.airborne && car.y - ground > .7) { car.airborne = true; car.vy = 0; } // terjun dari tepi kali: jatuh, bukan melompat ke bawah dalam satu frame
   const impact = wreck.active ? 0 : fly(car, ctl, ground, dt); if (basah && impact > 1) tercebur(car.x, waterAt(car.x, car.z), car.z, 12000, impact, fx * car.speed, fz * car.speed);
+  if (car.airborne && !wreck.active) { const w = waterAt(car.x, car.z); cebur.lewat(car, car.x, w, car.z, car.y - w, fx * car.speed, fz * car.speed, 4, dt); } // truk terbang rendah juga membelah air
   truck.position.set(car.x, car.y, car.z);
   if (wreck.active) { // terguling: posisi dan putaran sepenuhnya dari fisika, lalu tegak lagi mengikuti kontur tanah
     const slope = () => wreckQ.setFromEuler(wreckE.set(THREE.MathUtils.clamp(Math.atan2(b - f, front - rear), -0.6, 0.6), wreck.heading, THREE.MathUtils.clamp(Math.atan2(l - r, TRACK * 2), -0.6, 0.6)));

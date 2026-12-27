@@ -29,6 +29,11 @@ export function hitungCebur(m, v) {
   const g = 9.81, E = .5 * m * v * v, R = (2 * E / (Math.PI * 1000 * g)) ** .25, mahkota = Math.min(1.3 * R, v * v / (2 * g) * 1.5);
   return { E, R, mahkota, semburan: v > 3 ? 1.6 * R : 0, laju: Math.sqrt(2 * g * mahkota), riak: Math.sqrt(g * R / Math.PI), waktu: Math.sqrt(2 * R / g) };
 }
+// terbang rendah di atas air: udara yang didorong badan membelah permukaannya. h = tinggi di atas air (m), v laju mendatar, besar = tinggi badan (m) -> setengah lebar alurnya (m); 0 = terlalu tinggi atau terlalu pelan
+export function lebarBelah(h, v, besar) {
+  const capai = Math.min(14, 1.3 * besar + .08 * v), dekat = Math.max(0, 1 - Math.max(0, h) / capai), a = Math.max(0, Math.min(1, (v - 5) / 20));
+  return Math.min(4.5, dekat * a * a * (3 - 2 * a) * (.5 * besar + .02 * v));
+}
 export const massaBadan = tinggi => 12.9 * tinggi ** 3; // 75 kg pada 1,8 m; raksasa sebanding pangkat tiga tingginya
 
 export function step(car, input, dt) {

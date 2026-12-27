@@ -221,3 +221,6 @@ assert(readAct([0, 'dry'])?.what === 'dry', 'aksi dry diterima');
 // tercebur: rongga menyimpan setengah energi gerak, dan makin berat atau cepat bendanya makin besar cipratannya
 { const { hitungCebur, massaBadan } = await import('../inti/drive.js'), a = hitungCebur(75, 7.7), b = hitungCebur(75, 15), c = hitungCebur(12000, 7.7);
   if (Math.abs(Math.PI * 1000 * 9.81 * a.R ** 4 / 4 / (a.E / 2) - 1) > 1e-6 || !(a.R > .4 && a.R < .9) || !(b.R > a.R && c.R > 3 * a.R) || hitungCebur(75, 0).R !== 0 || Math.abs(massaBadan(1.8) - 75) > 1) throw new Error('cebur ' + JSON.stringify([a, b, c])); console.log('cebur OK, orang 75 kg jatuh 3 m: rongga', a.R.toFixed(2), 'm, mahkota', a.mahkota.toFixed(2), 'm'); }
+// terbang rendah membelah air: makin rendah, makin cepat, dan makin besar badannya makin lebar; tinggi atau pelan tidak berbekas
+{ const { lebarBelah } = await import('../inti/drive.js'), a = lebarBelah(3, 50, 1.9);
+  assert(a > .4 && a < 2 && lebarBelah(1, 50, 1.9) > a && lebarBelah(3, 190, 1.9) > a && lebarBelah(3, 50, 4) > a && lebarBelah(9, 50, 1.9) === 0 && lebarBelah(1, 4, 1.9) === 0 && lebarBelah(0, 999, 99) <= 4.5, 'lebar air terbelah ' + a); }
