@@ -40,10 +40,6 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; back
 #select header h1 b, #back b { font-size: 22px; font-weight: 400; }
 #select .ico { width: 34px; height: 34px; border: 0; background: #2b2b2e; color: #fff; font-size: 16px; }
 #select .right { margin-left: auto; display: flex; gap: 12px; }
-#select .maps { display: flex; gap: 2px; margin-left: 10px; padding: 3px; background: #0001; border-radius: 999px; }
-#select .maps .lbl { align-self: center; padding: 0 8px 0 10px; font: 700 10px var(--font); letter-spacing: .18em; color: #8a8a92; }
-#select .maps button { height: 28px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: #55555c; font: 600 12px var(--font); letter-spacing: .06em; cursor: pointer; transition: background .15s, color .15s; }
-#select .maps button[aria-pressed=true] { background: #2b2b2e; color: #fff; }
 #select .right button { height: 34px; padding: 0 22px; border: 0; background: #2b2b2e; color: #fff; font: 600 14px var(--font); letter-spacing: .1em; cursor: pointer; }
 #select .right button.red { background: var(--red); }
 #select .right button:hover, #select .ico:hover { filter: brightness(1.25); }
@@ -112,7 +108,7 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; back
 #select:not([hidden]) { display: flex; flex-direction: column; } #select > * { flex-shrink: 0; }
 #select .go { position: sticky; bottom: 0; z-index: 3; display: flex; justify-content: center; margin-top: auto; padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #dcdce0 55%); }
 #deploy { width: min(420px, 100%); height: 52px; border: 0; background: var(--red); color: #fff; font: italic 700 20px var(--font); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; box-shadow: 0 4px 18px #0005; } #deploy:hover:enabled { filter: brightness(1.15); }
-#deploy:disabled { opacity: .45; cursor: default; } #select .maps button:disabled { cursor: default; } #select .maps button:disabled:not([aria-pressed=true]) { opacity: .4; }
+#deploy:disabled { opacity: .45; cursor: default; }
 /* ---- UI di dalam game, gaya yang sama ---- */
 #back { position: fixed; z-index: 2; left: 12px; top: 12px; border: 0; cursor: pointer; }
 /* layar sempit (HP tegak): menu karakter satu kolom tombol, dua kolom kartu, petunjuk menempel di bawah */
@@ -120,14 +116,14 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; back
   #select { overflow-y: auto; }
   #select header { flex-wrap: wrap; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 12px 8px; }
   #select header h1 { font-size: 13px; padding-right: 14px; } #select .ico { display: none; }
-  #select .logo { display: none; } #select .maps { margin-left: auto; order: 3; } #select .right { gap: 8px; margin-left: 0; } #select .right button { padding: 0 12px; font-size: 13px; letter-spacing: .04em; }
+  #select .logo { display: none; } #select .right { gap: 8px; margin-left: 0; } #select .right button { padding: 0 12px; font-size: 13px; letter-spacing: .04em; }
   #select .sub { margin: 2px 12px 0; flex-wrap: wrap; row-gap: 6px; }
   #select nav { gap: 16px; max-width: 100%; overflow-x: auto; scrollbar-width: none; } #select nav button { font-size: 13px; white-space: nowrap; }
   #select .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; }
   .card { width: auto; height: auto; aspect-ratio: 7 / 10; } .card .name { font-size: 13px; } .card .lv { font-size: 28px; } .card .lv::before { right: 0; top: -11px; margin: 0; } /* LEVEL di atas angka: nama dapat ruang */
   #select .hint { padding: 0 12px calc(16px + env(safe-area-inset-bottom)); font-size: 10px; letter-spacing: .08em; }
 }
-@media (max-width: 1000px) { #select .logo { display: none; } } /* tombol peta sampai ke tengah layar */
+@media (max-width: 1000px) { #select .logo { display: none; } }
 #swap, #jaeger { display: none !important; } /* ganti karakter hanya lewat menu karakter */
 #skills { position: fixed; z-index: 2; left: 12px; top: 42%; display: none; flex-direction: column; gap: 6px; pointer-events: none; }
 #skills.on { display: flex; }
@@ -137,12 +133,7 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; back
 #skills { opacity: .45; transition: opacity .12s; } #skills.armed { opacity: 1; } #skills.armed div { border-bottom-color: #fff; }
 #skills small { padding: 0 10px; color: #fff; font: 600 11px var(--font); letter-spacing: .05em; text-shadow: 0 1px 2px #000; }
 @media (max-height: 640px) { #skills { top: auto; bottom: 10px; gap: 3px; } #skills div { padding: 3px 10px; font-size: 14px; } } /* jendela pendek: daftar skill tidak terpotong di bawah */
-@media (max-height: 780px) { body:has(#mini:not([hidden])) #skills { top: auto; bottom: 190px; gap: 3px; } } /* di kota ada minimap di sudut yang sama */
 #swap { position: fixed; right: 150px; top: 12px; z-index: 1; padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; }
-#tirai { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; background: #0c0d10; opacity: 0; pointer-events: none; transition: opacity .3s; }
-#tirai div { display: none; width: min(420px, 82vw); padding: 20px 26px 22px; color: #fff; background: #1b1c20; border-left: 6px solid var(--red); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); } #tirai.isi div { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: center; }
-#tirai i { grid-row: 1 / 3; display: grid; place-items: center; width: 54px; height: 54px; background: var(--red); } #tirai svg { width: 32px; fill: #fff; } #tirai b { font: italic 800 28px/1 var(--font); letter-spacing: .03em; text-transform: uppercase; } #tirai small { font: 600 15px var(--font); color: #d3d6dc; }
-#tirai span { grid-column: 1 / 3; margin-top: 16px; height: 5px; background: #ffffff24; transform: skewX(-24deg); overflow: hidden; } #tirai u { display: block; height: 100%; width: 8%; background: var(--red); transition: width .25s; }
 #flash { position: fixed; inset: 0; background: #fff6e0; opacity: 0; pointer-events: none; }
 #disasters { position: fixed; right: 12px; top: 52px; z-index: 1; display: flex; flex-direction: column; gap: 6px; }
 #disasters button { min-width: 150px; padding: 7px 14px; border: 0; border-left: 3px solid transparent; background: #f2f2f4e0; color: var(--ink); font: 600 13px var(--font); text-align: left; cursor: pointer; box-shadow: 0 2px 6px #0003; }
@@ -152,7 +143,7 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; back
 #jaeger { position: fixed; right: 250px; top: 12px; z-index: 1; padding: 6px 12px; border: 0; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; }
 #jaeger[aria-pressed=true] { background: #c0301f; }
 #jaeger.busy { opacity: .6; }
-#jfly { display: none; } .nk { display: none; } body.dekat .nk:not(.di), body.naik .nk { display: block; } body.naik #jfly button:not(.nk):not([data-code="ShiftLeft"]) { display: none; }
+#jfly { display: none; }
 #mute { position: fixed; right: 12px; top: 12px; z-index: 1; height: 32px; padding: 0 16px; border: 0; background: #2b2b2e; color: #fff; font: 600 13px var(--font); letter-spacing: .05em; cursor: pointer; }
 canvas { touch-action: none; cursor: none; }
 .space #aim, .space #charge { display: none; }
@@ -239,12 +230,3 @@ body.cine:not(.aiming) :is(.pad, #extra) { opacity: 0; }
 }
 /* judul dan nama: miring tebal */
 #select header h1, #select .right button, #back, #enter h2, #mode .pick b, #mode .rooms form > b, .card .name, .card .lv, #skills div { font-style: italic; font-weight: 700; }
-/* kotak cari, jenis, dan daftar tempat: dipakai peta kota dan pilihan tempat mulai */
-:is(#peta, #mulai) input { height: 38px; padding: 0 12px; border: 1px solid #ffffff30; background: #24262c; color: #fff; font: 600 15px var(--font); } :is(#peta, #mulai) input::placeholder { color: #aeb2ba; } :is(#peta, #mulai) .daftar { flex: 1; min-height: 60px; overflow: auto; margin: 0 -6px; padding: 0; list-style: none; }
-:is(#peta, #mulai) .daftar button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 4px 6px; border: 0; background: none; color: #fff; font: 600 15px/1.15 var(--font); text-align: left; cursor: pointer; } :is(#peta, #mulai) .daftar button:hover { background: #ffffff14; } :is(#peta, #mulai) .daftar i { display: grid; place-items: center; width: 22px; height: 22px; font: 800 12px var(--font); color: #fff; } :is(#peta, #mulai) .daftar small { color: #b3b7bf; font-variant-numeric: tabular-nums; }
-:is(#peta, #mulai) .tab { display: flex; flex-wrap: wrap; gap: 5px; } :is(#peta, #mulai) .tab button { height: 28px; padding: 0 10px; border: 0; background: #2b2e35; color: #dfe2e7; font: 600 13px var(--font); cursor: pointer; } :is(#peta, #mulai) .tab button[aria-pressed=true] { background: var(--red); color: #fff; }
-:is(#peta, #mulai) .daftar em { display: block; font: 500 12.5px/1.2 var(--font); color: #b3b7bf; } :is(#peta, #mulai) .daftar .kosong { padding: 8px 6px; } :is(#peta, #mulai) :is(input, .daftar button, .tab button):focus-visible { outline: 3px solid var(--red); outline-offset: -3px; }
-:is(#peta, #mulai) .tab { max-height: 128px; overflow: auto; }
-#mulai { width: min(460px, 94vw); height: min(640px, 88dvh); padding: 18px; border: 0; border-bottom: 3px solid var(--red); background: #17181c; color: #fff; font: 14px var(--font); box-shadow: 0 20px 60px #0008; } #mulai[open] { display: flex; flex-direction: column; gap: 10px; } #mulai::backdrop { background: #000a; }
-#mulai h2 { margin: 0; font: italic 800 24px var(--font); letter-spacing: .05em; text-transform: uppercase; } #mulai .aksi { display: flex; gap: 6px; } #mulai .aksi button { flex: 1; min-height: 40px; border: 0; background: #2b2e35; color: #fff; font: 700 14px var(--font); cursor: pointer; }
-#select .maps #tempatMulai { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b3201c; } #tempatMulai[hidden] { display: none; }

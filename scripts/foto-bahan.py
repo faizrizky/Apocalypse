@@ -1,6 +1,6 @@
-# Kumpulan bahan pindaian Poly Haven dan ambientCG (CC0) untuk semua benda kota: assets/city/tex/foto_w.webp (warna, 1024) dan foto_n.webp (arah permukaan dan kasar, 1024), tiga belas lapis ditumpuk ke bawah.
+# Kumpulan bahan pindaian Poly Haven dan ambientCG (CC0) untuk batu, tanah, dan benda lain: assets/bahan/foto_w.webp (warna, 1024) dan foto_n.webp (arah permukaan dan kasar, 1024), tiga belas lapis ditumpuk ke bawah.
 # Warnanya disimpan sebagai perbandingan terhadap rata-ratanya (nilai = akar(rasio / 2)), jadi warna benda tetap dan yang bertambah hanya noda, karat, serat, dan goresannya.
-# python -I scripts/foto-bahan.py <folder unduhan> assets/city/tex   (perlu: numpy, pillow; berkas yang belum ada diunduh)
+# python -I scripts/foto-bahan.py <folder unduhan> assets/bahan   (perlu: numpy, pillow; berkas yang belum ada diunduh)
 import sys, io, json, zipfile, urllib.request, pathlib, numpy as np
 from PIL import Image
 KERJA, KELUAR = map(pathlib.Path, sys.argv[1:3]); KERJA.mkdir(parents=True, exist_ok=True)

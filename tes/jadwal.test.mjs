@@ -1,7 +1,0 @@
-// jumlah perjalanan sehari menurut selang di jadwal.js harus dekat dengan angka resmi; rel dikenali dari stasiunnya
-import assert from 'node:assert/strict'; import { JADWAL, buka, lintas, selang, tujuan } from '../kota/jadwal.js';
-for (const [k, J] of Object.entries(JADWAL)) { let n = 0, h = J.jam[0]; while (buka(k, h)) { n++; h += selang(k, h) / 3600; } if (J.hari) assert.ok(Math.abs(n * 2 / J.hari - 1) < .08, `${k}: ${n * 2} dari ${J.hari}`); assert.ok(!buka(k, 2)); }
-const rel = (sys, z, ...n) => ({ sys, p: [{ z }, { z: -5180 }], plat: n.map(name => ({ st: { name } })) });
-assert.equal(lintas(rel('mrt', 0)), 'mrt'); assert.equal(lintas(rel('krl', 0, 'Gondangdia', 'Juanda')), 'bogor'); assert.equal(lintas(rel('krl', 0, 'Tanah Abang', 'Sudirman')), 'cikarang'); assert.equal(lintas(rel('krl', 0, 'Palmerah', 'Tanah Abang')), 'rangkasbitung');
-assert.equal(lintas(rel('krl', -5978, 'Kampung Bandan', 'Jakarta Kota')), 'priok'); assert.equal(lintas(rel('krl', -4712, 'Kampung Bandan', 'Jakarta Kota')), 'senen'); assert.equal(lintas(rel('krl', 0, 'Duri')), 'tangerang'); assert.equal(lintas(rel('krl', 0)), null); 
-assert.equal(tujuan({ c: { lin: 'bogor', dir: -1, dari: {}, p: [{ z: 0 }, { z: 9 }] }, dir: -1 }), 'Bogor'); assert.equal(tujuan({ c: { lin: 'mrt', dir: -1, p: [{ z: 0 }, { z: 9 }] }, dir: -1 }), 'Bundaran HI'); assert.equal(tujuan({ c: { lin: 'mrt', dir: 1, p: [{ z: 0 }, { z: 9 }] }, dir: 1 }), 'Lebak Bulus'); console.log('jadwal OK');

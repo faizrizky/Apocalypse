@@ -9,7 +9,7 @@ const SIFAT = [[2, .9, .8, .9], [1.8, .8, .5, .9], [1.3, .8, .9, .7], [1.1, .6, 
 const N = Object.keys(LAPIS).length, satu = v => { const d = new Uint8Array(N * 4); for (let i = 0; i < N; i++) d.set(v, i * 4); const t = new THREE.DataArrayTexture(d, 1, 1, N); t.needsUpdate = true; return t; };
 const U = { tFotoW: { value: satu([180, 180, 180, 255]) }, tFotoN: { value: satu([128, 128, 128, 255]) } }; // netral sampai gambarnya selesai dimuat
 let mulai = false;
-export const muatFoto = () => { if (!mulai && !HP) { mulai = true; for (const [k, f] of [['tFotoW', 'foto_w'], ['tFotoN', 'foto_n']]) new THREE.ImageLoader().load(`./assets/city/tex/${f}.webp`, im => {
+export const muatFoto = () => { if (!mulai && !HP) { mulai = true; for (const [k, f] of [['tFotoW', 'foto_w'], ['tFotoN', 'foto_n']]) new THREE.ImageLoader().load(`./assets/bahan/${f}.webp`, im => {
   const w = im.width, c = document.createElement('canvas'), d = new Uint8Array(w * w * 4 * N); c.width = w; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); d.set(g.getImageData(0, 0, w, w * N).data);
   const t = new THREE.DataArrayTexture(d, w, w, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; U[k].value = t; }); } return U; };
 

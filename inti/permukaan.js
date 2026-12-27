@@ -22,7 +22,7 @@ Object.assign(KOTA, LAMPU, AWAN, RUANG, { uAlam: ALAM, uWaktuK: { value: 0 }, uG
 for (const n of ['basic', 'lambert', 'phong', 'toon', 'standard', 'physical']) Object.assign(THREE.ShaderLib[n].uniforms, LAMPU, AWAN, RUANG, { uAlam: ALAM, uWaktuK: KOTA.uWaktuK, uGaris: KOTA.uGaris });
 
 // rincian foto untuk bahan yang warnanya hanya satu angka (kota/stasiun.js, kota/tempat.js): cat dan plester yang tak rata, kusam di kaki dinding, dan relief halus dari terang-gelap fotonya. u = meter di permukaan
-export const RINCI = { tRinci: { value: null } }; export const muatRinci = () => { RINCI.tRinci.value ??= new THREE.TextureLoader().load('./assets/city/tex/paint.webp', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }); return RINCI; };
+export const RINCI = { tRinci: { value: null } }; export const muatRinci = () => { RINCI.tRinci.value ??= new THREE.TextureLoader().load('./assets/bahan/paint.webp', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }); return RINCI; };
 export const RINCI_GLSL = `uniform sampler2D tRinci;
   float rinci(vec2 u) { return texture2D(tRinci, u * .62).g / .647 * .65 + texture2D(tRinci, u.yx * .171 + .37).g / .647 * .35; } /* 1 = rata-rata; dua ukuran supaya ulangannya tidak terbaca */
   vec3 reliefRinci(vec3 n, vec3 p, vec2 u, float tinggi) { ${HP ? 'return n;' : ''} float k = 1. - smoothstep(.004, .02, fwidth(u.x) + fwidth(u.y)); if (k < .01) return n; float h = rinci(u); vec2 d = vec2(rinci(u + dFdx(u)) - h, rinci(u + dFdy(u)) - h) * tinggi * k; vec3 sx = dFdx(-p), sy = dFdy(-p), a = cross(sy, n), b = cross(n, sx); float det = dot(sx, a); return normalize(abs(det) * n - sign(det) * (d.x * a + d.y * b)); }`;

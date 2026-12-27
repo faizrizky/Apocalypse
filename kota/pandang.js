@@ -1,4 +1,0 @@
-// Apakah sebuah titik sedang terlihat pemain. Orang dan kendaraan hanya boleh muncul atau hilang di titik yang tidak terlihat: di belakang kamera, tertutup bangunan, atau terlalu jauh.
-const P = { x: 0, y: 0, z: 0, fx: 0, fz: 1, turun: 0, sinar: null };
-export const pasangPandang = (cam, fwd, sinar = P.sinar) => { const l = Math.hypot(fwd.x, fwd.z); P.x = cam.x; P.y = cam.y; P.z = cam.z; P.turun = l; if (l > 1e-3) { P.fx = fwd.x / l; P.fz = fwd.z / l; } P.sinar = sinar; };
-export const terlihat = (x, y, z, jauh) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); if (d > jauh) return false; if (d > 3 && P.turun > .5 && dx * P.fx + dz * P.fz < .5 * d) return false; return !P.sinar || P.sinar(P.x, P.y, P.z, x, y + 1.2, z) >= 1; }; // .5 = 60 derajat dari arah pandang, sedikit lebih lebar dari layar
