@@ -31,8 +31,8 @@ export function hitungCebur(m, v) {
 }
 // terbang rendah di atas air: udara yang didorong badan membelah permukaannya. h = tinggi di atas air (m), v laju mendatar, besar = tinggi badan (m) -> setengah lebar alurnya (m); 0 = terlalu tinggi atau terlalu pelan
 export function lebarBelah(h, v, besar) {
-  const capai = Math.min(14, 1.3 * besar + .08 * v), dekat = Math.max(0, 1 - Math.max(0, h) / capai), a = Math.max(0, Math.min(1, (v - 5) / 20));
-  return Math.min(4.5, dekat * a * a * (3 - 2 * a) * (.5 * besar + .02 * v));
+  const capai = Math.min(20, 1.8 * besar + .1 * v), dekat = Math.max(0, 1 - Math.max(0, h) / capai), a = Math.max(0, Math.min(1, (v - 5) / 20));
+  return Math.min(8, dekat * a * a * (3 - 2 * a) * (.95 * besar + .04 * v));
 }
 export const massaBadan = tinggi => 12.9 * tinggi ** 3; // 75 kg pada 1,8 m; raksasa sebanding pangkat tiga tingginya
 
