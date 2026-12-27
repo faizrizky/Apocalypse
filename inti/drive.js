@@ -23,6 +23,14 @@ export function fly(car, input, ground, dt) {
   return impact;
 }
 
+// benda tercebur: separuh energi geraknya membuka rongga setengah bola di air. Energi potensial rongga berjari-jari R = pi rho g R^4 / 4, jadi R = (4 (E/2) / (pi rho g))^(1/4)
+// (neraca energi Engel untuk tumbukan cairan). m kg, v m/dtk -> R rongga, tinggi mahkota dan semburan tengah (m), laju tetes, laju riak (gelombang gravitasi, panjang 2R)
+export function hitungCebur(m, v) {
+  const g = 9.81, E = .5 * m * v * v, R = (2 * E / (Math.PI * 1000 * g)) ** .25, mahkota = Math.min(1.3 * R, v * v / (2 * g) * 1.5);
+  return { E, R, mahkota, semburan: v > 3 ? 1.6 * R : 0, laju: Math.sqrt(2 * g * mahkota), riak: Math.sqrt(g * R / Math.PI), waktu: Math.sqrt(2 * R / g) };
+}
+export const massaBadan = tinggi => 12.9 * tinggi ** 3; // 75 kg pada 1,8 m; raksasa sebanding pangkat tiga tingginya
+
 export function step(car, input, dt) {
   const gas = (input.up ? 1 : 0) - (input.down ? 1 : 0);
   car.speed += (gas * 9 + (input.boost ? 30 : 0)) * dt;

@@ -420,6 +420,13 @@ export function makeAudio(light = false) {
       layer(0.05, 0.6 + 2 * near, 2.5, 'lowpass', 900, 80);
       layer(0.4, 0.5 + near, 4.5, 'lowpass', 200, 45);
     },
+    // benda tercebur: dentum rongga yang menutup lalu desis tetes; R = jari-jari rongga (m), makin besar makin rendah dan panjang
+    cebur(R, jarak = 0) {
+      const now = ctx.currentTime, k = Math.min(1.6, .35 + R * .45) / (1 + jarak / (14 + 20 * R)); if (k < .02) return; const T = .35 + .5 * Math.sqrt(R);
+      for (const [jenis, f0, f1, tunda, lama, kuat] of [['lowpass', 900 / (1 + R), 120 / (1 + .4 * R), 0, T, 1.5], ['bandpass', 1500, 700, .03, T * 1.6, .5], ['highpass', 2600, 4200, .12, T * 2.4, .16]]) {
+        const g = gain(0, others), f = filter(jenis, f0, .8, g), s = ctx.createBufferSource(), t = now + tunda; g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(kuat * k, t + .025); g.gain.exponentialRampToValueAtTime(.001, t + lama); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + lama);
+        s.buffer = noise; s.loop = true; s.connect(f); s.start(t, Math.random()); s.stop(t + lama + .05); s.onended = () => g.disconnect(); }
+    },
     thud(strength) {
       const g = gain(0), low = filter('lowpass', 180, 1, g);
       g.gain.setValueAtTime(Math.min(1.5, strength / 10), ctx.currentTime);

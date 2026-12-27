@@ -18,7 +18,7 @@ def utm(x, z): # meter peta -> UTM 48S
 def ukur(g):
     x0, y0, x1, y1 = g.bounds; n = max(2, int(max(x1 - x0, y1 - y0) / 2.5)); X, Y = np.meshgrid(np.linspace(x0, x1, n + 2)[1:-1], np.linspace(y0, y1, n + 2)[1:-1]); import shapely; m = shapely.contains_xy(g, X, Y); X, Y = (X[m], Y[m]) if m.any() else (np.array([g.centroid.x]), np.array([g.centroid.y]))
     e, q = utm(X, Y); i, j = ((e - H['E0']) / H['PX']).astype(int), ((H['N1'] - q) / H['PX']).astype(int); ok = (i >= 0) & (j >= 0) & (i < H['W']) & (j < H['H']); return float(np.percentile(Z[j[ok], i[ok]] * H['unit'], 70)) if ok.any() else 0
-lantai = {}; s = collections.Counter(); baru = []; jenis = d['types'].index('') if '' in d['types'] else 0
+NAWAL = len(b["h"]); lantai = {}; s = collections.Counter(); baru = []; jenis = d['types'].index('') if '' in d['types'] else 0
 for r in csv.DictReader(open(CSV)):
     g = json.loads(r['g']); q = [((x - 106.82752125) * 110672.318, (-6.1836195 - y) * 110574) for x, y, *_ in (g['coordinates'][0] if g['type'] == 'Polygon' else g['coordinates'][0][0])]; p = Polygon(q).buffer(0); c = p.centroid
     if p.is_empty or p.area < 14 or not (B[0] + 8 < c.x < B[2] - 8 and B[1] + 8 < c.y < B[3] - 8): s['di luar atau terlalu kecil'] += 1; continue
@@ -57,3 +57,8 @@ nm = dict(map(tuple, d['names'])); print('tinggi dibetulkan', len(naik)); [print
 if 'coba' not in sys.argv:
     for t, h in baru: b['c'] += [int(v) for v in np.rint(np.array(t.exterior.coords)[:-1] * U).ravel()]; b['o'].append(len(b['c'])); b['h'].append(int(h) if h == int(h) else h); b['t'].append(jenis); b['lv'].append(0); b['col'].append(0)
     open(F, 'wb').write(gzip.compress(json.dumps(d, separators=(',', ':'), ensure_ascii=False).encode(), 9, mtime=0))
+# bangunan kecil yang menempel ke gedung besar yang setinggi atau lebih tinggi: ukuran satelitnya (petak 4 m) tercampur gedung sebelahnya; aslinya kanopi, teras, atau pos (contoh: kanopi Plaza Indonesia terukur 18 m)
+if 'coba' not in sys.argv:
+    G = [Polygon(np.array(b['c'][b['o'][i]:b['o'][i + 1]]).reshape(-1, 2) / U) for i in range(len(b['h']))]; GT = STRtree(G); atap = d['types'].index('roof'); m = [i for i in range(NAWAL, len(G)) if G[i].area < 260 and b['h'][i] > 7 and any(j != i and G[j].area > 1200 and b['h'][j] >= b['h'][i] for j in GT.query(G[i], predicate='dwithin', distance=9))]
+    for i in m: b['h'][i] = 4; b['t'][i] = atap
+    open(F, 'wb').write(gzip.compress(json.dumps(d, separators=(',', ':'), ensure_ascii=False).encode(), 9, mtime=0)); print('kanopi yang tingginya tercampur', len(m))

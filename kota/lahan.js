@@ -33,6 +33,12 @@ export function isiBaris([x, z, th, n, jenis], b) { const c = Math.cos(th), s = 
   for (let k = 0; k < n; k++) { let q = acak(b * 5 + k, 3, 7); if (q > ramai) continue; q = acak(b * 5 + k, 4, 7); const kind = MOBIL.find(m => (q -= m[1]) < 0) ?? MOBIL[0], u = (k + .5) * 2.5 - n * 1.25 + (acak(b + k, 5, 7) - .5) * .24, v = (acak(b + k, 6, 7) - .5) * .5; l.push({ parkir: kind[0], x: x + c * u - s * v, z: z + s * u + c * v, yaw: -th + (acak(b * 3 + k, 7, 7) < .3 ? Math.PI : 0) + (acak(b * 3 + k, 8, 7) - .5) * .05, roll: 0 }); }
   for (const e of l) e.col = CAT[Math.floor(acak(e.x * .37, e.z * .73, 1) * CAT.length)]; return l; }
 
+// pelataran paving di depan dan di sekitar pintu MRT bawah tanah (Street View: selalu di trotoar lebar, bukan di rumput). gate: [x, z, arah mulut] dari kereta.json, meter data
+export function pelataranGerbang(petak, gate, X, Z, X0, Z0) {
+  for (const [gx, gz, arah] of gate) { if (arah === undefined) continue; const t = arah * Math.PI / 180, fx = Math.sin(t), fz = -Math.cos(t), S = [[-11.5, -3.2], [4.5, -3.2], [4.5, 3.2], [-11.5, 3.2]].map(([a, b]) => [X(gx) + fx * a - fz * b - X0, Z(gz) + fz * a + fx * b - Z0]), pusat = [Math.floor((X(gx) - X0) / PETAK), Math.floor((Z(gz) - Z0) / PETAK)];
+    for (const k of new Set([pusat, ...S.map(p => p.map(v => Math.floor(v / PETAK)))].map(String))) { const [i, j] = k.split(',').map(Number), x = S.map(p => p[0] - i * PETAK), z = S.map(p => p[1] - j * PETAK), p = { j: KONBLOK, r: -1, atas: .03, bayangan: k !== String(pusat), cincin: [{ x, z, e: [0, 0, 0, 0] }], x0: Math.min(...x), x1: Math.max(...x), z0: Math.min(...z), z1: Math.max(...z) }; (petak.get(k) ?? petak.set(k, []).get(k)).unshift(p); } } // bayangan: petak tetangga hanya ikut menjawab jenis tanahnya, digambar sekali di petak pusatnya
+}
+
 export function makeLahan({ petak, T, X, Z, X0, Z0 }) { // X, Z: meter data -> dunia
   const jenis = (x, z) => { const u = (x - X0) / PETAK, v = (z - Z0) / PETAK, i = Math.floor(u), j = Math.floor(v), l = petak.get(i + ',' + j); if (l) { const a = (u - i) * PETAK, b = (v - j) * PETAK; for (const p of l) if (diDalam(p, a, b)) return p.j; } return 0; };
   const lap = T.lap.map(([x, z, ...r]) => [X(x), Z(z), ...r]), baris = T.baris.map(([x, z, ...r]) => [X(x), Z(z), ...r]), kisi = new Map(), kb = (x, z) => Math.floor(x / 40) * 65536 + Math.floor(z / 40); baris.forEach((b, i) => (kisi.get(kb(b[0], b[1])) ?? kisi.set(kb(b[0], b[1]), []).get(kb(b[0], b[1]))).push(i));

@@ -27,7 +27,7 @@ export const RINCI_GLSL = `uniform sampler2D tRinci;
   float rinci(vec2 u) { return texture2D(tRinci, u * .62).g / .647 * .65 + texture2D(tRinci, u.yx * .171 + .37).g / .647 * .35; } /* 1 = rata-rata; dua ukuran supaya ulangannya tidak terbaca */
   vec3 reliefRinci(vec3 n, vec3 p, vec2 u, float tinggi) { ${HP ? 'return n;' : ''} float k = 1. - smoothstep(.004, .02, fwidth(u.x) + fwidth(u.y)); if (k < .01) return n; float h = rinci(u); vec2 d = vec2(rinci(u + dFdx(u)) - h, rinci(u + dFdy(u)) - h) * tinggi * k; vec3 sx = dFdx(-p), sy = dFdy(-p), a = cross(sy, n), b = cross(n, sx); float det = dot(sx, a); return normalize(abs(det) * n - sign(det) * (d.x * a + d.y * b)); }`;
 
-export const PROBE = { tProbe: { value: null }, uProbe: { value: 0 } }; // foto sekitar pemain (inti/probe.js), untuk cat dan kaca kendaraan
+export const PROBE = { tProbe: { value: null }, tProbeL: { value: null }, uProbe: { value: 0 }, uCampur: { value: 1 } }; export const PROBE_GLSL = 'uniform samplerCube tProbe, tProbeL; uniform float uProbe, uCampur; vec3 potret(vec3 r, float l) { vec3 d = vec3(-r.x, r.yz); return mix(textureLod(tProbeL, d, l).rgb, textureLod(tProbe, d, l).rgb, uCampur); }'; // potret lama dan baru dipudarkan bergantian; // foto sekitar pemain (inti/probe.js), untuk cat dan kaca kendaraan
 export const GARIS = KOTA.uGaris; // kuat garis cahaya di tepi benda (Fresnel) untuk bahan bertanda GARIS_K: orang, kendaraan, karakter
 export const RELIEF = { value: 0 }; // 1 = paving dan aspal dekat digeser menurut kedalamannya (parallax occlusion)
 // bekas hangus ledakan di dinding gedung: decal yang diproyeksikan dari titik ledaknya, 10 yang terakhir

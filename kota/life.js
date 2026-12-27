@@ -71,7 +71,7 @@ export function makeLife(city, scene, models, uDay, mobile, trainModels, peopleM
 
   // ---- kendaraan, lampu lalu lintas, papan jalan ----
   const place = (mesh, slot, x, y, z, yaw, pitch, roll, k) => { e.set(pitch, yaw, roll, 'YXZ'); q.setFromEuler(e); pos.set(x, y, z); sc.setScalar(k); m4.compose(pos, q, sc); mesh.setMatrixAt(slot, m4); };
-  const TF = makeTraffic({ net, halte: city.halte && { brt: city.halte.brt, tepi: city.halte.rambu }, ground, K, sig: city.net.sig, group, models, people: peopleModels, uDay, mobile, jam: macet.jam, padat: macet.padat }), veh = TF.veh, kill = TF.kill;
+  const TF = makeTraffic({ net, halte: city.halte && { brt: city.halte.brt, tepi: city.halte.rambu }, ground, city, K, sig: city.net.sig, group, models, people: peopleModels, uDay, mobile, jam: macet.jam, padat: macet.padat }), veh = TF.veh, kill = TF.kill;
   const signals = makeSignals({ heads: TF.heads, panah: TF.panah, lamp: TF.lamp, K, ground, group }), signs = makeSigns({ RK, street: city.net.street, K, wx, wz, ground, group, blocked: (x, z) => city.buildingAt(x, z) >= 0 });
 
   // ---- pejalan kaki ----
@@ -123,9 +123,10 @@ export function makeLife(city, scene, models, uDay, mobile, trainModels, peopleM
     TL.update(dt, camPos, fwd, act, WK.taruh); KJ.update(dt, jam, camPos); TG.update(dt, camPos); ET.update(dt, camPos); RB.update(dt, camPos); PB.update(dt, camPos); petugas.selesai();
     for (const p of peds) {
       if (p.angkut) continue; /* sedang di atas tandu: digambar tolong.js */ p.age += dt; let sp = p.v;
-      if (p.state === 0) sp = stepPed(p, dt); else if (p.state === 2) { sp = 4.2 * K; p.x += p.fx * sp * dt; p.z += p.fz * sp * dt; city.resolve(p, .28, p.y + .1); if (p.D < 40) badan?.dorong(p, .28, p.y, 1.75, .3); let d = Math.atan2(p.fx, p.fz) - p.yaw; d -= Math.round(d / 6.2832) * 6.2832; p.yaw += d * Math.min(1, dt * 7); } else { sp = 0; p.fall = Math.min(1, (p.fall ?? 0) + dt / .55); }
+      if (p.state === 0) sp = stepPed(p, dt); else if (p.state === 2) { sp = 4.2 * K; p.x += p.fx * sp * dt; p.z += p.fz * sp * dt; if (city.airDi?.(p.x, p.z)) { p.x -= p.fx * sp * dt; p.z -= p.fz * sp * dt; [p.fx, p.fz] = [-p.fz, p.fx]; } /* lari menyusuri tepi kali, tidak di atas airnya */ city.resolve(p, .28, p.y + .1); if (p.D < 40) badan?.dorong(p, .28, p.y, 1.75, .3); let d = Math.atan2(p.fx, p.fz) - p.yaw; d -= Math.round(d / 6.2832) * 6.2832; p.yaw += d * Math.min(1, dt * 7); } else { sp = 0; p.fall = Math.min(1, (p.fall ?? 0) + dt / .55); }
       p.walk += sp * dt / K * (p.state === 2 ? 2.7 : 4.4); p.amp += ((p.state === 2 ? 1.7 : p.state === 3 ? .25 : sp < .05 ? 0 : 1) - p.amp) * Math.min(1, dt * 6);
-      { const g = ground(p.x, p.z), d = g - (p.y ?? g); p.y = Math.abs(d) > .4 ? g : p.y + Math.max(-dt * .9, Math.min(dt * .9, d)); } /* naik turun trotoar dalam satu langkah */ const dx = p.x - cx, dz = p.z - cz, D = p.D = Math.hypot(dx, dz); if (D > 6 && dx * fwd.x + dz * fwd.z < -4) continue;
+      const w = p.state && p.state !== 2 ? city.airDi?.(p.x, p.z) : null; if (w) { /* terkapar di atas kali: jatuh, lalu mengapung */ const d = p.y ?? w.y; p.vj = (p.vj ?? 0) + 9.8 * dt; p.y = Math.max(w.y - .2, d - p.vj * dt); if (d > w.y && p.y <= w.y) city.tercebur?.(p.x, w.y, p.z, 70, p.vj, 0, 0); }
+      else { const g = ground(p.x, p.z), d = g - (p.y ?? g); p.y = Math.abs(d) > .4 ? g : p.y + Math.max(-dt * .9, Math.min(dt * .9, d)); } /* naik turun trotoar dalam satu langkah */ const dx = p.x - cx, dz = p.z - cz, D = p.D = Math.hypot(dx, dz); if (D > 6 && dx * fwd.x + dz * fwd.z < -4) continue;
       p.pj = true; PJ.geser(p, D, dt); WK.taruh(p, p.gbx, p.y, p.gbz, p.yaw, D, p.fall ?? 0);
     }
     city.net.tol?.update(dt, camPos, act); KR?.update(dt, camPos, fwd); PN?.update(dt, camPos, fwd, WK.taruh, act.find(a => a.main && !a.h)); for (const f of sisip) f(dt, camPos, fwd, act, WK.taruh); WK.selesai();

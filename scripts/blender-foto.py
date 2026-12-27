@@ -41,6 +41,8 @@ for nama, (model, bagian, segitiga, ukuran, pw, pn) in DAFTAR.items():
         if not im.size[0]: continue
         n = pw if 'diff' in im.name else pn
         if im.size[0] > n: im.scale(n, n)
+    if nama == 'jl_separator': # modelnya memanjang di x, sedangkan tepi.js memasangnya memanjang di z (searah jalan)
+        for o in jadi: o.data.transform(Matrix.Rotation(math.pi / 2, 4, 'Z'))
     f = os.path.join(tempfile.gettempdir(), nama + '.glb'); bpy.ops.export_scene.gltf(filepath=f, export_format='GLB', export_image_format='WEBP', export_image_quality=80, export_tangents=False, export_animations=False, export_yup=True)
     b = open(f, 'rb').read(); g = gzip.compress(b, 9); open(os.path.join(KELUAR, nama + '.glb.gz'), 'wb').write(g); os.remove(f)
     print('JADI', nama, 'segitiga', sum(len(p.vertices) - 2 for o in jadi for p in o.data.polygons), 'dari', total, 'bahan', len(jadi), 'KB', len(g) // 1024)

@@ -218,3 +218,6 @@ import { makeStart, edgeArrow } from '../daring/pvp.js';
 
 // mana habis saat Kamehameha besar: lawan diberi tahu
 assert(readAct([0, 'dry'])?.what === 'dry', 'aksi dry diterima');
+// tercebur: rongga menyimpan setengah energi gerak, dan makin berat atau cepat bendanya makin besar cipratannya
+{ const { hitungCebur, massaBadan } = await import('../inti/drive.js'), a = hitungCebur(75, 7.7), b = hitungCebur(75, 15), c = hitungCebur(12000, 7.7);
+  if (Math.abs(Math.PI * 1000 * 9.81 * a.R ** 4 / 4 / (a.E / 2) - 1) > 1e-6 || !(a.R > .4 && a.R < .9) || !(b.R > a.R && c.R > 3 * a.R) || hitungCebur(75, 0).R !== 0 || Math.abs(massaBadan(1.8) - 75) > 1) throw new Error('cebur ' + JSON.stringify([a, b, c])); console.log('cebur OK, orang 75 kg jatuh 3 m: rongga', a.R.toFixed(2), 'm, mahkota', a.mahkota.toFixed(2), 'm'); }

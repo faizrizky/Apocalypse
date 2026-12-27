@@ -29,9 +29,11 @@ for (const c of chains) {
   let cur = []; const flush = () => { if (cur.length > 2) res.push({ s: c.sys, m: +c.main, p: cur.flat().map(v => Math.round(v * 10) / 10) }); cur = []; }; for (const p of P) inside(p) ? cur.push(p) : flush(); flush();
 }
 const tag = e => e.tags ?? {}, stations = [], gate = [], cross = [];
+// arah mulut pintu MRT bawah tanah, derajat dari utara, menurut tangga dan jalan setapak di titik pintunya (OSM) dan Street View Mei 2025. Pintu tanpa arah tidak dibangun: stasiunnya layang
+const MULUT = { 10121357647: 191, 10121357645: 13, 10121357644: 9, 5909160193: 192, 5909160192: 9, 11871166078: 180, 11871166079: 90, 13456511728: 180, 13724394468: 180, 13456511730: 0, 11871166077: 0, 10121357652: 205, 9676624767: 18, 10121357650: 205, 10121357648: 194, 10121357657: 230, 10121357653: 48, 10121357656: 230, 10121357663: 239, 10121357658: 236, 10121357662: 237, 10121357661: 50, 10121357638: 231, 10121357641: 53, 4908434444: 232, 10121357642: 52 };
 for (const e of E) { if (e.type !== 'node') continue; const p = pr(e), t = tag(e); if (!inside(p)) continue; const at = p.map(v => Math.round(v * 10) / 10);
   if (/station|halt/.test(t.railway) && t.name && !/Gudang/.test(t.name)) stations.push({ n: t.name, s: t.station === 'subway' ? 'mrt' : t.station === 'light_rail' ? 'lrt' : 'krl', p: at });
-  else if (t.railway === 'subway_entrance') gate.push(at); else if (t.railway === 'level_crossing') cross.push(at); }
+  else if (t.railway === 'subway_entrance') gate.push(e.id in MULUT ? [...at, MULUT[e.id]] : at); else if (t.railway === 'level_crossing') cross.push(at); }
 // sumbu terowongan MRT: tengah-tengah dua rel, dari Bundaran HI ke selatan, tiap 8 m
 const rel = []; for (const w of bawah.sort((a, b) => b.length - a.length)) { const r = rel.find(r => [[r[0], w.at(-1)], [r.at(-1), w[0]], [r[0], w[0]], [r.at(-1), w.at(-1)]].some(([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 2)); if (!r) { rel.push(w.slice()); continue; } const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); if (d(r.at(-1), w[0]) < 2) r.push(...w.slice(1)); else if (d(r.at(-1), w.at(-1)) < 2) r.push(...w.slice(0, -1).reverse()); else if (d(r[0], w.at(-1)) < 2) r.unshift(...w.slice(0, -1)); else r.unshift(...w.slice(1).reverse()); }
 for (const r of rel) if (r[0][1] > r.at(-1)[1]) r.reverse(); // utara dulu

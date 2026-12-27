@@ -1,6 +1,7 @@
 # Pintu masuk stasiun MRT bawah tanah, menurut foto pintu Senayan, Istora, dan Bundaran HI: undakan, dinding granit gelap, tiang putih miring, atap logam melengkung ke belakang, tangga dan eskalator yang benar-benar turun, lorong terang di bawah.
 # Blender -b --factory-startup -P scripts/blender-gerbang.py -- <folder keluar>    z+ = mulut, y = 0 tanah. Ukuran lubang dan kemiringan tangga dipakai juga oleh bawah.js (LUBANG)
-import os
+# DATAR=1: atap datar, tiang miring sepanjang sisi, ujung panel putih, alas putih rendah (Dukuh Atas sampai Senayan; Street View Mei 2025) -> gerbang_datar. Tanpa itu: atap lengkung dan tiang tegak Bundaran HI
+import os; DATAR = bool(os.environ.get('DATAR')); BW = .5 if DATAR else .95
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'blender-stasiun.py')).read().split('# ---------------- interior gerbong')[0])
 HW, ZT, ZB, Y0, N = 1.5, 2.6, -4.2, .48, 24; TR = (ZT - ZB) / N; YB = -3.48; RS = (Y0 - YB) / N; ZE = -10.5; YP = -.72
 granit, coping, putih, baja = mat('granit', (.05, .052, .056), .35, tile=(.9, .48, .55), kotor=.3), mat('coping', (.2, .205, .21), .4, kotor=.2), mat('putih', (.78, .79, .79), .35, kotor=.1), mat('baja', (.55, .56, .57), .3, .85, kotor=.12)
@@ -42,8 +43,8 @@ for x in (-1.56, 1.56): # pegangan undakan depan
     for h in (.55, .9): cyl((x, h + .02, 4.75), (x, Y0 + h, 3.75), .021, baja, 7); cyl((x, Y0 + h, 3.75), (x, Y0 + h, 3.3), .021, baja, 7)
     for z, y in ((4.72, 0), (4.2, .16), (3.72, Y0)): cyl((x, y, z), (x, y + .92, z), .021, baja, 7)
 # dinding sumur dan lorong
-for g in (-1, 1): x = g * HW; quadh([(x, Y0, 3.7), (x, Y0 + .47, 3.7), (x, Y0 + .47, ZB - .3), (x, Y0, ZB - .3)], dinding, TENGAH); quadh([(x, Y0, ZT + .1), (x, YB, ZT + .1), (x, YB, ZE), (x, YP, ZE), (x, YP, ZB), (x, Y0, ZB)], dinding, TENGAH)
-quadh([(-HW, YP, ZB), (HW, YP, ZB), (HW, .95, ZB), (-HW, .95, ZB)], dinding, TENGAH); quadh([(-HW, YB, ZB), (HW, YB, ZB), (HW, YB, ZE), (-HW, YB, ZE)], ubin, TENGAH); quadh([(-HW, YP, ZB), (HW, YP, ZB), (HW, YP, ZE), (-HW, YP, ZE)], langit2, TENGAH); quadh([(-HW, YB, ZE), (HW, YB, ZE), (HW, YP, ZE), (-HW, YP, ZE)], dinding, TENGAH)
+for g in (-1, 1): x = g * HW; quadh([(x, Y0, 3.7), (x, max(BW, Y0 + .02), 3.7), (x, max(BW, Y0 + .02), ZB - .3), (x, Y0, ZB - .3)], dinding, TENGAH); quadh([(x, Y0, ZT + .1), (x, YB, ZT + .1), (x, YB, ZE), (x, YP, ZE), (x, YP, ZB), (x, Y0, ZB)], dinding, TENGAH)
+quadh([(-HW, YP, ZB), (HW, YP, ZB), (HW, BW, ZB), (-HW, BW, ZB)], dinding, TENGAH); quadh([(-HW, YB, ZB), (HW, YB, ZB), (HW, YB, ZE), (-HW, YB, ZE)], ubin, TENGAH); quadh([(-HW, YP, ZB), (HW, YP, ZB), (HW, YP, ZE), (-HW, YP, ZE)], langit2, TENGAH); quadh([(-HW, YB, ZE), (HW, YB, ZE), (HW, YP, ZE), (-HW, YP, ZE)], dinding, TENGAH)
 quadh([(-1.4, Y0 - .5, ZT + .05), (HW, Y0 - .5, ZT + .05), (HW, YB, ZT + .05), (-1.4, YB, ZT + .05)], hitam, TENGAH)
 for x in (-.75, .75): box(x, YP - .02, (ZB + ZE) / 2, .16, .04, 5.6, led)
 for g in (-1, 1): # panel iklan bercahaya di lorong dan sumur
@@ -51,10 +52,12 @@ for g in (-1, 1): # panel iklan bercahaya di lorong dan sumur
 box(0, YB + 1.4, ZE + .04, 2.2, 1.4, .05, biru); box(0, YB + 1.55, ZE + .08, 1.5, .2, .02, mat('teks', (.9, .9, .9), .4)); box(0, YB + 1.2, ZE + .08, .9, .1, .02, kuning); box(.6, YB + .006, ZB - 1.2, .3, .012, 2.2, kuning, skip='b')
 box(HW - .02, Y0 - 1.2, .2, .04, .5, 1.6, merah); box(-HW + .02, Y0 - 1.2, .2, .04, .5, 1.6, merah)
 # alas luar granit, puncak batu
-for g in (-1, 1): box(g * 1.62, .45, -.5, .24, .9, 8.4, granit, skip='bt' + ('r' if g < 0 else 'l')); box(g * 1.62, .925, -.5, .3, .05, 8.46, coping); box(g * 1.72, .24, 4.15, .12, .48, .9, granit, skip='b')
-box(0, .45, -4.6, 3.48, .9, .24, granit, skip='bt'); box(0, .925, -4.6, 3.54, .05, .3, coping)
+alas, bibir = (putih, putih) if DATAR else (granit, coping)
+for g in (-1, 1): box(g * 1.62, BW / 2 - .025, -.5, .24, BW - .05, 8.4, alas, skip='bt' + ('r' if g < 0 else 'l')); box(g * 1.62, BW - .025, -.5, .3, .05, 8.46, bibir); box(g * 1.72, .24, 4.15, .12, .48, .9, granit, skip='b')
+box(0, BW / 2 - .025, -4.6, 3.48, BW - .05, .24, alas, skip='bt'); box(0, BW - .025, -4.6, 3.54, .05, .3, bibir)
 # atap: penampang melengkung turun di belakang, tepi membulat
 K = [(5.0, 3.58), (3.6, 3.6), (1.6, 3.55), (0, 3.42), (-1.5, 3.16), (-2.8, 2.72), (-3.8, 2.12), (-4.5, 1.4), (-4.72, .97)]
+if DATAR: K = [(5.3, 3.72), (3.6, 3.66), (1.2, 3.57), (-1.2, 3.48), (-3.5, 3.4)]
 def kurva(m):
     P = [K[0]] + K + [K[-1]]; out = []
     for i in range(1, len(P) - 2):
@@ -62,38 +65,46 @@ def kurva(m):
     return out + [K[-1]]
 C = kurva(3); NR = []
 for i, (z, y) in enumerate(C): a, b = C[max(0, i - 1)], C[min(len(C) - 1, i + 1)]; d = math.hypot(b[0] - a[0], b[1] - a[1]); NR.append(((b[1] - a[1]) / d, -(b[0] - a[0]) / d))
-SEK = [(-1.62, 0), (-1.96, .03), (-2.06, .09), (-1.96, .17), (-1.0, .235), (0, .25), (1.0, .235), (1.96, .17), (2.06, .09), (1.96, .03), (1.62, 0)]; V = [(x, y + ny * h, z + nz * h) for (z, y), (nz, ny) in zip(C, NR) for x, h in SEK]; m = len(SEK)
-AS = lambda c: (c[0] * .5, 1.2, max(-2.5, min(3, c[2]))); baru(V, hadap(V, [(i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j) for i in range(len(C) - 1) for j in range(m - 1)], AS), atap, halus=True); baru(V[:m], hadap(V[:m], [tuple(range(m))], (0, 3, 0)), putih)
+SEK = [(-1.62, 0), (-1.96, .03), (-2.06, .09), (-1.96, .17), (-1.0, .235), (0, .25), (1.0, .235), (1.96, .17), (2.06, .09), (1.96, .03), (1.62, 0)]
+if DATAR: SEK = [(-1.62, 0), (-1.95, 0), (-1.96, .02), (-1.96, .24), (-1.94, .26), (1.94, .26), (1.96, .24), (1.96, .02), (1.95, 0), (1.62, 0)]
+V = [(x, y + ny * h, z + nz * h) for (z, y), (nz, ny) in zip(C, NR) for x, h in SEK]; m = len(SEK)
+AS = lambda c: (c[0] * .5, 1.2, max(-2.5, min(3, c[2]))); baru(V, hadap(V, [(i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j) for i in range(len(C) - 1) for j in range(m - 1)], AS), atap, halus=True); baru(V[:m], hadap(V[:m], [tuple(range(m))], (0, 3, 0)), putih); DATAR and baru(V[-m:], hadap(V[-m:], [tuple(range(m))], (0, 3, 0)), putih)
 VP = [(x, y - .012, z) for z, y in C for x in (-1.62, 1.62)]; baru(VP, hadap(VP, [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(len(C) - 1)], AS, False), perfo)
 for x in (-1.62, -.8, 0, .8, 1.62): VB = [(x + s * .03, y + h, z) for z, y in C for s, h in ((-1, -.005), (-1, -.05), (1, -.05), (1, -.005))]; baru(VB, hadap(VB, [(i * 4 + j, i * 4 + j + 1, i * 4 + j + 5, i * 4 + j + 4) for i in range(len(C) - 1) for j in range(3)], lambda c, x=x: (x, c[1] + (.3 if c[2] > -2 else .15), c[2] - (0 if c[2] > -2 else .25))), putih)
-yr = lambda z: next((a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]) for a, b in zip(C, C[1:]) if b[0] <= z <= a[0]), .97)
+yr = lambda z: next((a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]) for a, b in zip(C, C[1:]) if b[0] <= z <= a[0]), K[-1][1])
 for z in np.arange(-3.4, 4.9, .9): box(0, yr(z) - .03, z, 3.2, .05, .05, putih, skip='t')
 for z in (2.6, .8, -1.0): [box(x, yr(z) - .06, z, .5, .03, .5, led) for x in (-.4, .4)]
 # tiang miring di kedua sisi, dan tiang besar di mulut
-S0 = [(-4.0 + i * .98) for i in range(8)]; LEAN = .42
+S0 = [((-3.6 if DATAR else -4.0) + i * .96) for i in range(8)]; LEAN = .5 if DATAR else 0 # Bundaran HI: tiangnya tegak
 def atas(z): # titik temu tiang miring dengan atap
-    y = .95
-    while y < yr(z + (y - .95) * LEAN) - .02: y += .02
-    return z + (y - .95) * LEAN, y
+    y = BW
+    while y < yr(z + (y - BW) * LEAN) - .02: y += .02
+    return z + (y - BW) * LEAN, y
 for g in (-1, 1):
     x = g * 1.62
-    for z in S0: z1, y1 = atas(z); V = [(x + a * .035, y, zz + b * .075) for zz, y in ((z, .94), (z1, y1 + .03)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; baru(V, hadap(V, [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)], np.mean(V, 0)), putih)
+    for z in S0: z1, y1 = atas(z); V = [(x + a * .035, y, zz + b * .075) for zz, y in ((z, BW - .01), (z1, y1 + .03)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; baru(V, hadap(V, [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)], np.mean(V, 0)), putih)
     z1, y1 = atas(3.45); V = [(x + g * .05 + a * .11, y, zz + b * w) for zz, y, w in ((3.45, 0, .2), (z1, y1 + .03, .3)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; baru(V, hadap(V, [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)], np.mean(V, 0)), putih)
-    for f in (.38, .72): P = [(z + (yr(z) - .95) * f * LEAN * 1.0, .95 + (yr(z) - .95) * f) for z in np.arange(-4.0, 3.5, .5)]; [cyl((x, a[1], a[0]), (x, b[1], b[0]), .018, baja, 5) for a, b in zip(P, P[1:])]
+    for f in () if DATAR else (.38, .72): P = [(z + (yr(z) - .95) * f * LEAN * 1.0, .95 + (yr(z) - .95) * f) for z in np.arange(-4.0, 3.5, .5)]; [cyl((x, a[1], a[0]), (x, b[1], b[0]), .018, baja, 5) for a, b in zip(P, P[1:])]
+if DATAR: # ujung belakang: panel putih yang miring searah tiang
+    B, A_ = -4.72, S0[0]; (bz, by), (az, ay) = atas(B), atas(A_)
+    for g in (-1, 1):
+        for x, l in ((g * 1.68, True), (g * 1.58, False)): P = [(x, BW, B), (x, BW, A_), (x, ay, az), (x, by, bz)]; baru(P, hadap(P, [(0, 1, 2, 3)], (0, 2, -3.6), l), putih)
+    for d, l in ((0, True), (.1, False)): P = [(-1.68, BW, B + d), (1.68, BW, B + d), (1.68, by, bz + d), (-1.68, by, bz + d)]; baru(P, hadap(P, [(0, 1, 2, 3)], (0, 2, -1), l), putih)
+    box(1.7, 1.75, -3.55, .03, .22, .32, merah)
 box(0, 2.62, 4.02, 3.24, .2, .26, baja); box(0, 2.93, 4.05, 3.3, .42, .16, biru); box(0, 3.33, 4.05, 3.24, .4, .1, putih) # rumah pintu gulung, papan nama (tulisannya di game), bidang atas
 box(-1.35, 1.75, 2.0, .06, 1.1, .8, biru); box(1.35, 1.9, 1.3, .05, .7, .5, hitam)
 # totem
-box(2.35, 1.85, 4.3, .16, 3.7, .56, biru); box(2.35, .05, 4.3, .34, .1, .74, granit, skip='b'); box(2.35, 3.72, 4.3, .18, .05, .58, baja)
+box(2.35, 1.1, 4.3, .12, 2.2, .56, biru); box(2.35, .05, 4.3, .34, .1, .74, granit, skip='b'); box(2.35, 2.22, 4.3, .14, .05, .58, baja)
 # cahaya: lampu lorong, plafon; langit putih menggantikan matahari (hasilnya warna kali AO untuk bagian luar)
 for x in (-.75, .75): lampu(x, YP - .06, (ZB + ZE) / 2, .16, 5.6, 75)
 lampu(0, 2.9, 1.0, 2.2, 5, 60); lampu(.3, Y0 + .9, -1.4, 1.6, 3.0, 60)
-panggang('gerbang', 2048, 96, terang=1.0, langit=(1, 1, 1, .72))
+NAMA = 'gerbang_datar' if DATAR else 'gerbang'; panggang(NAMA, 2048, 96, terang=1.0, langit=(1, 1, 1, .72))
 # kaca di antara tiang
 g_ = []; F = []
 for g in (-1, 1):
     x = g * 1.62; q = S0 + [3.3]
-    for a, b in zip(q, q[1:]): za, ya = atas(a); zb_, yb = atas(b); k = len(g_); g_ += [(x, .95, a), (x, .95, b), (x, yb, zb_), (x, ya, za)]; F.append((k, k + 1, k + 2, k + 3))
-baru(g_, F, None, nama='gerbang_kaca')
+    for a, b in zip(q, q[1:]): za, ya = atas(a); zb_, yb = atas(b); k = len(g_); g_ += [(x, BW, a), (x, BW, b), (x, yb, zb_), (x, ya, za)]; F.append((k, k + 1, k + 2, k + 3))
+baru(g_, F, None, nama=NAMA + '_kaca')
 bpy.ops.object.select_all(action='DESELECT')
 for o in JADI: o.hide_render = False; o.select_set(True); a = o.data.attributes.get('_GESER'); a and o.data.attributes.remove(a); bpy.context.view_layer.objects.active = o
-bpy.ops.export_scene.gltf(filepath=f'{OUT}/gerbang.glb', export_format='GLB', export_materials='NONE', export_yup=True, use_selection=True, export_normals=True); print('SELESAI gerbang', [(o.name, sum(len(p.vertices) - 2 for p in o.data.polygons)) for o in JADI])
+bpy.ops.export_scene.gltf(filepath=f'{OUT}/{NAMA}.glb', export_format='GLB', export_materials='NONE', export_yup=True, use_selection=True, export_normals=True); print('SELESAI gerbang', [(o.name, sum(len(p.vertices) - 2 for p in o.data.polygons)) for o in JADI])

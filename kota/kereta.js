@@ -152,8 +152,8 @@ export function makeRails({ data, wx, wz, U, ground, tex, uDay, align, bebas = (
   for (const l of boards.values()) { const m = new THREE.Mesh(mergeGeometries(l), nameMat); m.geometry.computeBoundingSphere(); near.push(m); }
 
   // ---- pintu masuk stasiun MRT bawah tanah: letaknya saja, bangunannya di gerbang.js (pintu stasiun layang tidak punya lorong) ----
-  const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c), W = [.62, .63, .64], DK = [.05, .055, .06], gerbang = [], bawahan = stations.filter(s => s.sys === 'mrt' && !s.on.length);
-  for (const [gx, gz] of data.gate) { const [x, z, yaw] = align(X(gx), Z(gz)); if (!bawahan.some(s => Math.hypot(s.x - x, s.z - z) < 170)) continue; const fx = Math.cos(yaw), fz = -Math.sin(yaw); gerbang.push({ x, z, yaw, fx, fz }); for (const o of [-3.4, -1.4, .6, 2.4]) obstacles.push([x + fx * o, z + fz * o, 1.75]); }
+  const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c), W = [.62, .63, .64], DK = [.05, .055, .06], gerbang = [];
+  for (const [gx, gz, arah] of data.gate) { if (arah === undefined) continue; const yaw = Math.PI / 2 - arah * Math.PI / 180, fx = Math.cos(yaw), fz = -Math.sin(yaw), x = X(gx) - fx * 4.6, z = Z(gz) - fz * 4.6; /* titik OSM = mulut pintunya; titik modelnya 4,6 m di belakangnya */ gerbang.push({ x, z, yaw, fx, fz }); for (const o of [-3.4, -1.4, .6, 2.4]) obstacles.push([x + fx * o, z + fz * o, 1.75]); }
 
   // ---- tiang dan perlengkapan berulang ----
   const rib = mergeGeometries([paint(new THREE.CylinderGeometry(.06, .09, 5.2, 6).rotateZ(1.415).translate(-.27, .12, 0), W), paint(new THREE.CylinderGeometry(.05, .05, 1.3, 6).rotateZ(.9).translate(-.5, -.3, 0), W)]), hoop = (() => { const c = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => { const t = i / 8 * 1.42 - .3; return new THREE.Vector3(6.45 * Math.sin(t), 7.05 * Math.cos(t), 0); })); return paint(new THREE.TubeGeometry(c, 14, .11, 5), W); })();
