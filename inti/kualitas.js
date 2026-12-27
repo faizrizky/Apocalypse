@@ -13,38 +13,19 @@ export const KEPADATAN = {
 };
 export const TINGKAT = {
   low: { nama: 'Rendah', ket: 'Paling lancar. Benda jauh, pohon, dan kendaraan dikurangi, tanpa hiasan gambar.', resolusi: 'low', kota: 'low', tekstur: 'low', efek: '' },
-  medium: { nama: 'Sedang', ket: 'Seimbang antara lancar dan bagus. Cocok untuk laptop biasa.', resolusi: 'medium', kota: 'medium', tekstur: 'medium', efek: 'aa warna mikro garis lampu bawan awan sinar air' },
-  high: { nama: 'Tinggi', ket: 'Kota ramai, terlihat sampai jauh, dengan pantulan dan suasana seperti film.', resolusi: 'high', kota: 'high', tekstur: 'high', efek: 'aa ao fokus mata warna mikro garis lampu bawan awan pantul ngaca silau relief sinar kabut air' },
-  ultra: { nama: 'Sangat Tinggi', ket: 'Tampilan terbaik. Butuh komputer yang kuat.', resolusi: 'ultra', kota: HP ? 'high' : 'ultra', tekstur: 'high', efek: 'aa ao fokus mata warna mikro garis lampu bawan awan pantul ngaca silau relief sinar gi kabut probe air' }
+  medium: { nama: 'Sedang', ket: 'Seimbang antara lancar dan bagus. Cocok untuk laptop biasa.', resolusi: 'medium', kota: 'medium', tekstur: 'medium', efek: 'halus suasana' },
+  high: { nama: 'Tinggi', ket: 'Kota ramai, terlihat sampai jauh, dengan pantulan dan suasana seperti film.', resolusi: 'high', kota: 'high', tekstur: 'high', efek: 'halus suasana timbul kilap kamera' },
+  ultra: { nama: 'Sangat Tinggi', ket: 'Tampilan terbaik. Butuh komputer yang kuat.', resolusi: 'ultra', kota: HP ? 'high' : 'ultra', tekstur: 'high', efek: 'halus suasana timbul kilap kamera penuh' }
 };
+// satu centang = satu kelompok efek: [nama, penjelasan, efek yang dinyalakannya]. Efek satuannya dibaca kode lain lewat Q
 export const EFEK = {
-  aa: ['Tepi benda halus', 'Garis gedung, kabel, dan daun terlihat halus, tidak bergerigi dan tidak berkedip.'],
-  ao: ['Bayangan di sudut', 'Sudut ruangan, celah, dan kaki benda di tanah jadi lebih gelap seperti aslinya.'],
-  fokus: ['Latar kabur saat jurus', 'Saat jurus, benda yang jauh atau terlalu dekat sedikit kabur, seperti foto.'],
-  gerak: ['Kabur saat ngebut', 'Gambar sedikit terseret waktu bergerak cepat, seperti rekaman video.'],
-  mata: ['Mata menyesuaikan cahaya', 'Masuk tempat gelap, gambar pelan-pelan jadi terang. Keluar ke tempat terang, sebaliknya.'],
-  warna: ['Warna seperti film', 'Terang terasa hangat, gelap terasa sejuk, seperti di bioskop.'],
-  gi: ['Cahaya saling memantul', 'Tembok yang kena matahari ikut menerangi trotoar dan orang di dekatnya.'],
-  mikro: ['Bayangan retakan kecil', 'Celah kecil di aspal, bata, dan kain terlihat berlekuk saat cahaya datang miring.'],
-  lampu: ['Lampu malam menyinari jalan', 'Lampu jalan dan lampu mobil benar-benar menerangi jalan, mobil, dan orang di dekatnya.'],
-  kabut: ['Kabut dan berkas cahaya', 'Cahaya matahari menembus sela gedung, ada kabut tipis di taman, dan lampu tampak berpendar.'],
-  sinar: ['Sinar lewat jendela stasiun', 'Di dalam stasiun dan kereta, cahaya yang masuk dari kaca terlihat menyorot ke lantai.'],
-  awan: ['Awan bergerak', 'Awan tebal yang bergerak dan berubah warna saat pagi, sore, dan malam.'],
-  bawan: ['Bayangan awan', 'Bayangan awan berjalan melewati kota.'],
-  air: ['Pantulan di air', 'Kali dan kolam memantulkan gedung, pohon, dan jembatan di sekitarnya.'],
-  pantul: ['Pantulan di jalan dan lantai', 'Jalan basah dan lantai mengilap memantulkan yang ada di sekitarnya.'],
-  probe: ['Pantulan di bodi mobil', 'Mobil dan karakter memantulkan gedung di sekitarnya.'],
-  cermin: ['Pantulan sejernih cermin', 'Genangan dan lantai memantul sangat jelas. Sangat berat.'],
-  ngaca: ['Ngaca di gedung', 'Kaca gedung di dekatmu memantulkan karakter, orang, dan kendaraan.'],
-  relief: ['Permukaan timbul', 'Paving, bata, dan tembok terlihat timbul dari dekat, tidak rata seperti gambar tempel.'],
-  garis: ['Cahaya di tepi benda', 'Orang, mobil, dan karakter punya garis terang di tepinya saat membelakangi cahaya, jadi tidak menyatu dengan latar.'],
-  silau: ['Silau matahari dan lampu', 'Hanya terlihat saat menghadap cahaya: muncul kilau saat melihat ke arah matahari atau lampu terang.'],
-  tepi: ['Gaya kamera jadul', 'Warna sedikit meluber di pinggir gambar, seperti kamera tua.'],
-  lengkung: ['Pinggir gambar tidak melar', 'Benda di pinggir layar tetap wajar saat bergerak sangat cepat.'],
-  hdr: ['Terang maksimal', 'Matahari dan lampu lebih terang di layar yang mendukung.']
+  halus: ['Garis halus', 'Tepi gedung, kabel, dan daun tidak bergerigi.', 'aa'],
+  suasana: ['Suasana kota', 'Awan bergerak, lampu malam menerangi jalan, air memantul, dan warna seperti film.', 'warna mikro garis lampu bawan awan sinar air'],
+  timbul: ['Bayangan dan kabut', 'Sudut lebih gelap, paving dan bata terlihat timbul, ada kabut tipis dan berkas cahaya.', 'ao relief kabut'],
+  kilap: ['Pantulan jalan dan kaca', 'Jalan basah, lantai, dan kaca gedung memantulkan sekitarnya.', 'pantul ngaca'],
+  kamera: ['Efek kamera', 'Silau matahari, mata menyesuaikan gelap terang, dan latar kabur saat jurus.', 'fokus mata silau'],
+  penuh: ['Cahaya paling nyata', 'Cahaya memantul antar tembok, dan bodi mobil memantulkan gedung. Paling berat.', 'gi probe']
 };
-// urutan dan pengelompokan di Setting
-export const BAGIAN = { 'Gambar': 'aa relief', 'Cahaya dan bayangan': 'ao gi mikro garis lampu bawan', 'Langit dan udara': 'awan kabut sinar', 'Pantulan': 'air pantul probe ngaca cermin', 'Kamera': 'fokus gerak mata silau warna tepi lengkung hdr' };
 // berlaku di semua tingkat: cuaca, lalu geseran [nama, terendah, bawaan, tertinggi, langkah, satuan]
 export const CUACA = { auto: { nama: 'Berubah sendiri' }, cerah: { nama: 'Cerah' }, awan: { nama: 'Berawan' }, hujan: { nama: 'Hujan' } };
 // jam: kedudukan langit yang ditahan (0 terbit, PI/2 tengah hari, PI terbenam); auto = berjalan terus
@@ -54,14 +35,17 @@ export const GESERAN = { terang: ['Kecerahan', 50, 100, 150, 5, '%'], kontras: [
 export const TEKSTUR = { low: { nama: 'Rendah', lewat: 1, saring: 2 }, medium: { nama: 'Sedang', lewat: 0, saring: 6 }, high: { nama: 'Tinggi', lewat: 0, saring: 16 } };
 export const POHON_MAKS = HP ? 14 : 90, ORANG_MAKS = HP ? 100 : 300;
 const baca = k => { try { return localStorage.getItem(k); } catch { return null; } }, tulis = (k, v) => { try { localStorage.setItem(k, v); } catch { /* mode privat */ } }, daftar = [];
-export const Q = { id: '', ringan: 1 }; // ringan: pengali jarak gambar dari pengatur laju di main.js; 1 = penuh
+export const Q = { id: '', ringan: 1, gerak: false, cermin: false, tepi: false, lengkung: false, hdr: false }; // lima efek terakhir tidak ditawarkan di Setting: jarang dipakai atau terlalu berat
+// ringan: pengali jarak gambar dari pengatur laju di main.js; 1 = penuh
 export const saat = f => { daftar.push(f); f(Q); };
-export const MATI = HP ? 'air gi kabut pantul cermin ngaca sinar probe'.split(' ') : []; // batas memori dan panas HP: centangnya dikunci, bukan diam-diam diabaikan
-const PILIH = { resolusi: RESOLUSI, kota: KEPADATAN, tekstur: TEKSTUR }, isi = (id, ubah = {}) => { const T = TINGKAT[id], ada = T.efek.split(' '), o = {}; for (const k in PILIH) o[k] = Object.hasOwn(PILIH[k], ubah[k] ?? '') ? ubah[k] : T[k]; for (const k in EFEK) o[k] = !MATI.includes(k) && (typeof ubah[k] === 'boolean' ? ubah[k] : ada.includes(k) && (!HP || ['aa', 'warna', 'mikro', 'garis'].includes(k))); return o; };
-// ubah: yang dipilih pemain sendiri di atas bawaan tingkatnya, misalnya { tekstur: 'low', fokus: false }
+const MATI_HP = HP ? 'lampu bawan awan sinar air kabut pantul ngaca gi probe'.split(' ') : []; // batas memori dan panas HP
+export const MATI = Object.keys(EFEK).filter(g => EFEK[g][2].split(' ').every(e => MATI_HP.includes(e))); // kelompok yang tidak menyisakan apa-apa di HP: centangnya dikunci, bukan diam-diam diabaikan
+if (HP) { EFEK.suasana[1] = 'Warna seperti film dan bayangan kecil di permukaan.'; EFEK.timbul[0] = 'Bayangan dan permukaan'; EFEK.timbul[1] = 'Sudut lebih gelap, paving dan bata terlihat timbul.'; for (const g of MATI) EFEK[g][1] = 'Terlalu berat untuk HP.'; }
+const PILIH = { resolusi: RESOLUSI, kota: KEPADATAN, tekstur: TEKSTUR }, isi = (id, ubah = {}) => { const T = TINGKAT[id], ada = T.efek.split(' '), o = {}; for (const k in PILIH) o[k] = Object.hasOwn(PILIH[k], ubah[k] ?? '') ? ubah[k] : T[k]; for (const k in EFEK) o[k] = !MATI.includes(k) && (typeof ubah[k] === 'boolean' ? ubah[k] : ada.includes(k) && (!HP || k === 'halus' || k === 'suasana')); return o; };
+// ubah: yang dipilih pemain sendiri di atas bawaan tingkatnya, misalnya { tekstur: 'low', kamera: false }
 export const pasangKualitas = (id, ubah = {}) => {
   if (!Object.hasOwn(TINGKAT, id ?? '')) id = HP ? 'medium' : 'high'; const I = isi(id, ubah), beda = t => { const B = isi(t); return Object.keys(I).filter(k => I[k] !== B[k]); }, sama = [id, ...Object.keys(TINGKAT)].find(t => !beda(t).length); if (sama) { id = sama; ubah = {}; } // hasilnya persis salah satu tingkat: namanya ikut tingkat itu
-  Object.assign(Q, RESOLUSI[I.resolusi], KEPADATAN[I.kota], I, { id, ubah, beda: beda(id) }); delete Q.nama; if (!Q.aa) Q.msaa = 0; Q.cahaya = Q.ao || Q.gi || Q.kabut; if (!Q.lampu) Q.lampuN = 0; if (!Q.awan) Q.awanN = 0; // cahaya: CahayaPass jalan; lampuN: lampu malam sungguhan sekaligus; awanN: sisi peta awan
+  Object.assign(Q, RESOLUSI[I.resolusi], KEPADATAN[I.kota], I); for (const g in EFEK) for (const e of EFEK[g][2].split(' ')) Q[e] = I[g] && !MATI_HP.includes(e); Object.assign(Q, { id, ubah, beda: beda(id) }); delete Q.nama; if (!Q.aa) Q.msaa = 0; Q.cahaya = Q.ao || Q.gi || Q.kabut; if (!Q.lampu) Q.lampuN = 0; if (!Q.awan) Q.awanN = 0; // cahaya: CahayaPass jalan; lampuN: lampu malam sungguhan sekaligus; awanN: sisi peta awan
   if (HP) Object.assign(Q, { rentang: Math.min(Q.rentang, 45), bayang: Math.min(Q.bayang, 2048), lampuN: Math.min(Q.lampuN, 6), awanN: Math.min(Q.awanN, 512), pohon: [Q.pohon[0] * .6, Math.min(POHON_MAKS, Math.round(Q.pohon[1] * .3))], ramai: Q.ramai * .6 }); // HP: batas memori dan panas
   Q.orang = Math.min(ORANG_MAKS, Math.round((HP ? 130 : 240) * Q.ramai)); tulis('kualitas', id); tulis('grafik', JSON.stringify(ubah)); for (const f of daftar) f(Q);
 };
