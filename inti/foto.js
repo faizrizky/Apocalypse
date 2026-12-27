@@ -32,6 +32,7 @@ export function bertekstur(m, jenis, kuat = 1) {
       #endif
       vFoto = (modelMatrix * q).xyz; }`);
     let f = tambah(sh.fragmentShader, '#include <common>', `varying vec3 vFoto; vec3 fotoT = vec3(0.), fotoB = vec3(0.); ${FOTO_GLSL}`);
+    if (!f.includes('#include <color_fragment>')) f = f.replace('#include <roughnessmap_fragment>', '#include <color_fragment>\n#include <roughnessmap_fragment>').replace('void main() {', '#undef USE_COLOR\n#undef USE_COLOR_ALPHA\nvoid main() {'); // bahan yang mengolah warna titiknya sendiri: jangan dikali dua kali
     f = tambah(f, '#include <color_fragment>', `{ vec3 fx = dFdx(vFoto), fy = dFdy(vFoto), g = abs(cross(fx, fy)); float d = length(vViewPosition); vec3 w;
       if (g.y > g.x && g.y > g.z) { w = fotoAmbil(${l}, vFoto.xz, fx.xz, fy.xz, d); fotoT = vec3(1., 0., 0.); fotoB = vec3(0., 0., 1.); }
       else if (g.x > g.z) { w = fotoAmbil(${l}, vFoto.zy, fx.zy, fy.zy, d); fotoT = vec3(0., 0., 1.); fotoB = vec3(0., 1., 0.); }

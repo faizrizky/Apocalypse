@@ -1,5 +1,7 @@
 // Kali dan kanal: permukaan air keruh yang bergerak di dasar saluran (kedalaman semu, tanah tidak dilubangi), dinding turap beton, bibir tanggul, dan pagar.
 import * as THREE from 'three';
+import { HP } from '../inti/kualitas.js';
+import { FOTO_GLSL, muatFoto } from '../inti/foto.js';
 import { ALAM, DERAU, PROBE, PROBE_GLSL, PUDAR } from '../inti/permukaan.js';
 import { LANGIT_AWAN } from '../inti/awan.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
@@ -70,16 +72,23 @@ export function makeWater({ data, kolamBaru = [], keruh = [], buang = [], K, wx,
   const onRoad = (x, z) => (near.get(ck(x, z)) ?? []).some(([ax, az, bx, bz, w]) => { const ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(x - ax - ex * t, z - az - ez * t) < w; });
 
   const mat = new THREE.MeshStandardMaterial({ roughness: .9, polygonOffset: true, polygonOffsetFactor: -.5, polygonOffsetUnits: -2 });
-  mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uTime, uDay, sunK: SKY.sunDir, tConcrete, uSSR: SSR, tWave: { value: wave() }, uBelah: BELAH, uBelahK: BELAH_K, uCebur: RIAK });
+  if (!HP) mat.defines = { ...mat.defines, TALUD_FOTO: 1 };
+  mat.onBeforeCompile = sh => { if (!HP) Object.assign(sh.uniforms, muatFoto()); Object.assign(sh.uniforms, { uTime, uDay, sunK: SKY.sunDir, tConcrete, uSSR: SSR, tWave: { value: wave() }, uBelah: BELAH, uBelahK: BELAH_K, uCebur: RIAK });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRiver; attribute vec2 aDir; varying vec4 vRiver; varying vec2 vDir; varying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRiver = aRiver; vDir = aDir; vWp = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform mat4 projectionMatrix; varying vec4 vRiver; varying vec2 vDir; varying vec3 vWp; uniform float uTime, uSSR, uDay; uniform vec3 sunK; uniform sampler2D tConcrete; float wR = .9, wA = 1.; vec3 wN = vec3(0., 1., 0.), wSky = vec3(0.); vec3 airSky(vec3 rd); ${WAVES}
 float wh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
 float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + 1.), f.x), f.y); }
 // talud batu kali: baris batu tak rata, siar, tiang beton tiap 3 m, makin basah dan berlumut ke bawah
+${HP ? '' : FOTO_GLSL}
+#ifdef TALUD_FOTO
+// dinding batu kali asli (rock_wall_10, Poly Haven): warna dan lekuknya dari foto, basah dan berlumut ke bawah
+vec3 revet(float u, float h, float deep, out float wet) { vec2 q = vec2(u, h); vec3 c = vec3(.225, .2, .17) * fotoAmbil(9, q, dFdx(q), dFdy(q), length(vWp - cameraPosition)) * (1. + .55 * fotoR.y), g = texture2D(tConcrete, q * .55).rgb / .237; float post = 1. - smoothstep(.11, .14, abs(fract(u / 3.) - .5) * 3.), run = wn(vec2(u * 2.1, h * .3)); c = mix(c, vec3(.3, .285, .255) * g, post) * (.72 + .4 * run);
+#else
 vec3 revet(float u, float h, float deep, out float wet) { float fw = max(fwidth(u) + fwidth(h), 1e-3), nr = 1. - smoothstep(.08, .4, fw); vec2 p = vec2(u / .62, h / .44), ip = floor(p), fp = fract(p); float d1 = 9., d2 = 9.; vec2 id = ip; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 o = vec2(a, b), q = ip + o, c0 = o + .5 + .38 * (vec2(wh(q), wh(q + 41.)) * 2. - 1.) - fp; float dd = dot(c0, c0); if (dd < d1) { d2 = d1; d1 = dd; id = q; } else if (dd < d2) d2 = dd; }
   float gap = sqrt(d2) - sqrt(d1), joint = (1. - smoothstep(.03, .13, gap)) * nr, tone = mix(.5, wh(id + 7.), nr), bump = mix(.9, .72 + .45 * smoothstep(.0, .5, gap), nr);
   vec3 g = texture2D(tConcrete, vec2(u, h) * .55).rgb / .237, c = mix(vec3(.17, .15, .128), vec3(.235, .21, .18), tone) * mix(vec3(1.), g, .7) * bump; c = mix(c, vec3(.215, .205, .185) * g, joint * .75); float post = 1. - smoothstep(.11, .14, abs(fract(u / 3.) - .5) * 3.); c = mix(c, vec3(.3, .285, .255) * g, post); float run = wn(vec2(u * 2.1, h * .3)); c *= .72 + .4 * run;
+#endif
   wet = smoothstep(deep - 1.2, deep - .15, h + .6 * wn(vec2(u * .8, 1.))); return mix(c, c * vec3(.42, .46, .3), wet); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 ax = normalize(vDir), sd = vec2(-ax.y, ax.x); float along = vRiver.x, y = vRiver.y, hw = vRiver.z, D = ${DEPTH.toFixed(2)}; vec3 rd = normalize(vWp - cameraPosition), l = vec3(dot(rd.xz, ax), min(rd.y, -.02), dot(rd.xz, sd)); if (abs(l.z) < 1e-4) l.z = 1e-4;

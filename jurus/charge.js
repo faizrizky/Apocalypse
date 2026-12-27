@@ -12,6 +12,7 @@ import { ribbon, makeBoltMesh } from '../inti/lightning.js';
 import { makeGroundAura } from './aura.js';
 import { TONES, makeBarrel, makeDome, makeSheets, makeSwirl, makeWisps } from './kiaura.js';
 import { BRACE, CROSS, LUNGE, FLING, straightWrists } from './goku.js';
+import { makeUdara } from './udara.js';
 import { FULL, refill, peakStart } from './skill.js';
 
 const rnd = THREE.MathUtils.randFloat;
@@ -47,6 +48,7 @@ export function makeCharge(host, world) {
   const threads = makeBoltMesh(scene, [1.8, 1.8, 1.7]), curls = Array.from({ length: 9 }, () => ({ age: 9, life: 1 }));
   const sparks = makeParticles({ max: 700, color: 0xffd23a, drag: 0.6, fire: true }); scene.add(sparks.mesh);
   const floor = makeGroundAura(host, world, { tint: [1.2, 0.6, 0.04] });
+  const udara = host.id === 'goku' ? null : makeUdara(host, world, h); // super dash: aura hanya milik Goku, yang lain membelah udara
   const lamp = new THREE.Color(); sparks.mesh.material.uniforms.color.value = now[2]; floor.mesh.material.uniforms.tint.value = now[1];
 
   let strain = false, pend = false, down = 0, t = 0, enter = 0, air = false, tapped = -1e9, wide = 0.6 * h, high = h, shown = 0, kick = 0, force = 0, sparkDue = 0, dustDue = 0, zoom = 0, loop = null, live = false, trail = false;
@@ -104,7 +106,7 @@ export function makeCharge(host, world) {
     for (const m of [ring, rocks, threads]) m.visible = false; aura.hide(); sheets.hide(); if (pillar) { pillar.hide(); whirl.hide(); shards.hide(); } floor.kill(); for (const c of curls) c.age = 9;
     if (host.flare.color === lamp) { host.flare.color = null; host.flare.k = 0; } world.screen.lines = world.screen.vignette = world.screen.wave.w = 0;
   };
-  self.kill = () => { stop(); self.held = false; host.energy = FULL; sparks.update(1e9); };
+  self.kill = () => { stop(); udara?.hide(); self.held = false; host.energy = FULL; sparks.update(1e9); };
 
   self.pose = (want, dt, time) => {
     const hold = self.phase === 'hold' || strain, on = hold || (self.phase === 'fire' && t < (goku() ? THROWN : FIRE.stand));
@@ -127,9 +129,10 @@ export function makeCharge(host, world) {
   // super dash: ngeden dulu (host.strain) dengan pose, aura, dan suara charge, lalu melesat
   const dashing = () => !!(host.rush || host.dashing) && host.mode === 'fly';
   self.update = (dt, time) => {
-    if (dashing() && self.phase !== 'dash') { self.phase = 'dash'; live = air = true; pend = false; t = force = 0; kick = 0.6; TONES[toneOf(host)].forEach((c, i) => now[i].copy(c)); strain = false; hush(0.3); audio()?.play('kiBurst', { volume: 0.8 }); loop = audio()?.play('kiLoop', { volume: 0.9, loop: true, loopStart: 0.5, loopEnd: 14 }); } // super dash: dibungkus aura yang sama
-    const streak = self.phase === 'dash'; if (streak && strain && !host.strain) { kick = 1; audio()?.play('kiBurst', { volume: 1.1, rate: 0.86, wet: 0.35 }); } strain = streak && !!host.strain;
+    if (dashing() && self.phase !== 'dash') { self.phase = 'dash'; live = air = true; pend = false; t = force = 0; kick = 0.6; TONES[toneOf(host)].forEach((c, i) => now[i].copy(c)); strain = false; hush(0.3); if (goku()) { audio()?.play('kiBurst', { volume: 0.8 }); loop = audio()?.play('kiLoop', { volume: 0.9, loop: true, loopStart: 0.5, loopEnd: 14 }); } } // super dash Goku: dibungkus aura yang sama
+    const streak = self.phase === 'dash'; if (streak && strain && !host.strain) { kick = 1; if (goku()) audio()?.play('kiBurst', { volume: 1.1, rate: 0.86, wet: 0.35 }); } strain = streak && !!host.strain;
     if (streak && !dashing()) { self.phase = 'idle'; trail = true; hush(0.9); } else if (streak || self.phase !== 'idle') trail = false;
+    udara?.update(dt, time, !!host.active && dashing() && !host.strain);
     world.camera.fov -= zoom; zoom = 0; // kamera utama menghaluskan fov-nya sendiri: tambahan frame lalu harus dicabut supaya tidak menumpuk
     if (pend) { if (!can() || host.mode !== 'stand') pend = false; else if ((down += dt) >= TAP) { pend = false; begin(); } }
     if (!live) return;
@@ -145,7 +148,7 @@ export function makeCharge(host, world) {
     if (burst && goku() && crossed(t)) blast();
     if (burst && t >= FIRE.done) self.phase = 'idle';
     kick = approach(kick, 0, 3, dt);
-    shown = approach(shown, streak ? 1 : hold ? smoothstep(t, 0.1, 0.7) : burst && t < FIRE.stand - 0.3 ? 1 : 0, 9, dt);
+    shown = approach(shown, streak ? +goku() : hold ? smoothstep(t, 0.1, 0.7) : burst && t < FIRE.stand - 0.3 ? 1 : 0, 9, dt);
     TONES[toneOf(host)].forEach((c, i) => now[i].lerp(c, 1 - Math.exp(-5 * dt)));
     if (self.phase === 'idle' && shown < 0.01) { stop(); return; }
 

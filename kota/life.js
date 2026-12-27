@@ -84,7 +84,7 @@ export function makeLife(city, scene, models, uDay, mobile, trainModels, peopleM
 
   if (city.net.tol) pasangTol(city.net.tol.gerbang, net, TF.stops); // gerbang tol: berhenti untuk membayar
   const PN = KR && peopleModels ? makePenumpang({ sinar: city.sinar, KR, people: peopleModels, group, material: TF.material, warna: WARNA_BAJU, ramai: macet.padat, mobile }) : null;
-  const petugas = makePetugas(peopleModels, group), KJ = makeKejadian({ net, TF, macet, ground, group, petugas, city, peds, K }), TL = makeTolong({ KJ, TF, city, ground, group, petugas, peds, base: './assets/city/', badan: () => badan }), TG = makeTilang({ net, TF, ground, group, petugas }), ET = makeEtle({ net, TF, M: city.rakit, bahan: bahanRakit, ground, group, K, bebas: (x, z) => city.buildingAt(x, z) < 0, tiangDi: city.batangDi }), PB = makePejabat({ net, TF, ground, group, petugas, peds, models, people: peopleModels });
+  const petugas = makePetugas(peopleModels, group, 14), KJ = makeKejadian({ net, TF, macet, ground, group, petugas, city, peds, K }), TL = makeTolong({ KJ, TF, city, ground, group, petugas, peds, base: './assets/city/', badan: () => badan }), TG = makeTilang({ net, TF, ground, group, petugas }), ET = makeEtle({ net, TF, M: city.rakit, bahan: bahanRakit, ground, group, K, bebas: (x, z) => city.buildingAt(x, z) < 0, tiangDi: city.batangDi }), PB = makePejabat({ net, TF, ground, group, petugas, peds, models, people: peopleModels , badan: () => badan });
 
   // ---- rambu lalu lintas di tiap blok (rambu.js) ----
   const nm = city.net.street, RB = makeRambu({ M: city.rakit, bahan: bahanRakit, ground, group, K, daftar: letakRambu({ net, K, heads: TF.heads, nyebrang: city.nyebrang, tempat: city.umum, rel: KR?.cross ?? [], nama: r => nm[RK.n[r.id0]] ?? '', bebas: city.tepiBebas, isi: [...ET.gantri, ...ET.tiang, ...ET.gantri.flatMap(g => g.papan ? [{ x: g.papan[0], z: g.papan[2] }] : []), ...signs.plates, ...signs.boards, ...(city.halte?.tepi ?? []).flatMap(([x, z, a]) => [-3, -1, 1, 3].map(t => ({ x: x + Math.cos(a) * t, z: z - Math.sin(a) * t })))] }) });
@@ -120,7 +120,7 @@ export function makeLife(city, scene, models, uDay, mobile, trainModels, peopleM
     TF.update(dt, camPos, fwd, act, peds); signals.update(dt); signs.update(dt, camPos);
     // pejalan kaki: berjalan, lari menjauh dari ledakan, atau roboh
     PJ.mulai(WK.lain); WK.mulai();
-    TL.update(dt, camPos, fwd, act, WK.taruh); KJ.update(dt, jam, camPos); TG.update(dt, camPos); ET.update(dt, camPos); RB.update(dt, camPos); PB.update(dt, camPos); petugas.selesai();
+    TL.update(dt, camPos, fwd, act, WK.taruh); KJ.update(dt, jam, camPos); TG.update(dt, camPos); ET.update(dt, camPos); RB.update(dt, camPos); PB.update(dt, camPos, act); petugas.selesai();
     for (const p of peds) {
       if (p.angkut) continue; /* sedang di atas tandu: digambar tolong.js */ p.age += dt; let sp = p.v;
       if (p.state === 0) sp = stepPed(p, dt); else if (p.state === 2) { sp = 4.2 * K; p.x += p.fx * sp * dt; p.z += p.fz * sp * dt; if (city.airDi?.(p.x, p.z)) { p.x -= p.fx * sp * dt; p.z -= p.fz * sp * dt; [p.fx, p.fz] = [-p.fz, p.fx]; } /* lari menyusuri tepi kali, tidak di atas airnya */ city.resolve(p, .28, p.y + .1); if (p.D < 40) badan?.dorong(p, .28, p.y, 1.75, .3); let d = Math.atan2(p.fx, p.fz) - p.yaw; d -= Math.round(d / 6.2832) * 6.2832; p.yaw += d * Math.min(1, dt * 7); } else { sp = 0; p.fall = Math.min(1, (p.fall ?? 0) + dt / .55); }

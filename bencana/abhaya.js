@@ -3,6 +3,7 @@
 // "The Buddha statue in a mountain" oleh AshSkag (CC-BY-4.0): https://sketchfab.com/3d-models/the-buddha-statue-in-a-mountain-53d144d6c081439f9aa5dc1b753ce1ce
 import { panaskanBenda } from '../inti/panas.js';
 import * as THREE from 'three';
+import { bertekstur } from '../inti/foto.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildHand } from './hand.js';
 import { makeParticles, puff } from '../inti/fx.js';
@@ -209,7 +210,7 @@ export function makeAbhaya({ scene, heightAt, weapons, quake, dust, spray, onCue
 
   // hujan tangan: tangan batu jatuh dari langit, hancur jadi pecahan, dan menekan cap lima jari ke dalam pasir
   const PRINT_N = 48, SHARD_N = 3000, GRID = 40;
-  const shards = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xa98055, roughness: 1, flatShading: true }), SHARD_N);
+  const shards = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), bertekstur(new THREE.MeshStandardMaterial({ color: 0xa98055, roughness: 1, flatShading: true }), 'batu'), SHARD_N);
 
   // peta tinggi cap tangan (jari ke atas, x -0.8..0.8, y -0.3..1.5): dalam di dalam telapak, tanggul pasir terdorong di tepinya
   const W = 384, H = 432, X = v => (v + 0.8) / 1.6 * W, Y = v => (1.5 - v) / 1.8 * H;

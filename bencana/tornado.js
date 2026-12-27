@@ -1,5 +1,6 @@
 // Tornado raksasa + tiga anak pusaran: corong berlapis ber-noise (murah), puing yang mengorbit, dan hisapan.
 import * as THREE from 'three';
+import { bertekstur } from '../inti/foto.js';
 import { noise3D } from '../inti/noise3d.js';
 import { SKY } from '../inti/atmosphere.js';
 import { envelope, DISASTERS, LIMIT, FX } from '../inti/drive.js';
@@ -63,7 +64,7 @@ export function makeTornado({ scene, heightAt, dust, audio }) {
     return { group, layers, scale, x: 0, z: 0 };
   });
 
-  const COUNT = 320, debris = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.35, 0.7), new THREE.MeshStandardMaterial({ color: 0x4a2f20, roughness: 1 }), COUNT);
+  const COUNT = 320, debris = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.35, 0.7), bertekstur(new THREE.MeshStandardMaterial({ color: 0x4a2f20, roughness: 1 }), 'kayu'), COUNT);
   const pieces = Array.from({ length: COUNT }, () => ({ h: Math.random(), a: rnd(0, 6.28), r: rnd(0.8, 1.9), size: 0.3 + Math.random() ** 3 * 3, spin: rnd(-7, 7), climb: rnd(0.03, 0.14) }));
   debris.frustumCulled = false;
   debris.visible = false;

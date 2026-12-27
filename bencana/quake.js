@@ -1,5 +1,6 @@
 // Gempa kiamat: jurang raksasa merambat membelah peta (lihat world.js), semburan lava, batu beterbangan, dinding debu.
 import * as THREE from 'three';
+import { bertekstur } from '../inti/foto.js';
 import { QUAKE } from '../inti/atmosphere.js';
 import { envelope, quakeOffset, quakeStages, DISASTERS, QUAKE_TIME, CHASM, FX } from '../inti/drive.js';
 import { makeParticles } from '../inti/fx.js';
@@ -23,7 +24,7 @@ export function makeQuake({ scene, heightAt, dust, spray, onCue }) {
   const smoke = makeParticles({ max: 700, color: 0x2a1a16, drag: 0.5, grow: 4, gravity: 2.5, swirl: 2 });
   const glow = new THREE.PointLight(0xff5a14, 0, 220, 1); // selalu di scene supaya shader tidak dikompilasi ulang
   scene.add(lava.mesh, smoke.mesh, glow);
-  const COUNT = 700, rocks = new THREE.InstancedMesh(boulder(), new THREE.MeshStandardMaterial({ color: 0x6e3f2a, roughness: 1, flatShading: true }), COUNT);
+  const COUNT = 700, rocks = new THREE.InstancedMesh(boulder(), bertekstur(new THREE.MeshStandardMaterial({ color: 0x6e3f2a, roughness: 1, flatShading: true }), 'batu'), COUNT);
   const pieces = Array.from({ length: COUNT }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), size: 1, spin: 0, live: false }));
   rocks.frustumCulled = false;
   rocks.visible = false;

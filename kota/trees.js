@@ -16,7 +16,7 @@ const TEMBUS = 'vec3 kD = directionalLights[0].direction; totalEmissiveRadiance 
 const KILAU = '#include <lights_physical_fragment>\n{ float hadap = smoothstep(0., .45, dot(normal, normalize(vViewPosition))); material.specularColor *= hadap; material.specularF90 = .3 * hadap; }';
 // arah tiap helai daun (peta relief kartu) di atas arah bulat tajuknya; p = letak, sumbu kartu dari turunan layar
 const HELAI = `vec3 helai(vec3 n, vec3 p, vec2 uv, sampler2D t) { vec2 r = texture2D(t, uv).xy * 2. - 1.; vec3 a = dFdx(p), b = dFdy(p); vec2 c = dFdx(uv), d = dFdy(uv); vec3 T = a * d.y - b * c.y, B = b * c.x - a * d.x; float k = c.x * d.y - c.y * d.x; return normalize(n + (normalize(T + 1e-9) * r.x - normalize(B + 1e-9) * r.y) * sign(k) * 1.25); }`;
-const RELIEF = new Set(['street_daun', 'wide_daun']);
+const RELIEF = new Set(['street_daun', 'wide_daun', 'bugenvil_daun', 'palm_daun', 'pisang_daun']);
 // kulit kayu dari dekat: detail per meter dari tiga arah, di atas gambar batangnya yang satu lembar untuk seluruh pohon (scripts/pack-pohon.py kulit)
 const KULIT = new Set(['street', 'wide', 'glodokan', 'perdu', 'bugenvil']), KULIT_GLSL = `uniform sampler2D tKulit; varying vec3 vKp, vKn; varying vec2 vKr;
   vec3 kulitK(out vec3 arah) { vec3 w = pow(abs(normalize(vKn)), vec3(4.)); w /= w.x + w.y + w.z; vec3 p = vKp * 1.15, a = texture2D(tKulit, p.zy).rgb, b = texture2D(tKulit, p.xy).rgb, c = texture2D(tKulit, p.xz).rgb, t; vec2 ta = a.rg * 2. - 1., tb = b.rg * 2. - 1., tc = c.rg * 2. - 1.;

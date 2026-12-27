@@ -1,5 +1,6 @@
 // SPBU: bangunan (scripts/blender-spbu.py) dan antreannya. Mobil dan motor berbelok dari jalan terdekat, antre, diisi petugas, lalu kembali ke jalan saat ada celah.
 import * as THREE from 'three';
+import { bertekstur } from '../inti/foto.js';
 import { SPBU } from './tempat.js';
 import { muatGlb } from '../inti/muat.js';
 import { rusak } from './rusak.js';
@@ -57,7 +58,7 @@ export async function makeSpbu({ city, life, group, badan, uDay, base, mobile })
   const NP = 24, poseGeo = people?.pria1 && (() => { const [HP, , , , TG, , , , MK] = people.pria1.userData.sendi; return [rider(people.pria1, [HP - .015, 0, .07, 1.0, .36, MK, .03], false), TG]; })(), inst = (g, m, n) => { const o = new THREE.InstancedMesh(g, m, n); o.count = 0; o.frustumCulled = false; o.castShadow = true; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(o); return o; };
   const pose = poseGeo && inst(poseGeo[0], material(people.pria1.userData.map, { L: 2, W: 1, H: 1 }, true), NP); if (pose) { pose.material.side = THREE.DoubleSide; pose.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NP * 3), 3); const c = new THREE.Color(MERAH); for (let i = 0; i < NP; i++) pose.setColorAt(i, c); }
   const topiGeo = (() => { const a = new THREE.SphereGeometry(.105, 14, 6, 0, 6.2832, 0, 1.5).scale(1, .95, 1.14), b = new THREE.CylinderGeometry(.092, .098, .012, 14, 1, false, -1.1, 2.2).scale(1, 1, 1.25).translate(0, .004, .075); const g = new THREE.BufferGeometry(), P = [], N = [], I = []; for (const q of [a, b]) { const n = P.length / 3; P.push(...q.attributes.position.array); N.push(...q.attributes.normal.array); I.push(...[...q.index.array].map(i => i + n)); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return g; })();
-  const topi = inst(topiGeo, new THREE.MeshStandardMaterial({ color: MERAH, roughness: .7, side: THREE.DoubleSide }), NP), selang = inst(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(.5, -1.1, 0), new THREE.Vector3(1, 0, 0)), 14, .017, 6), new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: .6 }), NP);
+  const topi = inst(topiGeo, bertekstur(new THREE.MeshStandardMaterial({ color: MERAH, roughness: .7, side: THREE.DoubleSide }), 'kain'), NP), selang = inst(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(.5, -1.1, 0), new THREE.Vector3(1, 0, 0)), 14, .017, 6), bertekstur(new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: .6 }), 'kain', .5), NP);
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3(), taruhM = (o, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => { if (o.count < NP) o.setMatrixAt(o.count++, m4.compose(p3.set(x, y, z), q4.setFromAxisAngle(UP, yaw), s3.set(sx, sy, sz))); };
 
   // ---- kendaraan ----

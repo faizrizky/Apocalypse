@@ -40,6 +40,8 @@ POLISI = {
  'tilang_keluar': [('M1', 'Ikuti kami, Pak. Keluar di pintu keluar terdekat.'), ('M3', 'Silakan jalan pelan. Kami kawal sampai keluar tol.')],
  'kawal': [('M3', 'Beri jalan! Kendaraan di depan, tolong menepi!'), ('M1', 'Minggir ke kiri, ya, Pak! Rombongan mau lewat!')],
  'ri1_henti': [('M1', 'Berhenti dulu semuanya! Rombongan RI satu mau lewat!'), ('M3', 'Tunggu sebentar, ya. Jangan menyeberang dulu!'), ('M4', 'Mundur, mundur! Tetap di trotoar, ya!')],
+ 'ri1_minggir': [('M1', 'Minggir, Pak! Ke kiri! RI satu mau lewat!'), ('M3', 'Ayo, minggir sekarang! Jangan halangi rombongan!')],
+ 'ri1_tilang': [('M1', 'Selamat siang. Anda menghalangi rombongan RI satu. Saya tilang, ya.'), ('M3', 'Ini surat tilangnya. Lain kali, kalau ada sirine, langsung menepi.')],
  'ri1_buka': [('M1', 'Oke, sudah lewat. Silakan jalan lagi!'), ('M4', 'Terima kasih sudah menunggu. Silakan!')],
  'ri1_nonton': [('F2', 'Eh, lihat! Itu RI satu!'), ('M2', 'Wah, dikawal pakai kuda! Videoin, dong!'), ('F4', 'Pantas jalanannya ditutup.')]}
 STASIUN = ['Gondangdia', 'Tanah Abang', 'Palmerah', 'Juanda', 'Gambir', 'BNI City', 'Sawah Besar', 'Sudirman', 'Angke', 'Duri', 'Mangga Besar', 'Jayakarta', 'Jakarta Kota', 'Kampung Bandan', 'ASEAN', 'Bundaran HI', 'Dukuh Atas', 'Setiabudi', 'Bendungan Hilir', 'Istora', 'Senayan', 'Rasuna Said', 'Kuningan']
@@ -52,7 +54,7 @@ rata = lambda d, f=lambda w: w, l=1.05: [(f'{k}_{i}{v[0]}', f(ucap(t, v, l))) fo
 hanya = sys.argv[2:]; mau = lambda n: not hanya or n in hanya; lama = f'{OUT}/suara-id.json'; peta = json.load(open(lama)) if hanya and os.path.exists(lama) else {}
 if mau('orang'): peta['orang'] = simpan('orang', rata(ORANG), '56k')
 if mau('darurat'): peta['darurat'] = simpan('darurat', rata(DARURAT, teriak, 1.18), '56k')
-if mau('polisi'): peta['polisi'] = simpan('polisi', [(k, pengeras(w) if k.startswith(('tilang_stop', 'tilang_keluar', 'kawal')) else teriak(w) if k.startswith('ri1_henti') else w) for k, w in rata(POLISI)], '56k')
+if mau('polisi'): peta['polisi'] = simpan('polisi', [(k, pengeras(w) if k.startswith(('tilang_stop', 'tilang_keluar', 'kawal')) else teriak(w) if k.startswith(('ri1_henti', 'ri1_minggir')) else w) for k, w in rata(POLISI)], '56k')
 if mau('umumkan'):
     U = [(k, pengeras(ucap(t, 'F1' if k.startswith(('krl', 'palang')) else 'F3' if k.startswith('mrt') else 'F5', 1.0))) for k, t in UMUM.items()]
     for s, v in (('krl', 'F1'), ('mrt', 'F3')): U += [(f'{s}:{n}', pengeras(ucap(b(n) + '.', v, .98))) for n in dict.fromkeys(STASIUN + TUJUAN)]

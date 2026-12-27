@@ -1,5 +1,6 @@
 // Roket, ledakan berlapis (kilat, bola api, asap, percikan, gelombang kejut, bekas gosong), dan drum sasaran.
 import * as THREE from 'three';
+import { bertekstur } from './foto.js';
 import { makeParticles } from './fx.js';
 import { stepShot } from './drive.js';
 import { SCARS, syncScars, MAP } from './world.js';
@@ -39,7 +40,7 @@ export function makeWeapons({ scene, heightAt, dust, onExplode, onNuke, onSun, o
 
   // drum bahan bakar sebagai sasaran; meledak berantai dan muncul lagi
   const barrelGeo = new THREE.CylinderGeometry(0.6, 0.6, 1.6, 16);
-  const barrelMat = new THREE.MeshStandardMaterial({ color: 0xb3261a, metalness: 0.6, roughness: 0.45 });
+  const barrelMat = bertekstur(new THREE.MeshStandardMaterial({ color: 0xb3261a, metalness: 0.6, roughness: 0.45 }), 'cat');
   const barrels = [[-8, 28], [-9.3, 29], [-7.6, 29.6], [-22, 10], [-23.2, 10.6], [-14, -22], [12, -30], [13.3, -29.4], [-35, 45], [30, 8], [31, 9.2], [2, 92]].map(([x, z]) => {
     const mesh = new THREE.Mesh(barrelGeo, barrelMat);
     mesh.position.set(x, heightAt(x, z) + 0.75, z);

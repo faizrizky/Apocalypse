@@ -2,6 +2,7 @@
 // sampai tinggal galaksi Bimasakti; kemudian waktu diputar mundur. Dilihat dari posisi truk.
 // Semua gerak adalah fungsi murni dari T, jadi mundur cukup dengan mengecilkan T.
 import * as THREE from 'three';
+import { bertekstur } from '../inti/foto.js';
 import { fractured, planetMaterial, milkyWay } from './cosmos.js';
 import { DISASTERS, PLANET, planetTime, FX } from '../inti/drive.js';
 
@@ -102,7 +103,7 @@ export function makePlanet({ scene, heightAt, weapons, ground, world, onCue }) {
     fragmentShader: 'uniform float strength; varying vec3 n, e; void main(){ float rim = pow(1. - abs(dot(normalize(n), normalize(e))), 2.5); gl_FragColor = vec4(vec3(2.6, 1.1, .35) * rim * strength, 1.); }'
   }));
   // batu-batu yang kehilangan gravitasi
-  const COUNT = 260, floaters = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x70412c, roughness: 1, flatShading: true }), COUNT);
+  const COUNT = 260, floaters = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), bertekstur(new THREE.MeshStandardMaterial({ color: 0x70412c, roughness: 1, flatShading: true }), 'batu'), COUNT);
   const rocks = Array.from({ length: COUNT }, () => ({ x: 0, z: 0, y: 0, size: 1, rise: 1, spin: 0, delay: 0 }));
   for (const m of [ball, fire, dome, floaters, galaxy]) { m.frustumCulled = false; m.visible = false; }
   for (const m of [ball, fire, dome, floaters, galaxy]) m.layers.set(1);

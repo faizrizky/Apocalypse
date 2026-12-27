@@ -4,6 +4,7 @@ import { ST, SEL, BAGIAN, petakDinding, lobi, lantai } from './facade.js';
 import { letakPintu } from './pagar.js';
 import { Q, saat } from '../inti/kualitas.js';
 import { muatGlb } from '../inti/muat.js';
+import { lengkapi } from './bahan.js';
 
 const NAMA = ['jendela', 'teralis', 'pintu', 'ac', 'balkon', 'toren', 'kanopi', 'pagar', 'pot', 'warung', 'lis', 'pipa', 'parabola', 'kusen'], M = Object.fromEntries(NAMA.map((n, i) => [n, i])), MUAT = [900, 700, 90, 500, 260, 60, 160, 420, 110, 40, 900, 160, 60, 900];
 const JARAK = 88, BERBAYANG = new Set([M.pintu, M.ac, M.balkon, M.toren, M.kanopi, M.pagar, M.pot, M.warung, M.lis, M.jendela]);
@@ -47,7 +48,7 @@ export function makeHias({ city, net, group, toko = [] }) {
   let mesh = null, acc = 9, lx = 1e9, lz = 0, ly = 0, lf = 0; const uR = { value: JARAK }, dekat = [];
   const siap = Promise.all([muatGlb('./assets/city/bangunan/hiasan.glb'), new THREE.TextureLoader().loadAsync('./assets/city/bangunan/hiasan.webp')]).then(([glb, t]) => {
     t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; let g = null; glb.scene.traverse(q => { if (q.isMesh) g = q.geometry; });
-    const mat = new THREE.MeshStandardMaterial({ map: t, roughness: .68, metalness: .05, side: THREE.DoubleSide }); mat.onBeforeCompile = sh => { sh.uniforms.uR = uR; sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uR; void main() { if (smoothstep(uR * .72, uR, length(vViewPosition)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;'); };
+    const mat = new THREE.MeshStandardMaterial({ map: t, roughness: .68, metalness: .05, side: THREE.DoubleSide }); mat.onBeforeCompile = sh => { sh.uniforms.uR = uR; sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uR; void main() { if (smoothstep(uR * .72, uR, length(vViewPosition)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;'); }; lengkapi(mat, './assets/city/bangunan/hiasan_n.webp').catch(e => console.warn('peta rinci hiasan tidak dimuat:', e));
     const P = g.attributes.position, I = g.index.array, pisah = NAMA.map(() => []); for (let k = 0; k < I.length; k += 3) pisah[Math.round(P.getX(I[k]) / 24)].push(I[k], I[k + 1], I[k + 2]);
     pisah[M.kusen] = pisah[M.jendela].filter((v, k, a) => P.getY(a[k - k % 3]) < 1.1); // jendela apartemen: tanpa tritis
     mesh = pisah.map((idx, m) => { const peta = new Map(), a = { position: [], normal: [], uv: [] }, baru = idx.map(v => { let n = peta.get(v); if (n === undefined) { peta.set(v, n = peta.size); a.position.push(P.getX(v) - Math.round(P.getX(v) / 24) * 24, P.getY(v), P.getZ(v)); a.normal.push(g.attributes.normal.getX(v), g.attributes.normal.getY(v), g.attributes.normal.getZ(v)); a.uv.push(g.attributes.uv.getX(v), g.attributes.uv.getY(v)); } return n; }), G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(a.position, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(a.normal, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(a.uv, 2)); G.setIndex(baru);

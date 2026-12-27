@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { muatGlb } from '../inti/muat.js';
 import { struktur } from './rusak.js';
+import { lengkapi } from './bahan.js';
 
 const HW = 1.5, ZT = 2.6, ZB = -4.2, Y0 = .48, YB = -3.48, ZE = -10.5, YP = -.72, KOTAK = { a0: -4.42, a1: 3.3, b: 1.6 }; // sama dengan scripts/blender-gerbang.py; KOTAK = bagian tanah yang dibuang, tepinya tertutup dinding granit
 
@@ -35,7 +36,7 @@ export async function makeGerbang({ pintu, city, group, badan, uDay, base }) {
   // bagian bawah menyala sendiri (cahayanya dipanggang); bagian atas disinari matahari, dan malam hari diterangi lampu kanopi
   const bahan = map => { const mat = new THREE.MeshStandardMaterial({ map, roughness: .55, side: THREE.DoubleSide }); mat.onBeforeCompile = sh => { sh.uniforms.uDay = uDay; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGb = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGb; uniform float uDay;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      { float dlm = step(abs(vGb.x), 1.59) * smoothstep(.5, -1.1, vGb.y), kan = step(abs(vGb.x), 1.67) * step(vGb.z, 4.) * smoothstep(3.75, 3.5, vGb.y) * (1. - dlm), mlm = 1. - smoothstep(.12, .5, uDay); totalEmissiveRadiance += diffuseColor.rgb * (dlm * 1.05 + kan * mix(.1, .62, mlm)); diffuseColor.rgb *= 1. - .92 * dlm; }`); }; return struktur(mat); }, mat = { gerbang: bahan(map.gerbang), gerbang_datar: bahan(map.gerbang_datar) };
+      { float dlm = step(abs(vGb.x), 1.59) * smoothstep(.5, -1.1, vGb.y), kan = step(abs(vGb.x), 1.67) * step(vGb.z, 4.) * smoothstep(3.75, 3.5, vGb.y) * (1. - dlm), mlm = 1. - smoothstep(.12, .5, uDay); totalEmissiveRadiance += diffuseColor.rgb * (dlm * 1.05 + kan * mix(.1, .62, mlm)); diffuseColor.rgb *= 1. - .92 * dlm; }`); }; return struktur(mat); }, mat = { gerbang: bahan(map.gerbang), gerbang_datar: bahan(map.gerbang_datar) }; await Promise.all(Object.keys(mat).map(n => lengkapi(mat[n], `${base}stasiun/${n}_n.webp`)));
   const kaca = struktur(new THREE.MeshStandardMaterial({ color: 0x9fb8c0, roughness: .06, metalness: .5, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false })), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), p3 = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1), UP = THREE.Object3D.DEFAULT_UP, unit = [];
   // badan padat yang sederhana: dinding kaca, dinding sumur dan lorong, tutup belakang, atap, pagar eskalator, totem
   const bx = (x0, x1, y0, y1, z0, z1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).toNonIndexed(), pagar = new THREE.BufferGeometry(); { const A = [[ZT + .5, Y0], [ZT, Y0], [ZB, YB], [ZB - .5, YB]], V = []; for (let i = 0; i < 3; i++) { const [a, b] = [A[i], A[i + 1]]; for (const [z, y] of [a, b, [b[0], b[1] + .95], a, [b[0], b[1] + .95], [a[0], a[1] + .95]]) V.push(-.44, y, z); } pagar.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); }

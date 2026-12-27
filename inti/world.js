@@ -1,5 +1,6 @@
 // Langit, pasir, oasis, jejak ban, dan debu.
 import * as THREE from 'three';
+import { bertekstur } from './foto.js';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import { Water } from 'three/addons/objects/Water.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -250,7 +251,7 @@ export function makeGround() {
   const CHUNKS = 8, SIZE = 600 / CHUNKS, SEG = 64; // gurun: 3000 x 3000 m (batas main: DESERT_LIMIT di drive.js)
   const dry = new THREE.Color(0xd98d4e), pale = new THREE.Color(0xf0b473), wet = new THREE.Color(0x5a3b24), c = new THREE.Color();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, normalMap: rippleMap(70), normalScale: new THREE.Vector2(0.45, 0.45) });
-  mat.onBeforeCompile = groundShader;
+  mat.onBeforeCompile = groundShader; bertekstur(mat, 'tanah', .8);
   const group = new THREE.Group(), n = new THREE.Vector3();
   // dipecah jadi petak supaya yang di luar layar tidak ikut digambar; tengah (600 m) rapat, sampai 3000 m ke luar petaknya lebih besar dan kasar
   const tile = (x0, z0, size, seg) => {
@@ -388,11 +389,11 @@ export function makeOasis() {
     }
   }
   // semua palem jadi dua mesh saja (dua draw call)
-  for (const [list, mat] of [
-    [trunks, new THREE.MeshStandardMaterial({ color: 0x6b4527, roughness: 1, flatShading: true })],
-    [leaves, new THREE.MeshStandardMaterial({ color: 0x3f7a2e, side: THREE.DoubleSide, roughness: 0.7 })]
+  for (const [list, mat, foto] of [
+    [trunks, new THREE.MeshStandardMaterial({ color: 0x6b4527, roughness: 1, flatShading: true }), 'kayu'],
+    [leaves, new THREE.MeshStandardMaterial({ color: 0x3f7a2e, side: THREE.DoubleSide, roughness: 0.7 }), 'kain'] // serat helai daun
   ]) {
-    const mesh = new THREE.Mesh(mergeGeometries(list), topple(mat));
+    const mesh = new THREE.Mesh(mergeGeometries(list), bertekstur(topple(mat), foto));
     mesh.customDepthMaterial = topple(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })); // bayangannya ikut roboh
     mesh.castShadow = true;
     mesh.frustumCulled = false;
@@ -410,7 +411,7 @@ export function makeRocks() {
     p.setXYZ(i, v.x, v.y * 0.65, v.z);
   }
   geo.computeVertexNormals();
-  const rocks = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0x8a4f36, roughness: 0.95, flatShading: true }), 1400);
+  const rocks = new THREE.InstancedMesh(geo, bertekstur(new THREE.MeshStandardMaterial({ color: 0x8a4f36, roughness: 0.95, flatShading: true }), 'batu'), 1400);
   const m = new THREE.Object3D();
   for (let i = 0; i < 1400; i++) {
     let x, z; const span = i < 350 ? 260 : 1450; // 350 batu di sekitar awal, sisanya menyebar ke seluruh gurun
